@@ -14,7 +14,7 @@ declare global {
   }
 }
 
-const BASE_URL = 'http://127.0.0.1:4173'
+const BASE_URL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4173}`
 const REPORT_DIR = fileURLToPath(new URL('../../reports/visual-qa/phase-1', import.meta.url))
 const EXPECTED_NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '12', '13', '14', '15', '16', '18', '19', '20', '21']
 const EXCLUDED_FOOTPRINTS = ['way/1067904818', 'way/1067904831', 'way/1067904832']
