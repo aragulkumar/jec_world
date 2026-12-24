@@ -6,6 +6,7 @@ import type { FocusRequest } from '../contracts'
 import { appearance } from '../data/appearance'
 import type { BuildingView, Vec2 } from '../data/campus'
 import { runtimeState } from './debug'
+import { measureFraming } from './framing'
 
 const FOV_DEGREES = 38
 const MIN_DISTANCE = 55
@@ -22,6 +23,7 @@ interface CameraRigProps {
   resetToken: number
   buildings: BuildingView[]
   focus: FocusRequest | null
+  selectedId: string | null
   /** walk mode owns the camera; the orbit view is remembered and restored afterwards */
   walking: boolean
 }
@@ -100,7 +102,7 @@ function computeFit(boundary: Vec2[], aspect: number, { direction, fillX, fillY 
   return { distance: THREE.MathUtils.clamp(distance, MIN_DISTANCE, MAX_DISTANCE) }
 }
 
-export function CameraRig({ boundary, extent, resetToken, buildings, focus, walking }: CameraRigProps) {
+export function CameraRig({ boundary, extent, resetToken, buildings, focus, selectedId, walking }: CameraRigProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const gl = useThree((state) => state.gl)
   const size = useThree((state) => state.size)
@@ -109,6 +111,7 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, walk
   const flightRef = useRef<Flight | null>(null)
   const walkingRef = useRef(walking)
   walkingRef.current = walking
+  const shift = useRef({ x: 0, y: 0, goalX: 0, goalY: 0, last: 0, applied: '' })
   const savedPose = useRef<THREE.Vector3 | null>(null)
   const sizeRef = useRef(size)
   sizeRef.current = size
@@ -172,6 +175,7 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, walk
     const preset = viewPreset(boundary, aspect)
     const { distance } = computeFit(boundary, aspect, preset)
     flightRef.current = null
+    shift.current.goalX = shift.current.goalY = 0
     clearOrbitMomentum(controls)
     controls.target.copy(TARGET)
     const position = TARGET.clone().addScaledVector(preset.direction, distance)
@@ -220,9 +224,10 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, walk
       (Math.min(...zs) + Math.max(...zs)) / 2,
     )
     const radius = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), building.heightM) / 2
-    const aspect = sizeRef.current.width / Math.max(sizeRef.current.height, 1)
-    const halfVertical = THREE.MathUtils.degToRad(FOV_DEGREES) / 2
-    const halfAngle = Math.min(halfVertical, Math.atan(Math.tan(halfVertical) * aspect))
+    // Fit inside whatever the details and directory panels leave uncovered.
+    const framing = measureFraming(gl.domElement)
+    const pixels = Math.tan(THREE.MathUtils.degToRad(FOV_DEGREES) / 2) / Math.max(sizeRef.current.height, 1)
+    const halfAngle = Math.atan(pixels * Math.min(framing.width, framing.height))
 
     const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
     // Look at the entrance side when one is described, otherwise keep the current heading.
@@ -237,6 +242,8 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, walk
 
     clearOrbitMomentum(controls)
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    shift.current.goalX = framing.shiftX
+    shift.current.goalY = framing.shiftY
     flightRef.current = {
       start: reduced ? -Infinity : performance.now(),
       fromTarget: controls.target.clone(),
@@ -246,9 +253,38 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, walk
     }
     invalidate()
     // focus.token re-triggers a request for the same building.
-  }, [buildings, camera, focus, invalidate])
+  }, [buildings, camera, focus, gl, invalidate])
+
+  // Closing the panel gives the full canvas back.
+  useEffect(() => {
+    if (selectedId === null) shift.current.goalX = shift.current.goalY = 0
+    invalidate()
+  }, [invalidate, selectedId])
 
   useFrame(() => {
+    // Ease the optical centre; walk mode always uses the plain centred projection.
+    const offset = shift.current
+    const now = performance.now()
+    const dt = Math.min(0.1, offset.last ? (now - offset.last) / 1000 : 0.016)
+    offset.last = now
+    const goalX = walkingRef.current ? 0 : offset.goalX
+    const goalY = walkingRef.current ? 0 : offset.goalY
+    const instant = walkingRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const blend = instant ? 1 : 1 - Math.exp(-dt * 7)
+    offset.x += (goalX - offset.x) * blend
+    offset.y += (goalY - offset.y) * blend
+    if (Math.abs(goalX - offset.x) + Math.abs(goalY - offset.y) < 0.5) {
+      offset.x = goalX
+      offset.y = goalY
+    } else invalidate()
+    const { width, height } = sizeRef.current
+    const key = `${offset.x.toFixed(1)},${offset.y.toFixed(1)},${width},${height}`
+    if (key !== offset.applied) {
+      offset.applied = key
+      if (offset.x || offset.y) camera.setViewOffset(width, height, offset.x, offset.y, width, height)
+      else camera.clearViewOffset()
+    }
+
     const controls = controlsRef.current
     if (!controls || walkingRef.current) return
     const flight = flightRef.current
