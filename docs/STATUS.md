@@ -14,7 +14,8 @@ Updated: 2026-12-25
 
 ## Phase 1 log
 
-- 2026-12-25: Project bootstrap, guardrails and source inputs added. No SSN data or assets are included.
+- 2026-12-25: Project bootstrap, guardrails, credits, toolchain notes and source inputs added. Pushed to `origin/main` as `b1de625`. No SSN data or assets are included.
+- 2026-12-25: OSM conversion to EPSG:32644 local metres implemented (`scripts/normalize-campus.mjs`), generating `data/generated/campus.json`: 21 footprints (19 ways + 2 courtyard relations), 35 clipped roads/footways, 1 track area, 1 track line, 2 parks, 4 grass areas. `pnpm data:check` and 6 data tests pass. Provenance documented in `docs/DATA-PROVENANCE.md`.
 
 ## Known data gaps
 
