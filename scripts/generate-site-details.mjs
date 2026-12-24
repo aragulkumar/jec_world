@@ -10,7 +10,7 @@ import { XMLParser } from 'fast-xml-parser'
 import polygonClipping from 'polygon-clipping'
 import proj4 from 'proj4'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M, TRACK_LINE_WIDTH_M } from '../src/world/config.ts'
-import { CLEARANCE, facingWall, obstruction, pointInRing, signedArea } from './site-geometry.mjs'
+import { CLEARANCE, inForecourt, obstruction, pointInRing, porticoForecourts, signedArea } from './site-geometry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT_PATH = resolve(ROOT, 'data/generated/site-details.json')
@@ -98,22 +98,10 @@ export function buildSiteDetails() {
   const shrubs = []
   const lamps = []
 
-  // Open approaches in front of porticos, so entrances stay visible and walkable.
-  const porticos = Object.entries(appearance.buildings).flatMap(([id, item]) => {
-    if (!item.portico) return []
-    const building = campus.buildings.find((entry) => entry.id === id)
-    const wall = building && facingWall(building.polygons, item.portico.facing)
-    if (!wall) throw new Error(`No ${item.portico.facing} wall for portico on ${id}`)
-    return [{ id, ...wall }]
-  })
-  const inApproach = ([x, z]) =>
-    porticos.some(({ mid, normal }) => {
-      const dx = x - mid[0]
-      const dz = z - mid[1]
-      const forward = dx * normal[0] + dz * normal[1]
-      const side = Math.abs(dx * normal[1] - dz * normal[0])
-      return forward > -1 && forward < 60 && side < 9
-    })
+  // Forecourts stay empty; a narrower approach continues further out to keep the entrance in view.
+  const porticos = porticoForecourts(campus, appearance)
+  const inApproach = (point) =>
+    porticos.some((item) => inForecourt(point, item) || inForecourt(point, { ...item, width: 18, depth: 60 }))
 
   const clear = (point, kind) =>
     obstruction(campus, roadWidth, wetlands, point, CLEARANCE[kind]) === null &&
@@ -143,11 +131,11 @@ export function buildSiteDetails() {
     const { mid, normal } = front
     const at = (forward, side) => [mid[0] + normal[0] * forward - normal[1] * side, mid[1] + normal[1] * forward + normal[0] * side]
     for (let forward = 14; forward <= 62; forward += 12) {
-      for (const side of [-12, 12]) tree(at(forward, side), 'palm', 1)
-      for (const side of [-42, -30, 30, 42]) tree(at(forward + 4, side), next() < 0.5 ? 'palm' : 'broadleaf')
+      for (const side of [-27, 27]) tree(at(forward, side), 'palm', 1)
+      for (const side of [-44, -35, 35, 44]) tree(at(forward + 4, side), next() < 0.5 ? 'palm' : 'broadleaf')
     }
-    for (let forward = 10; forward <= 58; forward += 2.4) for (const side of [-10, 10]) shrub(at(forward, side), 0.7)
-    for (let side = 16; side <= 40; side += 2.4) {
+    for (let forward = 8; forward <= 56; forward += 2.4) for (const side of [-25, 25]) shrub(at(forward, side), 0.7)
+    for (let side = 30; side <= 46; side += 2.4) {
       for (const forward of [12, 28, 46]) {
         shrub(at(forward, side), 0.8)
         shrub(at(forward, -side), 0.8)

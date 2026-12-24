@@ -1,11 +1,17 @@
 import { useEffect } from 'react'
 import { useThree } from '@react-three/fiber'
 import type * as THREE from 'three'
+import type { ViewMode, WalkStatus } from '../contracts'
 import { runtimeState } from './debug'
 
 export interface WorldSnapshot {
+  mode: ViewMode
+  /** null outside walk mode */
+  walk: WalkStatus | null
   camera: { position: [number, number, number]; target: [number, number, number]; near: number; far: number; fov: number }
   render: { calls: number; triangles: number; points: number; lines: number }
+  memory: { geometries: number; textures: number }
+  dpr: number
   shadow: { enabled: boolean; type: number }
   lights: Array<{
     type: string
@@ -58,6 +64,8 @@ export function DebugBridge() {
             }
           })
         return {
+          mode: runtimeState.mode,
+          walk: runtimeState.walk,
           camera: {
             position: camera.position.toArray() as [number, number, number],
             target: runtimeState.target.toArray() as [number, number, number],
@@ -71,6 +79,8 @@ export function DebugBridge() {
             points: state.gl.info.render.points,
             lines: state.gl.info.render.lines,
           },
+          memory: { ...state.gl.info.memory },
+          dpr: state.gl.getPixelRatio(),
           shadow: {
             enabled: state.gl.shadowMap.enabled,
             type: state.gl.shadowMap.type,

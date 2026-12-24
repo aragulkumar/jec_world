@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { Lighting, Quality } from '../contracts'
 import type { BuildingView } from '../data/campus'
 import { HIGHLIGHT } from './config'
-import { buildFacade, type SignPlacement, type WindowPlacement } from './facade'
+import { facadeFor, type SignPlacement, type WindowPlacement } from './facade'
 import { ribbonGeometry } from './geometry'
 import { Instances } from './Instances'
 import { useDisposable, type InstanceSetup } from './resources'
@@ -109,7 +109,7 @@ const paneSetup = (pane: WindowPlacement, inflate: number, lift: number, color: 
 export function BuildingMassing({ buildings, selectedId, lighting, quality }: BuildingMassingProps) {
   const invalidate = useThree((state) => state.invalidate)
   const models = useMemo(
-    () => buildings.map((building) => ({ building, facade: buildFacade(building) })),
+    () => buildings.map((building) => ({ building, facade: facadeFor(building) })),
     [buildings],
   )
   useEffect(

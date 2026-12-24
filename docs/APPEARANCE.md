@@ -33,4 +33,6 @@ Written by `scripts/generate-site-details.mjs` (fixed seed; run `pnpm data:build
 | Trees, palms, shrubs, lamps, garden in front of building 20 | **estimated placement** |
 | Walk spawn (40 m in front of the CSE portico) | gameplay choice, not a real entrance |
 
+Portico forecourts hold no trees, shrubs or lamps: 35 m wide by 32 m deep at building 13, 48 m by 47 m at building 20 (its paved lawn), with an 18 m approach continuing to 60 m.
+
 `scripts/validate-details.mjs` (part of `pnpm data:validate`) rejects placements on buildings, roads, the running track or the wetland, or outside the boundary. Clearances are in `scripts/site-geometry.mjs`.
