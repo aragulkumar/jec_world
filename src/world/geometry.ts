@@ -156,7 +156,3 @@ export function ribbonGeometry(polylines: Vec2[][], width: number, y: number): T
   geometry.computeBoundingSphere()
   return geometry
 }
-
-export function squareMetresLabel(areaM2: number): string {
-  return `${Math.round(areaM2).toLocaleString('en-IN')} m²`
-}
