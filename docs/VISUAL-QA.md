@@ -43,6 +43,18 @@ Spec: `tests/e2e/phase1.spec.ts`. Each run regenerates these images in `reports/
 - The three unnumbered footprints are removed; no dashed `?` badge or “Unnumbered” legend entry remains in the 18-building dataset.
 - Credits dialog fits within the viewport; backdrop blurs and dims the scene.
 
+## Phase 2 browsing checks (2026-12-25)
+
+Spec: `tests/e2e/phase2.spec.ts`; captures in `reports/visual-qa/phase-2/`. 5 of 6 tests pass: badge, mesh and directory selection, details content, 18 numbers with 10/11/17 absent, keyboard flow and focus return, attribution, no console errors or external requests.
+
+**Failing (open):** at 390 × 844 the details and directory bottom sheets cover the whole bottom tool bar (Buildings, Reset view, Detail, Credits). The acceptance checklist asks for no overlap with controls; awaiting a UI fix or an owner decision that the covering sheet is intended.
+
+Not testable yet: the photo gallery and lightbox, because `data/buildings.json` lists no photos.
+
+## Phase 3 scene checks (2026-12-25)
+
+Spec: `tests/e2e/phase3.spec.ts`; captures in `reports/visual-qa/phase-3/`. 3 of 3 pass: day, dusk and night get progressively darker, the scene stays within the phone budget on low detail, and there are no console errors or external requests. Inspected captures show window facades, trees, lamps, lit windows at night, the forecourt and the CSE portico; no visual defects found beyond the phone sheet above. Dusk is noticeably muddy from the overview distance.
+
 ## Known limitations and warnings
 
 - One upstream warning appears in the console during development and QA: `THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.` It comes from React Three Fiber 9.8.2 internals with Three.js 0.187 and does not affect behaviour.

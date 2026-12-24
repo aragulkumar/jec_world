@@ -26,6 +26,16 @@ The renderer is demand-driven (`frameloop="demand"`): no frames are drawn while 
 
 Frame rate on a physical mid-range phone has **not** been measured. The 84 draw calls are within the preferred steady-state target and leave limited room for Phase 3 detail; Phase 3 must instance or merge additions rather than multiplying draw calls per window or tree.
 
+## Phase 3 scene — measured (2026-12-25, SwiftShader, fitted initial view)
+
+| View | Lighting | Draw calls | Triangles |
+| --- | --- | ---: | ---: |
+| Desktop 1440 × 900, high detail | day / dusk / night | 66 / 68 / 68 | 194,042 / 194,258 / 194,258 |
+| Desktop 1440 × 900, low detail | day / dusk / night | 43 / 45 / 45 | 94,309 / 94,525 / 94,525 |
+| Phone 390 × 844, low detail (default) | day / dusk / night | 43 / 45 / 45 | 94,309 / 94,525 / 94,525 |
+
+Low detail meets the phone targets (< 100 draw calls, < 150,000 triangles). High detail exceeds 150,000 triangles, which the target does not cover.
+
 ## Targets
 
 | Area | Target | Phase | Status |

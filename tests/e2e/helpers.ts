@@ -1,0 +1,131 @@
+import { mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
+import type { WorldSnapshot } from '../../src/world/DebugBridge'
+
+export const BASE_URL = 'http://127.0.0.1:4173'
+export const NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '12', '13', '14', '15', '16', '18', '19', '20', '21']
+
+export const DESKTOP = { width: 1440, height: 900 }
+export const PHONE: BrowserContextOptions = {
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+}
+export const LANDSCAPE: BrowserContextOptions = { ...PHONE, viewport: { width: 844, height: 390 } }
+
+export function reportDir(phase: number): string {
+  const dir = fileURLToPath(new URL(`../../reports/visual-qa/phase-${phase}`, import.meta.url))
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** Collects console errors, page errors, failed requests and any request leaving the origin. */
+export function collectProblems(page: Page): string[] {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('request', (request) => {
+    const url = request.url()
+    if (!url.startsWith(BASE_URL) && !url.startsWith('data:') && !url.startsWith('blob:')) problems.push(`external: ${url}`)
+  })
+  return problems
+}
+
+export async function snapshot(page: Page): Promise<WorldSnapshot> {
+  return page.evaluate(() => {
+    if (!window.__JEC_WORLD__) throw new Error('Debug bridge is not available')
+    return window.__JEC_WORLD__.snapshot()
+  })
+}
+
+export const distance = (a: number[], b: number[]) => Math.hypot(...a.map((value, index) => value - b[index]))
+
+/**
+ * Waits until a fly-to and its damping have finished. SwiftShader frames can take longer than one
+ * sample, so wait past the flight time and require two still samples in a row.
+ */
+export async function waitForStill(page: Page) {
+  await page.waitForTimeout(1500)
+  let last = await snapshot(page)
+  let still = 0
+  await expect
+    .poll(
+      async () => {
+        await page.waitForTimeout(500)
+        const next = await snapshot(page)
+        still = distance(next.camera.position, last.camera.position) < 0.3 ? still + 1 : 0
+        last = next
+        return still
+      },
+      { timeout: 30_000, intervals: [100] },
+    )
+    .toBeGreaterThanOrEqual(2)
+}
+
+export const badge = (page: Page, number: string | number) =>
+  page.locator(`[data-testid="building-label"][data-building-number="${number}"]`)
+
+export async function openCampus(page: Page) {
+  await page.goto('/?debug', { waitUntil: 'networkidle' })
+  await expect(page.locator('[data-testid="building-label"]')).toHaveCount(18)
+  await expect(badge(page, 2)).toBeVisible()
+  await page.waitForFunction(() => Boolean(window.__JEC_WORLD__))
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+  await page.waitForTimeout(600)
+}
+
+export async function withContext(browser: Browser, options: BrowserContextOptions, run: (page: Page) => Promise<void>) {
+  const context = await browser.newContext({ baseURL: BASE_URL, ...options })
+  try {
+    await run(await context.newPage())
+  } finally {
+    await context.close()
+  }
+}
+
+/** Pairs of visible elements whose boxes intersect. Selectors that match nothing are skipped. */
+export async function overlaps(page: Page, selectors: string[]): Promise<string[]> {
+  return page.evaluate((list) => {
+    const boxes = list.flatMap((selector) =>
+      Array.from(document.querySelectorAll(selector))
+        .filter((element) => element.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+        .map((element) => ({ selector, element, rect: element.getBoundingClientRect() }))
+        .filter(({ rect }) => rect.width > 1 && rect.height > 1),
+    )
+    const found: string[] = []
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i]
+        const b = boxes[j]
+        if (a.element.contains(b.element) || b.element.contains(a.element)) continue
+        const x = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left)
+        const y = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top)
+        if (x > 1 && y > 1) found.push(`${a.selector} overlaps ${b.selector} by ${Math.round(x)}x${Math.round(y)}px`)
+      }
+    }
+    return found
+  }, selectors)
+}
+
+/** Visible elements that stick out of the viewport. */
+export async function offscreen(page: Page, selectors: string[]): Promise<string[]> {
+  return page.evaluate((list) => {
+    return list.flatMap((selector) =>
+      Array.from(document.querySelectorAll(selector))
+        .filter((element) => element.checkVisibility({ visibilityProperty: true }))
+        .flatMap((element) => {
+          const rect = element.getBoundingClientRect()
+          const inside =
+            rect.left >= -1 && rect.top >= -1 && rect.right <= window.innerWidth + 1 && rect.bottom <= window.innerHeight + 1
+          return inside ? [] : [`${selector} outside viewport: ${JSON.stringify(rect)}`]
+        }),
+    )
+  }, selectors)
+}
+
+export const HUD = ['.brand', '.hud__actions button', '.hud__status', '.viewbar__row .segmented', '.legend', '.data-note', '.hint', '.attribution', '.panel']
