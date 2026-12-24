@@ -62,10 +62,6 @@ function Legend() {
           Numbered building
         </li>
         <li>
-          <span className="swatch swatch--unnumbered" />
-          Unnumbered
-        </li>
-        <li>
           <span className="swatch swatch--service" />
           Service road
         </li>
@@ -118,11 +114,11 @@ export function Hud({ buildings, summary, onReset, onShowCredits }: HudProps) {
       </header>
 
       <div className="hud__status card" role="status" aria-label="Campus dataset summary">
-        <span className="status__strong">{summary.footprints} footprints</span>
+        <span className="status__strong">{summary.buildings} buildings</span>
         <span className="status__dot" aria-hidden="true" />
         <span>{summary.numbered} numbered</span>
         <span className="status__dot" aria-hidden="true" />
-        <span className="status__warn">{summary.unnumbered} unnumbered</span>
+        <span className="status__warn">{summary.estimatedFloors} floor estimates</span>
       </div>
 
       <Legend />
@@ -133,8 +129,8 @@ export function Hud({ buildings, summary, onReset, onShowCredits }: HudProps) {
           Data notes
         </p>
         <p className="data-note__lead">
-          {summary.estimatedFloors} of {summary.footprints} footprints use the {summary.assumedFloors}-floor display default and
-          are marked estimated.
+          {summary.estimatedFloors} of {summary.buildings} buildings have unknown floor counts and use the{' '}
+          {summary.assumedFloors}-floor display default (estimated).
         </p>
         <p className="data-note__text">
           Footprints, roads, grounds and track come from OpenStreetMap inside boundary <code>way/1067904862</code>. Floor
@@ -167,7 +163,7 @@ export function Hud({ buildings, summary, onReset, onShowCredits }: HudProps) {
         <h2>Campus building labels</h2>
         <ul>
           {buildings.map((building) => (
-            <li key={building.id}>{building.unnumbered ? 'Unnumbered footprint' : `Building ${building.number}`}</li>
+            <li key={building.id}>Building {building.number}</li>
           ))}
         </ul>
       </section>

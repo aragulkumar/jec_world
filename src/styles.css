@@ -123,15 +123,6 @@ a {
   letter-spacing: -0.01em;
 }
 
-.map-label--unnumbered .map-label__number {
-  border: 1.5px dashed #a4682d;
-  background: rgb(255 246 232 / 96%);
-  color: #754717;
-  box-shadow: 0 3px 10px rgb(72 47 20 / 20%);
-  font-size: 13px;
-  font-weight: 730;
-}
-
 /* Interface overlay */
 .hud {
   position: absolute;
@@ -358,22 +349,6 @@ a {
 
 .swatch--numbered {
   background: linear-gradient(135deg, #748590 0 54%, #e8e0d1 54% 100%);
-}
-
-.swatch--unnumbered {
-  background: #fff4e2;
-  box-shadow: inset 0 0 0 1.5px #a4682d;
-}
-
-.swatch--unnumbered::after {
-  content: '?';
-  display: grid;
-  place-items: center;
-  height: 100%;
-  color: #754717;
-  font-size: 9px;
-  font-weight: 800;
-  line-height: 1;
 }
 
 .swatch--service {
@@ -734,10 +709,6 @@ a {
     height: 22px;
     border-width: 1.5px;
     font-size: 9.5px;
-  }
-
-  .map-label--unnumbered .map-label__number {
-    font-size: 11px;
   }
 
   .credits-dialog__header {

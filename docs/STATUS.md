@@ -21,7 +21,8 @@ Updated: 2026-12-25
 
 ## Phase 2 log
 
-- 2026-12-25: Created `docs/ROADMAP.md` and `docs/artifacts/*` (artifact index, Phase 1 delivered record, owner data/photo request, Phase 2 acceptance, college permission record, Phase 3 evidence matrix, Phase 4 acceptance, Phase 5 release checklist). Updated `AGENTS.md` to local-only commits and the 18-building scope; recorded college permission in `CREDITS.md` and `docs/artifacts/college-permission-record.md`. Local commit recorded below in `git log`.
+- 2026-12-25: Created `docs/ROADMAP.md` and `docs/artifacts/*` (artifact index, Phase 1 delivered record, owner data/photo request, Phase 2 acceptance, college permission record, Phase 3 evidence matrix, Phase 4 acceptance, Phase 5 release checklist). Updated `AGENTS.md` to local-only commits and the 18-building scope; recorded college permission in `CREDITS.md` and `docs/artifacts/college-permission-record.md`. Local commit `ab6c9a6`.
+- 2026-12-25: Applied owner exclusion of `way/1067904818`, `way/1067904831` and `way/1067904832`. Normalizer now omits them and records them in `meta.counts.excludedBuildings`; `data/buildings.json` trimmed from 21 to 18 numbered entries; unnumbered badges/legend/fallback removed from the viewer data path; status reads “18 buildings · 18 numbered · 7 floor estimates”; tests, docs, performance baseline (84 draw calls, 1,277 triangles) and Phase 1 captures refreshed. `pnpm test:data` 6/6, `pnpm build`, Playwright 4/4 passed.
 
 ## Phase 1 log (historic, already pushed)
 
@@ -46,7 +47,7 @@ Known upstream warning: React Three Fiber logs `THREE.Clock` deprecation once; i
 
 ## Current data gaps
 
-- Owner-approved inventory after Phase 2 removal: **18 numbered buildings**. The three unnumbered footprints are removed locally (see upcoming inventory log entry).
+- Owner-approved inventory: **18 numbered buildings**. The three unnumbered footprints are removed from the data, geometry and viewer.
 - Building numbers 10, 11 and 17 are intentionally unused and excluded.
 - Of the 18 numbered entries, 8 have blank names and 7 have `null` floors, so 7 use the marked 3-floor display default until owner confirmation.
 - Real building names/floors and photographs are awaited from the owner; no placeholders will be invented.

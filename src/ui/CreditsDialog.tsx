@@ -61,9 +61,9 @@ export function CreditsDialog({ open, onClose }: CreditsDialogProps) {
           <section>
             <h3>Building data</h3>
             <p>
-              Building numbers, available names and floor counts come from the owner-supplied file. Numbers 10, 11 and 17
-              are intentionally unused; footprints without an entry remain <strong>Unnumbered</strong>. Blank names and null
-              floors stay unknown. No photographs have been added yet.
+              The model contains 18 buildings numbered 1–9 and 12–16, 18–21. Building numbers 10, 11 and 17 are
+              intentionally unused, and three owner-excluded footprints are not shown. Available names and floor counts come
+              from the owner-supplied file; blank names and null floors stay unknown. No photographs have been added yet.
             </p>
           </section>
 

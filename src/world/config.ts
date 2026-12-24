@@ -35,11 +35,6 @@ export const COLORS = {
   trackLine: '#c67f63',
   labelBackground: '#183039',
   labelText: '#fffdf7',
-  unnumberedBackground: '#fff4e2',
-  unnumberedBorder: '#9a642b',
-  unnumberedText: '#6f451a',
-  unnumberedRoof: '#bd8348',
-  unnumberedFacade: '#eed8ba',
 } as const
 
 export interface BuildingStyle {
@@ -56,8 +51,7 @@ export const BUILDING_STYLES: BuildingStyle[] = [
   { facade: '#e8dece', roof: '#7d7467' },
 ]
 
-export function buildingStyle(id: string, unnumbered: boolean): BuildingStyle {
-  if (unnumbered) return { facade: COLORS.unnumberedFacade, roof: COLORS.unnumberedRoof }
+export function buildingStyle(id: string): BuildingStyle {
   let hash = 0
   for (let index = 0; index < id.length; index += 1) hash = (hash * 31 + id.charCodeAt(index)) >>> 0
   return BUILDING_STYLES[hash % BUILDING_STYLES.length]

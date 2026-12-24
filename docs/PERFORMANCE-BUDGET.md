@@ -2,14 +2,14 @@
 
 Measured and target values are kept separate. Headless Chromium 158 with SwiftShader in this environment is a software renderer; its numbers describe workload, not real-phone frame rate.
 
-## Phase 1 baseline — measured
+## Massing baseline — measured (18-building inventory)
 
 Build output (`pnpm build`, 2026-12-25):
 
 | Asset | Minified / raw | Compressed |
 | --- | ---: | ---: |
-| Application JavaScript (React, Three.js, R3F, app, embedded campus data) | 1,194.41 kB | 326.82 kB gzip (Vite report) |
-| CSS | 11.01 kB | 3.37 kB gzip |
+| Application JavaScript (React, Three.js, R3F, app, embedded campus data) | 1,193.30 kB | 326.57 kB gzip (Vite report) |
+| CSS | 10.57 kB | 3.25 kB gzip |
 | Instrument Sans woff2 (2 subsets) | 41,236 bytes | already compressed |
 | Generated campus JSON on disk | 37 KB | 5,707 bytes gzip if served separately (it is bundled in JS) |
 
@@ -19,20 +19,20 @@ Scene workload at the fitted initial view (from `?debug`):
 
 | View | Renderer | Draw calls | Triangles | Shadow map | Camera distance from target |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Desktop 1440 × 900, DPR 1 | SwiftShader | 96 | 1,357 | 2048² | 1,085 m |
-| Phone 390 × 844, DPR 2 | SwiftShader | 96 | 1,357 | 2048² | 3,532 m |
+| Desktop 1440 × 900, DPR 1 | SwiftShader | 84 | 1,277 | 2048² | 1,085 m |
+| Phone 390 × 844, DPR 2 | SwiftShader | 84 | 1,277 | 2048² | 3,532 m |
 
 The renderer is demand-driven (`frameloop="demand"`): no frames are drawn while the view is still, and orbit damping invalidates frames only while it settles. Camera near plane is adjusted with orbit distance to preserve depth precision.
 
-Frame rate on a physical mid-range phone has **not** been measured. The 96 draw calls are close to the preferred steady-state target and leave limited room for Phase 3 detail; Phase 3 must instance or merge additions rather than multiplying draw calls per window or tree.
+Frame rate on a physical mid-range phone has **not** been measured. The 84 draw calls are within the preferred steady-state target and leave limited room for Phase 3 detail; Phase 3 must instance or merge additions rather than multiplying draw calls per window or tree.
 
 ## Targets
 
 | Area | Target | Phase | Status |
 | --- | --- | --- | --- |
 | Initial compressed JS + CSS + fonts | ≤ 1.2 MB; ideally ≤ 0.6 MB | 5 | 0.37 MB — met for Phase 1; hold after detail phases |
-| Steady-state draw calls | < 100 on phone quality | 3–5 | 96 in Phase 1; must re-measure after every detail batch |
-| Rendered triangles | < 150,000 on phone quality | 3–5 | 1,357 in Phase 1 |
+| Steady-state draw calls | < 100 on phone quality | 3–5 | 84 for the 18-building massing baseline; re-measure after every Phase 2/3 batch |
+| Rendered triangles | < 150,000 on phone quality | 3–5 | 1,277 for the massing baseline |
 | Device pixel ratio | ≤ 1.75, adaptive reduction on slow frames | 5 | 1.75 cap in Phase 1; adaptive not yet added |
 | Shadow cost | One 2048² map desktop; lower size or disabled on phone quality | 5 | 2048² in Phase 1 |
 | Repeated detail | Instanced windows, trees, lamps; merged static meshes; LODs for foliage | 3–5 | Not started |

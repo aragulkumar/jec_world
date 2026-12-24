@@ -60,6 +60,7 @@ export interface CampusData {
       buildings: number
       buildingWays: number
       buildingRelations: number
+      excludedBuildings: string[]
       roads: number
       roadKinds: Record<string, number>
       trackAreas: number
@@ -83,7 +84,7 @@ export interface BuildingPhoto {
 }
 
 export interface BuildingRecord {
-  number: number | null
+  number: number
   remove: boolean
   name: string
   osm_id: string
@@ -99,10 +100,8 @@ export interface BuildingsFile {
 export interface BuildingView {
   id: string
   geometry: GeneratedBuilding
-  record: BuildingRecord | null
-  number: number | null
-  label: string
-  unnumbered: boolean
+  record: BuildingRecord
+  number: number
   name: string
   floors: number
   floorsEstimated: boolean
@@ -110,9 +109,8 @@ export interface BuildingView {
 }
 
 export interface CampusSummary {
-  footprints: number
+  buildings: number
   numbered: number
-  unnumbered: number
   estimatedFloors: number
   blankNames: number
   assumedFloors: number
@@ -126,12 +124,15 @@ export function buildBuildingViews(): BuildingView[] {
   const records = new Map(buildingsFile.buildings.map((record) => [record.osm_id, record]))
 
   return campus.buildings.flatMap((geometry) => {
-    const record = records.get(geometry.id) ?? null
-    if (record?.remove) return []
+    const record = records.get(geometry.id)
+    if (!record) throw new Error(`Missing data/buildings.json entry for ${geometry.id}`)
+    if (typeof record.number !== 'number' || !Number.isInteger(record.number) || record.number < 1) {
+      throw new Error(`Invalid building number for ${geometry.id}`)
+    }
+    if (record.remove) return []
 
-    const numbered = typeof record?.number === 'number'
-    const floorsConfirmed = typeof record?.floors === 'number' && Number.isFinite(record.floors) && record.floors > 0
-    const floors = floorsConfirmed ? (record?.floors as number) : assumedFloors
+    const floorsConfirmed = typeof record.floors === 'number' && Number.isFinite(record.floors) && record.floors > 0
+    const floors = floorsConfirmed ? (record.floors as number) : assumedFloors
     const heightM = floors * FLOOR_HEIGHT_M + PARAPET_HEIGHT_M
 
     return [
@@ -139,10 +140,8 @@ export function buildBuildingViews(): BuildingView[] {
         id: geometry.id,
         geometry,
         record,
-        number: numbered ? (record?.number as number) : null,
-        label: numbered ? String(record?.number) : 'Unnumbered',
-        unnumbered: !numbered,
-        name: record?.name.trim() ?? '',
+        number: record.number,
+        name: record.name.trim(),
         floors,
         floorsEstimated: !floorsConfirmed,
         heightM,
@@ -152,13 +151,11 @@ export function buildBuildingViews(): BuildingView[] {
 }
 
 export function summarizeBuildings(buildings: BuildingView[]): CampusSummary {
-  const unnumbered = buildings.filter((building) => building.unnumbered).length
   return {
-    footprints: buildings.length,
-    numbered: buildings.length - unnumbered,
-    unnumbered,
+    buildings: buildings.length,
+    numbered: buildings.length,
     estimatedFloors: buildings.filter((building) => building.floorsEstimated).length,
-    blankNames: buildings.filter((building) => building.number !== null && building.name === '').length,
+    blankNames: buildings.filter((building) => building.name === '').length,
     assumedFloors,
   }
 }

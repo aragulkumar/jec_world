@@ -11,6 +11,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OSM_PATH = resolve(ROOT, 'data/source/map.osm')
 const OUT_PATH = resolve(ROOT, 'data/generated/campus.json')
 const BOUNDARY_ID = '1067904862'
+const EXCLUDED_BUILDING_IDS = ['way/1067904818', 'way/1067904831', 'way/1067904832']
+const EXCLUDED_BUILDING_SET = new Set(EXCLUDED_BUILDING_IDS)
 const UTM = '+proj=utm +zone=44 +datum=WGS84 +units=m +no_defs +type=crs'
 const EPSILON = 1e-6
 
@@ -335,10 +337,12 @@ function buildCampus(osm) {
   const buildings = []
   for (const way of osm.ways.values()) {
     if (way.id === BOUNDARY_ID || !way.tags.building || !way.closed) continue
+    const buildingId = `way/${way.id}`
+    if (EXCLUDED_BUILDING_SET.has(buildingId)) continue
     const polygons = clipPolygonToBoundary([[wayWorld(way)]], boundaryClip)
     if (!polygons.length) continue
     buildings.push({
-      id: `way/${way.id}`,
+      id: buildingId,
       sourceType: 'way',
       polygons,
       areaM2: round(multipolygonArea(polygons), 2),
@@ -348,6 +352,7 @@ function buildCampus(osm) {
 
   for (const relation of osm.relations.values()) {
     if (relation.tags.type !== 'multipolygon' || !relation.tags.building) continue
+    if (EXCLUDED_BUILDING_SET.has(`relation/${relation.id}`)) continue
     const memberWay = (member) => {
       const way = osm.ways.get(member.ref)
       return way ? wayWorld(way) : null
@@ -481,6 +486,7 @@ function buildCampus(osm) {
         buildings: buildings.length,
         buildingWays: buildings.filter((building) => building.sourceType === 'way').length,
         buildingRelations: buildings.filter((building) => building.sourceType === 'relation').length,
+        excludedBuildings: [...EXCLUDED_BUILDING_IDS],
         roads: roads.length,
         roadKinds: roadCounts,
         trackAreas: areaCounts.track ?? 0,
@@ -525,7 +531,8 @@ function main() {
   console.log(
     `Features: ${counts.buildings} buildings (${counts.buildingWays} ways + ${counts.buildingRelations} relations), ` +
       `${counts.roads} roads (${Object.entries(counts.roadKinds).map(([kind, count]) => `${count} ${kind}`).join(', ')}), ` +
-      `${counts.trackAreas} track area, ${counts.trackLines} track line, ${counts.parks} parks, ${counts.grassAreas} grass areas`,
+      `${counts.trackAreas} track area, ${counts.trackLines} track line, ${counts.parks} parks, ${counts.grassAreas} grass areas ` +
+      `(${counts.excludedBuildings.length} owner-excluded footprints omitted)`,
   )
 }
 

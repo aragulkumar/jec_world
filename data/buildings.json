@@ -146,30 +146,6 @@
       "osm_id": "way/1067904861",
       "floors": null,
       "photos": []
-    },
-    {
-      "number": null,
-      "remove": false,
-      "name": "",
-      "osm_id": "way/1067904818",
-      "floors": null,
-      "photos": []
-    },
-    {
-      "number": null,
-      "remove": false,
-      "name": "",
-      "osm_id": "way/1067904831",
-      "floors": null,
-      "photos": []
-    },
-    {
-      "number": null,
-      "remove": false,
-      "name": "",
-      "osm_id": "way/1067904832",
-      "floors": null,
-      "photos": []
     }
   ]
 }

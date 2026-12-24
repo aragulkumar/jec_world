@@ -13,7 +13,7 @@ function MassingBuilding({ building }: { building: BuildingView }) {
     () => extrudedGeometry(building.geometry.polygons, building.heightM),
     [building.geometry.polygons, building.heightM],
   )
-  const style = useMemo(() => buildingStyle(building.id, building.unnumbered), [building.id, building.unnumbered])
+  const style = useMemo(() => buildingStyle(building.id), [building.id])
   const materials = useMemo(
     () => [
       new THREE.MeshStandardMaterial({ color: style.roof, roughness: 0.9, metalness: 0 }),
@@ -24,12 +24,12 @@ function MassingBuilding({ building }: { building: BuildingView }) {
 
   return (
     <mesh
-      name={`building-${building.number ?? 'unnumbered'}-${building.id}`}
+      name={`building-${building.number}-${building.id}`}
       geometry={geometry}
       material={materials}
       castShadow
       receiveShadow
-      userData={{ osmId: building.id, number: building.number, unnumbered: building.unnumbered }}
+      userData={{ osmId: building.id, number: building.number }}
     />
   )
 }

@@ -14,13 +14,13 @@ pnpm exec playwright test tests/e2e/phase1.spec.ts
 
 `pnpm test` runs the data check, data tests, build and Playwright suite together.
 
-## Phase 1 checks and captures
+## Phase 1 viewer checks and captures (refreshed for the 18-building inventory)
 
 Spec: `tests/e2e/phase1.spec.ts`. Each run regenerates these images in `reports/visual-qa/phase-1/`:
 
 | Capture | Viewport | What it records |
 | --- | --- | --- |
-| [`desktop-initial.png`](../reports/visual-qa/phase-1/desktop-initial.png) | 1440 × 900, DPR 1 | Fitted overview: slab, 21 footprints, 18 numbered badges and 3 dashed `?` unnumbered badges, roads, footways, parks, grass, track, legend, data note, OSM attribution and controls hint. |
+| [`desktop-initial.png`](../reports/visual-qa/phase-1/desktop-initial.png) | 1440 × 900, DPR 1 | Fitted overview: slab, 18 numbered buildings, roads, footways, parks, grass, track, legend, data note, OSM attribution and controls hint. |
 | [`desktop-orbit.png`](../reports/visual-qa/phase-1/desktop-orbit.png) | 1440 × 900, DPR 1 | After a mouse orbit drag: lower, closer angle with visible cast shadows and rotated labels. |
 | [`desktop-credits.png`](../reports/visual-qa/phase-1/desktop-credits.png) | 1440 × 900, DPR 1 | Credits dialog with **© OpenStreetMap contributors**, ODbL link, building-data caveats, SSN inspiration note and software licences. |
 | [`mobile-initial.png`](../reports/visual-qa/phase-1/mobile-initial.png) | 390 × 844 CSS, DPR 2 | Portrait preset: top-down fitted overview, compact numbered badges, two-column legend and attribution. |
@@ -28,19 +28,19 @@ Spec: `tests/e2e/phase1.spec.ts`. Each run regenerates these images in `reports/
 
 ## What passed in the Phase 1 run
 
-- **Data**: `pnpm data:check` current; 6 node tests pass (source hash, inside-boundary check, 21 footprints, 19 ways + 2 courtyard relations, clipped road/ground/track inventory, owner-data gaps, unused numbers 10/11/17).
-- **Load**: all 21 labels visible, 18 numbers exact, 3 `?` labels map to `way/1067904818`, `way/1067904831`, `way/1067904832`; no label has number 10, 11 or 17.
+- **Data**: `pnpm data:check` current; 6 node tests pass (source hash, inside-boundary check, 18 footprints, 16 ways + 2 courtyard relations, owner-excluded footprints absent, clipped road/ground/track inventory, owner-data gaps, unused numbers 10/11/17).
+- **Load**: all 18 labels visible with numbers 1–9, 12–16, 18–21; excluded footprints `way/1067904818`, `way/1067904831`, `way/1067904832` and numbers 10, 11 and 17 are absent; status reads “18 buildings · 18 numbered · 7 floor estimates”.
 - **Labels**: every visible pair is non-overlapping at both desktop and phone initial views; all phone labels remain inside the viewport.
-- **Scene**: WebGL canvas present; debug snapshot shows 96 draw calls, 1,357 triangles, shadows enabled, 38° camera FOV. All requests are same-origin and no console errors, page errors or failed requests occurred.
+- **Scene**: WebGL canvas present; debug snapshot shows 84 draw calls, 1,277 triangles, shadows enabled, 38° camera FOV. All requests are same-origin and no console errors, page errors or failed requests occurred.
 - **Mouse**: left-drag orbit changes camera position while keeping target; wheel zooms in; right-drag pans target; Reset restores the fitted camera and target exactly.
 - **Touch (CDP touch events in a mobile context)**: one-finger orbit, pinch zoom-in and two-finger pan all change the camera as expected; `touch-action: none`; page scroll stays at 0; Reset restores the fitted camera.
 - **Credits**: opens from the top button and footer link, shows attribution and links, closes with the close button and Escape.
 
 ## Inspected outcomes
 
-- Desktop scene fits with all labels legible; no legend clipping after shortening the unnumbered entry.
+- Desktop scene fits with all 18 labels legible; the legend has seven items and no clipping.
 - Portrait initial view uses a steeper fitted camera so the campus is larger than a landscape-preset fit would allow.
-- Unnumbered footprints use compact dashed `?` circles rather than long text pills that overlapped at overview zoom.
+- The three unnumbered footprints are removed; no dashed `?` badge or “Unnumbered” legend entry remains in the 18-building dataset.
 - Credits dialog fits within the viewport; backdrop blurs and dims the scene.
 
 ## Known limitations and warnings

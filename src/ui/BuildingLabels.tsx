@@ -18,13 +18,13 @@ export function BuildingLabels({ buildings, labelElements }: BuildingLabelsProps
               labelElements.current?.delete(building.id)
             }
           }}
-          className={`map-label${building.unnumbered ? ' map-label--unnumbered' : ''}`}
+          className="map-label"
           data-testid="building-label"
           data-osm-id={building.id}
-          data-building-number={building.number === null ? 'none' : String(building.number)}
-          title={building.unnumbered ? `Unnumbered footprint · ${building.id}` : `Building ${building.number}`}
+          data-building-number={String(building.number)}
+          title={`Building ${building.number}`}
         >
-          <span className="map-label__number">{building.unnumbered ? '?' : building.number}</span>
+          <span className="map-label__number">{building.number}</span>
         </div>
       ))}
     </div>

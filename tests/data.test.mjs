@@ -70,21 +70,31 @@ test('all generated geometry stays inside the campus boundary', () => {
   assert.deepEqual(outside, [])
 })
 
-test('footprints include every building inside the boundary and exclude outside features', () => {
+test('footprints include the 18 owner-approved buildings and exclude outside and owner-excluded features', () => {
   const { counts } = campus.meta
-  assert.equal(campus.buildings.length, 21)
-  assert.equal(counts.buildings, 21)
-  assert.equal(counts.buildingWays, 19)
+  assert.equal(campus.buildings.length, 18)
+  assert.equal(counts.buildings, 18)
+  assert.equal(counts.buildingWays, 16)
   assert.equal(counts.buildingRelations, 2)
+  assert.deepEqual(
+    [...counts.excludedBuildings].sort(),
+    ['way/1067904818', 'way/1067904831', 'way/1067904832'],
+  )
   const ids = campus.buildings.map((building) => building.id)
-  assert.equal(new Set(ids).size, 21)
+  assert.equal(new Set(ids).size, 18)
   assert.ok(ids.includes('relation/14231039'))
   assert.ok(ids.includes('relation/14231040'))
-  assert.ok(ids.includes('way/1067904818'))
-  assert.ok(ids.includes('way/1067904831'))
-  assert.ok(ids.includes('way/1067904832'))
-  for (const excluded of ['relation/14231351', 'relation/14231352', 'way/1067922692', 'way/1067922693', 'way/746567380']) {
-    assert.ok(!ids.includes(excluded), `${excluded} must stay outside`)
+  for (const excluded of [
+    'way/1067904818',
+    'way/1067904831',
+    'way/1067904832',
+    'relation/14231351',
+    'relation/14231352',
+    'way/1067922692',
+    'way/1067922693',
+    'way/746567380',
+  ]) {
+    assert.ok(!ids.includes(excluded), `${excluded} must not be drawn`)
   }
   for (const building of campus.buildings) {
     assert.ok(building.areaM2 > 100, `${building.id} should have a positive area`)
@@ -123,35 +133,29 @@ test('roads, grounds and track counts match the clipped OSM inventory', () => {
 test('editable building data joins to every footprint with required gaps intact', () => {
   const entries = buildingsFile.buildings
   assert.equal(buildingsFile.defaults.assumedFloors, 3)
-  assert.equal(entries.length, 21)
-  assert.equal(new Set(entries.map((entry) => entry.osm_id)).size, 21)
+  assert.equal(entries.length, 18)
+  assert.equal(new Set(entries.map((entry) => entry.osm_id)).size, 18)
   assert.deepEqual(
     [...entries.map((entry) => entry.osm_id)].sort(),
     [...campus.buildings.map((building) => building.id)].sort(),
   )
 
-  const numbered = entries.filter((entry) => entry.number !== null)
-  const unnumbered = entries.filter((entry) => entry.number === null)
-  assert.equal(numbered.length, 18)
-  assert.equal(unnumbered.length, 3)
+  assert.equal(entries.filter((entry) => typeof entry.number !== 'number').length, 0)
   assert.deepEqual(
-    unnumbered.map((entry) => entry.osm_id).sort(),
-    ['way/1067904818', 'way/1067904831', 'way/1067904832'],
+    entries.map((entry) => entry.number).sort((left, right) => left - right),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 18, 19, 20, 21],
   )
-  assert.equal(new Set(numbered.map((entry) => entry.number)).size, 18)
   for (const unused of [10, 11, 17]) {
     assert.ok(!entries.some((entry) => entry.number === unused), `number ${unused} must remain unused`)
   }
-  assert.equal(numbered.filter((entry) => entry.name === '').length, 8)
-  assert.equal(entries.filter((entry) => entry.name === '').length, 11)
-  assert.equal(entries.filter((entry) => entry.floors === null).length, 10)
+  for (const excluded of ['way/1067904818', 'way/1067904831', 'way/1067904832']) {
+    assert.ok(!entries.some((entry) => entry.osm_id === excluded), `${excluded} must not have an entry`)
+  }
+  assert.equal(entries.filter((entry) => entry.name === '').length, 8)
+  assert.equal(entries.filter((entry) => entry.floors === null).length, 7)
   assert.equal(entries.filter((entry) => entry.floors === 3).length, 11)
   for (const entry of entries) {
     assert.equal(entry.remove, false)
     assert.ok(Array.isArray(entry.photos))
-  }
-  for (const entry of unnumbered) {
-    assert.equal(entry.name, '')
-    assert.equal(entry.floors, null)
   }
 })
