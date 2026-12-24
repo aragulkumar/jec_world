@@ -1,0 +1,6 @@
+{
+  "styles": {
+    "plain": { "wall": "#f4f1ea", "trim": "#e0a12b", "roof": "#b9b4aa", "glass": "#33414a", "bayM": 3.6, "arched": true, "pilasters": false, "finials": false }
+  },
+  "buildings": {}
+}

@@ -6,12 +6,12 @@ import { LABEL_OFFSET_M } from './config'
 
 interface LabelProjectorProps {
   buildings: BuildingView[]
-  labelElements: RefObject<Map<string, HTMLDivElement>>
+  labelElements: RefObject<Map<string, HTMLButtonElement>>
 }
 
 interface ProjectedLabel {
   id: string
-  element: HTMLDivElement
+  element: HTMLButtonElement
   x: number
   y: number
   z: number

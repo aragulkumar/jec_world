@@ -5,13 +5,16 @@ import { BuildingLabels } from './ui/BuildingLabels'
 import { CreditsDialog } from './ui/CreditsDialog'
 import { Hud } from './ui/Hud'
 import { CampusScene } from './world/CampusScene'
+import type { WalkInput } from './contracts'
 
 export function App() {
   const buildings = useMemo(() => buildBuildingViews(), [])
   const summary = useMemo(() => summarizeBuildings(buildings), [buildings])
   const [resetToken, setResetToken] = useState(0)
   const [creditsOpen, setCreditsOpen] = useState(false)
-  const labelElements = useRef<Map<string, HTMLDivElement>>(new Map())
+  const labelElements = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const walkInput = useRef<WalkInput>({ moveX: 0, moveY: 0, run: false, lookDX: 0, lookDY: 0 })
 
   return (
     <main className="app">
@@ -34,9 +37,17 @@ export function App() {
             buildings={buildings}
             labelElements={labelElements}
             resetToken={resetToken}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            mode="orbit"
+            focus={null}
+            lighting="day"
+            quality="high"
+            walkInput={walkInput}
+            onWalkStatus={() => {}}
           />
         </Canvas>
-        <BuildingLabels buildings={buildings} labelElements={labelElements} />
+        <BuildingLabels buildings={buildings} selectedId={selectedId} labelElements={labelElements} onSelect={setSelectedId} />
       </div>
 
       <Hud

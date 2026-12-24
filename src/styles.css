@@ -92,6 +92,19 @@ a {
   pointer-events: none;
 }
 
+button.map-label {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.map-label--selected .map-label__number {
+  background: #c2571f;
+}
+
 .map-label {
   position: absolute;
   top: 0;

@@ -11,6 +11,10 @@ JEC World is a browser-based 3D model of Jeppiaar Engineering College, Chennai. 
 - Never report an update as finished while it is uncommitted or failing checks.
 - `SSN_3D/` is an ignored local reference clone. Never stage it and never copy its data, models, textures, photos or code. Use it for architectural ideas only.
 
+## Owner update, 2026-12-25
+
+The owner asked for Phases 1–5 to be executed in one run, with checks after each phase (this replaces the stop-after-each-phase gate for this run). No push, no deployment. The owner also approved adding trees, windows and similar scenery in suitable places; it must be marked as estimated. Photos copied to `references/private/` are reference only and are never published or committed.
+
 ## Data truth
 
 - The supplied OSM extract is the only geographic source. The campus boundary is `way/1067904862`; only geometry inside it is kept.

@@ -1,17 +1,9 @@
-import type { RefObject } from 'react'
-import type { BuildingView, CampusData } from '../data/campus'
+import type { CampusSceneProps } from '../contracts'
 import { BuildingMassing } from './BuildingMassing'
 import { CameraRig } from './CameraRig'
 import { DebugBridge } from './DebugBridge'
 import { GroundLayers } from './GroundLayers'
 import { LabelProjector } from './LabelProjector'
-
-interface CampusSceneProps {
-  campus: CampusData
-  buildings: BuildingView[]
-  labelElements: RefObject<Map<string, HTMLDivElement>>
-  resetToken: number
-}
 
 export function CampusScene({ campus, buildings, labelElements, resetToken }: CampusSceneProps) {
   return (

@@ -3,30 +3,39 @@ import type { BuildingView } from '../data/campus'
 
 interface BuildingLabelsProps {
   buildings: BuildingView[]
-  labelElements: RefObject<Map<string, HTMLDivElement>>
+  selectedId: string | null
+  labelElements: RefObject<Map<string, HTMLButtonElement>>
+  onSelect: (id: string, trigger?: HTMLElement | null) => void
 }
 
-export function BuildingLabels({ buildings, labelElements }: BuildingLabelsProps) {
+export function BuildingLabels({ buildings, selectedId, labelElements, onSelect }: BuildingLabelsProps) {
   return (
-    <div className="label-layer" aria-hidden="true">
-      {buildings.map((building) => (
-        <div
-          key={building.id}
-          ref={(element) => {
-            if (element) labelElements.current?.set(building.id, element)
-            return () => {
-              labelElements.current?.delete(building.id)
-            }
-          }}
-          className="map-label"
-          data-testid="building-label"
-          data-osm-id={building.id}
-          data-building-number={String(building.number)}
-          title={`Building ${building.number}`}
-        >
-          <span className="map-label__number">{building.number}</span>
-        </div>
-      ))}
+    <div className="label-layer">
+      {buildings.map((building) => {
+        const selected = building.id === selectedId
+        return (
+          <button
+            key={building.id}
+            type="button"
+            ref={(element) => {
+              if (element) labelElements.current?.set(building.id, element)
+              return () => {
+                labelElements.current?.delete(building.id)
+              }
+            }}
+            className={`map-label${selected ? ' map-label--selected' : ''}`}
+            data-testid="building-label"
+            data-osm-id={building.id}
+            data-building-number={String(building.number)}
+            aria-label={`Building ${building.number}${building.name ? `, ${building.name}` : ''}`}
+            aria-pressed={selected}
+            title={`Building ${building.number}${building.name ? ` · ${building.name}` : ''}`}
+            onClick={(event) => onSelect(building.id, event.currentTarget)}
+          >
+            <span className="map-label__number">{building.number}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
