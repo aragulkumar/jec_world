@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { CampusData, Vec2 } from '../data/campus'
 import {
@@ -93,6 +93,17 @@ export function GroundLayers({ campus }: GroundLayersProps) {
       otherRoad: standardMaterial(COLORS.serviceRoad, 0.92),
     }),
     [],
+  )
+
+  useEffect(
+    () => () => {
+      slabGeometry.dispose()
+      kerbGeometry.dispose()
+      trackLineGeometry?.dispose()
+      for (const { geometry } of [...areaGeometries, ...roadGroups]) geometry.dispose()
+      for (const material of [...slabMaterials, ...Object.values(materials)]) material.dispose()
+    },
+    [areaGeometries, kerbGeometry, materials, roadGroups, slabGeometry, slabMaterials, trackLineGeometry],
   )
 
   return (

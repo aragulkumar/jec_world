@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import type * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import type { Lighting, Quality } from '../contracts'
 
@@ -37,8 +38,22 @@ const PRESETS: Record<
 
 export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality: Quality }) {
   const invalidate = useThree((state) => state.invalidate)
+  const setDpr = useThree((state) => state.setDpr)
+  const dpr = useThree((state) => state.viewport.dpr)
   const preset = PRESETS[lighting]
-  useEffect(() => invalidate(), [invalidate, lighting, quality])
+  const sun = useRef<THREE.DirectionalLight>(null)
+
+  // The scenery never moves, so the shadow map is redrawn only when the light or detail changes.
+  useEffect(() => {
+    if (sun.current) sun.current.shadow.needsUpdate = true
+    invalidate()
+  }, [invalidate, lighting, quality])
+
+  // The Canvas re-applies its own dpr prop when the app re-renders, so keep asserting ours.
+  useEffect(() => {
+    const wanted = quality === 'high' ? Math.min(window.devicePixelRatio, 1.75) : 1
+    if (dpr !== wanted) setDpr(wanted)
+  }, [dpr, quality, setDpr])
 
   return (
     <>
@@ -51,7 +66,9 @@ export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality:
         color={preset.hemiSky}
       />
       <directionalLight
+        ref={sun}
         castShadow={quality === 'high'}
+        shadow-autoUpdate={false}
         position={preset.sunPosition}
         intensity={preset.sunIntensity}
         color={preset.sun}
