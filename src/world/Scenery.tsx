@@ -267,8 +267,16 @@ function Wetlands() {
   const resources = useDisposable(
     useMemo(
       () => [
-        ...siteDetails.wetlands.map((wetland) => flatGeometry(wetland.polygons, 0.03)),
-        new THREE.MeshStandardMaterial({ color: '#6d9187', roughness: 0.55, metalness: 0.05 }),
+        ...siteDetails.wetlands.map((wetland) => flatGeometry(wetland.polygons, 0.12)),
+        // Offset in depth too: phones view it from kilometres away, where small gaps flicker.
+        new THREE.MeshStandardMaterial({
+          color: '#6d9187',
+          roughness: 0.55,
+          metalness: 0.05,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -8,
+        }),
       ],
       [],
     ),

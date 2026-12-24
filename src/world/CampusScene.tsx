@@ -26,6 +26,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
         resetToken={resetToken}
         buildings={buildings}
         focus={focus}
+        selectedId={selectedId}
         walking={walking}
       />
       {walking && (
