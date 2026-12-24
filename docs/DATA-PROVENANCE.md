@@ -58,7 +58,10 @@ Outside buildings and other outside features are excluded. Multipolygon members 
 | Facades, porticos, signs on buildings 13 and 20 | Photo-referenced, hand-modelled | Private owner photos; building 20 identification is an assumption. See `docs/APPEARANCE.md`. |
 | Facades of the other 16 buildings | Estimated | Same campus family; no photos. |
 | Trees, palms, shrubs, lamps, garden, walk spawn | Estimated | Seeded generator; no surveyed positions. |
+| Walk collision | Gameplay approximation | Solid footprints, boundary and obstacle circles. Obstacle radii are not measured; courtyards with no mapped passage cannot be walked into. |
 | Terrain elevation | Not present | Ground is flat. |
+
+Everything positioned by `scripts/generate-site-details.mjs` is estimated, even where it sits beside a mapped road or lawn. Only the two gates and the wetland outline in `site-details.json` come from OSM.
 
 ## Photo permission and credits
 
