@@ -78,9 +78,17 @@ export interface CampusData {
 
 export interface BuildingPhoto {
   src: string
+  alt: string
   caption?: string
-  credit?: string
-  licence?: string
+  credit: string
+  licence: string
+  date?: string
+}
+
+/** Resolve a public photo path against Vite's base so it works at root or a subpath. */
+export function photoUrl(src: string): string {
+  const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+  return `${base}${src.replace(/^\/+/, '')}`
 }
 
 export interface BuildingRecord {

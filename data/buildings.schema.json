@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "buildings.schema.json",
+  "title": "JEC World buildings file",
+  "description": "Schema for data/buildings.json, the single editable file for JEC World building numbers, names, floors and public photo references. Photo credit and licence fields are repository metadata and are not displayed in the live interface.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["defaults", "buildings"],
+  "properties": {
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assumedFloors"],
+      "properties": {
+        "assumedFloors": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 3,
+          "description": "Owner-approved display default for entries with floors: null."
+        }
+      }
+    },
+    "buildings": {
+      "type": "array",
+      "minItems": 18,
+      "maxItems": 18,
+      "items": { "$ref": "#/$defs/building" }
+    }
+  },
+  "$defs": {
+    "photo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["src", "alt", "credit", "licence"],
+      "properties": {
+        "src": {
+          "type": "string",
+          "pattern": "^photos/[A-Za-z0-9][A-Za-z0-9._/-]*$",
+          "description": "Relative local path under public/photos/. No remote URLs, absolute paths or '..' segments."
+        },
+        "alt": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Accessible description of the photo."
+        },
+        "caption": {
+          "type": "string",
+          "description": "Optional visible caption (no college credit line)."
+        },
+        "credit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Repository-only credit/permission note; not shown in the live interface."
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Repository-only permission/licence note; not shown in the live interface."
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Optional photo date in YYYY-MM-DD form."
+        }
+      }
+    },
+    "building": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "remove", "name", "osm_id", "floors", "photos"],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "enum": [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 18, 19, 20, 21],
+          "description": "Displayed building number. 10, 11 and 17 are intentionally absent."
+        },
+        "remove": {
+          "type": "boolean",
+          "description": "When true, the building is hidden by the viewer. Keep false unless the owner approves removal."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Confirmed name, or an empty string when the owner has not supplied one. No leading or trailing whitespace."
+        },
+        "osm_id": {
+          "type": "string",
+          "pattern": "^(way|relation)/[0-9]+$",
+          "description": "OSM footprint id. Owner-excluded footprints must not appear."
+        },
+        "floors": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Confirmed floor count, or null when unknown (viewer uses defaults.assumedFloors and marks it estimated)."
+        },
+        "photos": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/photo" },
+          "description": "Public photo references for the details gallery; use [] until photos are supplied and cleared."
+        }
+      }
+    }
+  }
+}
