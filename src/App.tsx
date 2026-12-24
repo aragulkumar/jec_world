@@ -8,8 +8,11 @@ import { CreditsDialog } from './ui/CreditsDialog'
 import { Hud } from './ui/Hud'
 import { PhotoLightbox } from './ui/PhotoLightbox'
 import { ViewBar } from './ui/ViewBar'
+import { WalkControls } from './ui/WalkControls'
+import { WalkReadout } from './ui/WalkReadout'
+import { createWalkStore } from './ui/walkStore'
 import { CampusScene } from './world/CampusScene'
-import type { FocusRequest, Lighting, WalkInput } from './contracts'
+import type { FocusRequest, Lighting, ViewMode, WalkInput } from './contracts'
 
 const PHONE_QUERY = '(max-width: 760px), (max-height: 500px)'
 
@@ -22,6 +25,11 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focus, setFocus] = useState<FocusRequest | null>(null)
   const [lighting, setLighting] = useState<Lighting>('day')
+  const [mode, setMode] = useState<ViewMode>('orbit')
+  // While walking the details stay folded into the distance readout until asked for.
+  const [walkDetails, setWalkDetails] = useState(false)
+  const [focusSearch, setFocusSearch] = useState(false)
+  const walkStore = useMemo(createWalkStore, [])
   const [photoIndex, setPhotoIndex] = useState<number | null>(null)
   const labelElements = useRef<Map<string, HTMLButtonElement>>(new Map())
   const walkInput = useRef<WalkInput>({ moveX: 0, moveY: 0, run: false, lookDX: 0, lookDY: 0 })
@@ -30,17 +38,31 @@ export function App() {
   const photoTrigger = useRef<HTMLElement | null>(null)
   const focusToken = useRef(0)
   const selected = buildings.find((building) => building.id === selectedId) ?? null
+  const walking = mode === 'walk'
+  const detailsShown = selected !== null && (!walking || walkDetails)
 
   const select = useCallback((id: string | null, trigger?: HTMLElement | null) => {
     setSelectedId(id)
     setPhotoIndex(null)
+    setWalkDetails(false)
     if (id === null) return
     selectionTrigger.current = trigger ?? null
     focusToken.current += 1
     setFocus({ id, token: focusToken.current })
-    // On small screens only one sheet fits.
-    if (window.matchMedia(PHONE_QUERY).matches) setDirectoryOpen(false)
-  }, [])
+    // Small screens fit one sheet, and walking needs a clear view.
+    if (walking || window.matchMedia(PHONE_QUERY).matches) setDirectoryOpen(false)
+  }, [walking])
+
+  const changeMode = useCallback(
+    (next: ViewMode) => {
+      if (next === mode) return
+      walkStore.set(null)
+      setWalkDetails(false)
+      setDirectoryOpen(false)
+      setMode(next)
+    },
+    [mode, walkStore],
+  )
 
   const closeDetails = useCallback(() => {
     select(null)
@@ -54,19 +76,48 @@ export function App() {
     directoryButton.current?.focus()
   }, [])
 
+  const closeWalkDetails = useCallback(() => {
+    setWalkDetails(false)
+    directoryButton.current?.focus()
+  }, [])
+
+  const openDirectory = useCallback(
+    (search: boolean) => {
+      if (window.matchMedia(PHONE_QUERY).matches) {
+        if (walking) setWalkDetails(false)
+        else select(null)
+      }
+      setFocusSearch(search)
+      setDirectoryOpen(true)
+    },
+    [walking, select],
+  )
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      // Native modal dialogs handle their own Escape.
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return
-      if (selectedId) closeDetails()
+      // Native modal dialogs handle their own keys.
+      if (event.defaultPrevented || document.querySelector('dialog[open]')) return
+      if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (event.target instanceof HTMLInputElement) return
+        event.preventDefault()
+        openDirectory(true)
+        document.querySelector<HTMLInputElement>('[data-testid="search-input"]')?.focus()
+        return
+      }
+      if (event.key !== 'Escape') return
+      if (walking) {
+        if (directoryOpen) closeDirectory()
+        else if (selected && walkDetails) closeWalkDetails()
+        else changeMode('orbit')
+      } else if (selected) closeDetails()
       else if (directoryOpen) closeDirectory()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selectedId, directoryOpen, closeDetails, closeDirectory])
+  }, [walking, walkDetails, selected, directoryOpen, openDirectory, changeMode, closeDetails, closeDirectory, closeWalkDetails])
 
   return (
-    <main className="app" data-lighting={lighting} data-details={selected ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
+    <main className="app" data-lighting={lighting} data-mode={mode} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
       <div className="stage">
         <Canvas
           frameloop="demand"
@@ -88,12 +139,12 @@ export function App() {
             resetToken={resetToken}
             selectedId={selectedId}
             onSelect={select}
-            mode="orbit"
+            mode={mode}
             focus={focus}
             lighting={lighting}
             quality="high"
             walkInput={walkInput}
-            onWalkStatus={() => {}}
+            onWalkStatus={walkStore.set}
           />
         </Canvas>
         <BuildingLabels buildings={buildings} selectedId={selectedId} labelElements={labelElements} onSelect={select} />
@@ -101,23 +152,31 @@ export function App() {
 
       <Hud
         summary={summary}
+        walking={walking}
         directoryOpen={directoryOpen}
         directoryButton={directoryButton}
-        onToggleDirectory={() => {
-          if (!directoryOpen && window.matchMedia(PHONE_QUERY).matches) select(null)
-          setDirectoryOpen(!directoryOpen)
-        }}
+        onToggleDirectory={() => (directoryOpen ? setDirectoryOpen(false) : openDirectory(false))}
         onReset={() => setResetToken((token) => token + 1)}
         onShowCredits={() => setCreditsOpen(true)}
       >
-        <ViewBar lighting={lighting} onLighting={setLighting} />
+        <ViewBar mode={mode} onMode={changeMode} lighting={lighting} onLighting={setLighting} />
         {directoryOpen && (
-          <BuildingDirectory buildings={buildings} selectedId={selectedId} onSelect={select} onClose={closeDirectory} />
+          <BuildingDirectory
+            buildings={buildings}
+            selectedId={selectedId}
+            focusSearch={focusSearch}
+            onSelect={select}
+            onClose={closeDirectory}
+          />
         )}
-        {selected && (
+        {walking && <WalkControls input={walkInput} onExit={() => changeMode('orbit')} />}
+        {walking && selected && !walkDetails && (
+          <WalkReadout building={selected} store={walkStore} onDetails={() => setWalkDetails(true)} onClear={() => select(null)} />
+        )}
+        {detailsShown && selected && (
           <BuildingDetails
             building={selected}
-            onClose={closeDetails}
+            onClose={walking ? closeWalkDetails : closeDetails}
             onOpenPhoto={(index, trigger) => {
               photoTrigger.current = trigger
               setPhotoIndex(index)
@@ -126,7 +185,7 @@ export function App() {
         )}
       </Hud>
 
-      {selected && photoIndex !== null && (
+      {detailsShown && selected && photoIndex !== null && (
         <PhotoLightbox
           photos={selected.record.photos}
           startIndex={photoIndex}

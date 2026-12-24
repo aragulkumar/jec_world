@@ -4,6 +4,7 @@ import { InfoIcon, ListIcon, ResetIcon } from './icons'
 
 interface HudProps {
   summary: CampusSummary
+  walking: boolean
   directoryOpen: boolean
   directoryButton: RefObject<HTMLButtonElement | null>
   onToggleDirectory: () => void
@@ -49,7 +50,7 @@ function Legend() {
   )
 }
 
-export function Hud({ summary, directoryOpen, directoryButton, onToggleDirectory, onReset, onShowCredits, children }: HudProps) {
+export function Hud({ summary, walking, directoryOpen, directoryButton, onToggleDirectory, onReset, onShowCredits, children }: HudProps) {
   return (
     <div className="hud">
       <header className="hud__top">
@@ -73,10 +74,12 @@ export function Hud({ summary, directoryOpen, directoryButton, onToggleDirectory
             <ListIcon />
             <span>Buildings</span>
           </button>
-          <button type="button" className="button card" onClick={onReset} data-testid="reset-view">
-            <ResetIcon />
-            <span>Reset view</span>
-          </button>
+          {!walking && (
+            <button type="button" className="button card" onClick={onReset} data-testid="reset-view">
+              <ResetIcon />
+              <span>Reset view</span>
+            </button>
+          )}
           <button type="button" className="button card" onClick={onShowCredits} data-testid="open-credits">
             <InfoIcon />
             <span>Credits</span>
@@ -106,8 +109,14 @@ export function Hud({ summary, directoryOpen, directoryButton, onToggleDirectory
       </aside>
 
       <div className="hint card">
-        <span className="hint__desktop">Drag to orbit · Scroll to zoom · Right-drag to pan · Click a building</span>
-        <span className="hint__touch">Drag to orbit · Pinch to zoom · Tap a building</span>
+        <span className="hint__desktop">
+          {walking
+            ? 'W A S D or arrows to walk · Shift to run · Drag to look · Esc to leave'
+            : 'Drag to orbit · Scroll to zoom · Right-drag to pan · Click a building · / to search'}
+        </span>
+        <span className="hint__touch">
+          {walking ? 'Joystick to walk · Drag the view to look' : 'Drag to orbit · Pinch to zoom · Tap a building'}
+        </span>
       </div>
 
       {children}
