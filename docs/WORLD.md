@@ -18,17 +18,16 @@ data/buildings.json (owner-edited names, floors, flags) ────────
 
 ## Rendering modules
 
-| Module | Responsibility |
+Scene code is under `src/world/`, interface code under `src/ui/`, data access under `src/data/`. Shared types are in `src/contracts.ts`.
+
+| Part | What it does |
 | --- | --- |
-| `src/world/config.ts` | Display constants: floor height, parapet, layer offsets, road widths, palette. All are display estimates. |
-| `src/world/geometry.ts` | XZ shape builders: flat clipped polygons with holes, extruded building massing and mitered road/track ribbons. |
-| `src/world/GroundLayers.tsx` | Extruded campus slab, grass/park/track areas, merged service-road and footway ribbons, track line. |
-| `src/world/BuildingMassing.tsx` | One extruded mesh per visible footprint, with distinct roof caps and façades, keyed by building number and OSM ID for selection. |
-| `src/world/CameraRig.tsx` | Three.js `OrbitControls`, fitted initial view, responsive portrait preset, dynamic near plane, target clamp and exact reset. |
-| `src/world/LabelProjector.tsx` | Projects roof anchors to screen space and nudges crowded badges apart so every footprint stays readable. |
-| `src/world/DebugBridge.tsx` | Exposes camera, draw and light diagnostics at `?debug` for QA. |
-| `src/ui/BuildingLabels.tsx` | DOM label layer with one numbered badge for each of the 18 buildings. |
-| `src/ui/Hud.tsx`, `src/ui/CreditsDialog.tsx` | Brand, dataset summary, legend, data notes, reset, attribution and credits dialog. |
+| Facades | Procedural arched windows, pilasters, floor bands, parapets, finials, porticos and signs, driven by `data/appearance.json` (see [`APPEARANCE.md`](APPEARANCE.md)). |
+| Scenery | Trees, shrubs, lamps, gates and wetland from `data/generated/site-details.json`, built by `scripts/generate-site-details.mjs`. |
+| Lighting | Day, dusk and night. Lit windows and lamp glow at night, without a light per lamp. |
+| Walk mode | Original low-poly student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. |
+| Camera | Orbit controls, fly-to the selected building, framing that stays clear of open panels. |
+| Diagnostics | `?debug` exposes camera, draw counts, mode and walk position for QA. |
 
 ## Coordinates and layers
 
@@ -40,15 +39,15 @@ The camera is demand-driven (`frameloop="demand"`), so frames render only while 
 
 ## What is measured and what is estimated
 
-Measured/mapped geometry, owner-supplied names and numbers, and every display estimate are listed in [`DATA-PROVENANCE.md`](DATA-PROVENANCE.md). In short:
+Full list: [`DATA-PROVENANCE.md`](DATA-PROVENANCE.md).
 
-- **Mapped**: boundary, footprint outlines and courtyards, road/footway centrelines, park/grass/track outlines.
+- **Mapped**: boundary, footprints and courtyards, roads, footways, park, grass and track outlines, two gates, wetland.
 - **Owner-supplied**: building numbers, available names, supplied floor counts.
-- **Estimated for display**: missing floors (3), 3.2 m storey height, 0.9 m parapet, road/footway/track-line widths, colours, layer offsets and label badge placement nudges.
-- **Not present yet**: trees, lamps, windows, roof forms, signs, entrances, terrain elevation and photographs.
+- **Photo-guided**: the look of buildings 13 and 20 (building 20 is an assumption about which block the photos show).
+- **Estimated**: all other facades, trees, shrubs, lamps, paving, floor heights, widths and colours.
 
 ## Current limits
 
-- Phase 1 shows massing only; windows, roofs, name boards, trees and lighting from photos belong to Phase 3.
-- Labels are numbered circular badges; the HUD reports 18 buildings, 18 numbered and the number of estimated floor counts.
-- Footprints `way/1067904818`, `way/1067904831` and `way/1067904832` are excluded entirely, and numbers 10, 11 and 17 are never used.
+- No terrain elevation and no interiors.
+- The follow camera pulls in for walls, not for trees or portico roofs.
+- Frame rate on a physical phone has not been measured.
