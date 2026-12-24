@@ -1,41 +1,15 @@
-import type { BuildingView, CampusSummary } from '../data/campus'
+import type { ReactNode, RefObject } from 'react'
+import type { CampusSummary } from '../data/campus'
+import { InfoIcon, ListIcon, ResetIcon } from './icons'
 
 interface HudProps {
-  buildings: BuildingView[]
   summary: CampusSummary
+  directoryOpen: boolean
+  directoryButton: RefObject<HTMLButtonElement | null>
+  onToggleDirectory: () => void
   onReset: () => void
   onShowCredits: () => void
-}
-
-function OrbitIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <path d="M4 12a8 8 0 0 1 13.7-5.6" strokeLinecap="round" />
-      <path d="M18 3.5v3.2h-3.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M20 12a8 8 0 0 1-13.7 5.6" strokeLinecap="round" />
-      <path d="M6 20.5v-3.2h3.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="12" cy="12" r="2.2" />
-    </svg>
-  )
-}
-
-function InfoIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <circle cx="12" cy="12" r="8.2" />
-      <path d="M12 10.6v5.2" strokeLinecap="round" />
-      <circle cx="12" cy="7.7" r="0.9" fill="currentColor" stroke="none" />
-    </svg>
-  )
-}
-
-function NotesIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <path d="M6 4.5h9.2L19 8.3v11.2H6Z" strokeLinejoin="round" />
-      <path d="M15 4.8V8.5h3.6M9 12.2h7M9 15.4h5.2" strokeLinecap="round" />
-    </svg>
-  )
+  children?: ReactNode
 }
 
 function BrandMark() {
@@ -49,48 +23,33 @@ function BrandMark() {
   )
 }
 
+const LEGEND = [
+  ['numbered', 'Numbered building'],
+  ['service', 'Service road'],
+  ['footway', 'Footway'],
+  ['track', 'Running track'],
+  ['park', 'Park'],
+  ['grass', 'Grass'],
+  ['ground', 'Campus ground'],
+] as const
+
 function Legend() {
   return (
     <aside className="legend card" aria-label="Map legend">
-      <div className="legend__heading">
-        <span className="card__eyebrow">Map layers</span>
-        <span className="legend__phase">Phase 1 · Massing</span>
-      </div>
+      <p className="card__eyebrow legend__heading">Map key</p>
       <ul className="legend__grid">
-        <li>
-          <span className="swatch swatch--numbered" />
-          Numbered building
-        </li>
-        <li>
-          <span className="swatch swatch--service" />
-          Service road
-        </li>
-        <li>
-          <span className="swatch swatch--footway" />
-          Footway
-        </li>
-        <li>
-          <span className="swatch swatch--track" />
-          Running track
-        </li>
-        <li>
-          <span className="swatch swatch--park" />
-          Park
-        </li>
-        <li>
-          <span className="swatch swatch--grass" />
-          Grass
-        </li>
-        <li>
-          <span className="swatch swatch--ground" />
-          Campus ground
-        </li>
+        {LEGEND.map(([swatch, label]) => (
+          <li key={swatch}>
+            <span className={`swatch swatch--${swatch}`} />
+            {label}
+          </li>
+        ))}
       </ul>
     </aside>
   )
 }
 
-export function Hud({ buildings, summary, onReset, onShowCredits }: HudProps) {
+export function Hud({ summary, directoryOpen, directoryButton, onToggleDirectory, onReset, onShowCredits, children }: HudProps) {
   return (
     <div className="hud">
       <header className="hud__top">
@@ -101,47 +60,57 @@ export function Hud({ buildings, summary, onReset, onShowCredits }: HudProps) {
             <h1 className="brand__title">JEC World</h1>
           </div>
         </div>
-        <div className="hud__actions">
+        <nav className="hud__actions" aria-label="Campus tools">
+          <button
+            type="button"
+            ref={directoryButton}
+            className="button card"
+            onClick={onToggleDirectory}
+            aria-expanded={directoryOpen}
+            aria-controls="building-directory"
+            data-testid="open-directory"
+          >
+            <ListIcon />
+            <span>Buildings</span>
+          </button>
           <button type="button" className="button card" onClick={onReset} data-testid="reset-view">
-            <OrbitIcon />
+            <ResetIcon />
             <span>Reset view</span>
           </button>
           <button type="button" className="button card" onClick={onShowCredits} data-testid="open-credits">
             <InfoIcon />
             <span>Credits</span>
           </button>
-        </div>
+        </nav>
       </header>
 
-      <div className="hud__status card" role="status" aria-label="Campus dataset summary">
+      <p className="hud__status card" data-testid="campus-status">
         <span className="status__strong">{summary.buildings} buildings</span>
         <span className="status__dot" aria-hidden="true" />
-        <span>{summary.numbered} numbered</span>
-        <span className="status__dot" aria-hidden="true" />
-        <span className="status__warn">{summary.estimatedFloors} floor estimates</span>
-      </div>
+        <span className="status__warn">Unofficial student model</span>
+      </p>
 
       <Legend />
 
-      <aside className="data-note card" aria-label="Data notes">
-        <p className="card__eyebrow data-note__heading">
-          <NotesIcon />
-          Data notes
-        </p>
-        <p className="data-note__lead">
-          {summary.estimatedFloors} of {summary.buildings} buildings have unknown floor counts and use the{' '}
-          {summary.assumedFloors}-floor display default (estimated).
-        </p>
+      <aside className="data-note card" aria-label="About this model">
+        <p className="card__eyebrow data-note__heading">About this model</p>
+        {summary.estimatedFloors > 0 && (
+          <p className="data-note__lead">
+            {summary.estimatedFloors} of {summary.buildings} buildings are drawn with {summary.assumedFloors} floors
+            because their real floor count is not known yet.
+          </p>
+        )}
         <p className="data-note__text">
-          Footprints, roads, grounds and track come from OpenStreetMap inside boundary <code>way/1067904862</code>. Floor
-          heights, road widths and colours are display assumptions.
+          Outlines, roads and grounds come from OpenStreetMap. Heights, road widths and colours are approximate.
         </p>
       </aside>
 
-      <div className="hint card" aria-label="Controls">
-        <span className="hint__desktop">Drag to orbit · Scroll to zoom · Right-drag to pan</span>
-        <span className="hint__touch">One finger orbits · Pinch to zoom · Two fingers pan</span>
+      <div className="hint card">
+        <span className="hint__desktop">Drag to orbit · Scroll to zoom · Right-drag to pan · Click a building</span>
+        <span className="hint__touch">Drag to orbit · Pinch to zoom · Tap a building</span>
       </div>
+
+      {children}
 
       <footer className="attribution card">
         <span>© OpenStreetMap contributors</span>
@@ -158,15 +127,6 @@ export function Hud({ buildings, summary, onReset, onShowCredits }: HudProps) {
           Credits
         </button>
       </footer>
-
-      <section className="sr-only" aria-label="Building label directory">
-        <h2>Campus building labels</h2>
-        <ul>
-          {buildings.map((building) => (
-            <li key={building.id}>Building {building.number}</li>
-          ))}
-        </ul>
-      </section>
     </div>
   )
 }
