@@ -1201,10 +1201,11 @@ button.map-label {
   .panel--details {
     top: auto;
     right: max(8px, env(safe-area-inset-right));
-    bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 50px);
+    /* clear both the attribution and the tool bar */
+    bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 104px);
     left: max(8px, env(safe-area-inset-left));
     width: auto;
-    max-height: 52dvh;
+    max-height: 48dvh;
   }
 }
 
