@@ -1,18 +1,39 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { buildBuildingViews, campus, summarizeBuildings } from './data/campus'
 import { BuildingDetails } from './ui/BuildingDetails'
 import { BuildingDirectory } from './ui/BuildingDirectory'
 import { BuildingLabels } from './ui/BuildingLabels'
-import { CreditsDialog } from './ui/CreditsDialog'
+import { ErrorBoundary } from './ui/ErrorBoundary'
 import { Hud } from './ui/Hud'
-import { PhotoLightbox } from './ui/PhotoLightbox'
+import { SceneMessage } from './ui/SceneMessage'
+import { useQuality } from './ui/useQuality'
 import { ViewBar } from './ui/ViewBar'
 import { WalkControls } from './ui/WalkControls'
 import { WalkReadout } from './ui/WalkReadout'
 import { createWalkStore } from './ui/walkStore'
-import { CampusScene } from './world/CampusScene'
 import type { FocusRequest, Lighting, ViewMode, WalkInput } from './contracts'
+
+const SceneView = lazy(() => import('./ui/SceneView'))
+const CreditsDialog = lazy(() => import('./ui/CreditsDialog').then((module) => ({ default: module.CreditsDialog })))
+const PhotoLightbox = lazy(() => import('./ui/PhotoLightbox').then((module) => ({ default: module.PhotoLightbox })))
+
+function hasWebGL(): boolean {
+  try {
+    const context = document.createElement('canvas').getContext('webgl2')
+    context?.getExtension('WEBGL_lose_context')?.loseContext()
+    return context !== null
+  } catch {
+    return false
+  }
+}
+
+const NO_3D = (
+  <SceneMessage
+    error
+    title="3D view unavailable"
+    text="This browser could not start WebGL. You can still browse every building from the Buildings button."
+  />
+)
 
 const PHONE_QUERY = '(max-width: 760px), (max-height: 500px)'
 
@@ -30,6 +51,10 @@ export function App() {
   const [walkDetails, setWalkDetails] = useState(false)
   const [focusSearch, setFocusSearch] = useState(false)
   const walkStore = useMemo(createWalkStore, [])
+  const [quality, toggleQuality] = useQuality()
+  const [webgl] = useState(hasWebGL)
+  const [sceneReady, setSceneReady] = useState(false)
+  const [contextLost, setContextLost] = useState(false)
   const [photoIndex, setPhotoIndex] = useState<number | null>(null)
   const labelElements = useRef<Map<string, HTMLButtonElement>>(new Map())
   const walkInput = useRef<WalkInput>({ moveX: 0, moveY: 0, run: false, lookDX: 0, lookDY: 0 })
@@ -119,40 +144,39 @@ export function App() {
   return (
     <main className="app" data-lighting={lighting} data-mode={mode} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
       <div className="stage">
-        <Canvas
-          frameloop="demand"
-          shadows="percentage"
-          dpr={[1, 1.75]}
-          camera={{ fov: 38, near: 5, far: 15000, position: [530, 731, 730] }}
-          gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false }}
-          fallback={
-            <div className="stage__fallback" role="alert">
-              <strong>3D view unavailable</strong>
-              <span>JEC World needs a browser with WebGL enabled.</span>
-            </div>
-          }
-        >
-          <CampusScene
-            campus={campus}
-            buildings={buildings}
-            labelElements={labelElements}
-            resetToken={resetToken}
-            selectedId={selectedId}
-            onSelect={select}
-            mode={mode}
-            focus={focus}
-            lighting={lighting}
-            quality="high"
-            walkInput={walkInput}
-            onWalkStatus={walkStore.set}
-          />
-        </Canvas>
-        <BuildingLabels buildings={buildings} selectedId={selectedId} labelElements={labelElements} onSelect={select} />
+        {webgl ? (
+          <ErrorBoundary fallback={NO_3D}>
+            <Suspense fallback={null}>
+              <SceneView
+                campus={campus}
+                buildings={buildings}
+                labelElements={labelElements}
+                resetToken={resetToken}
+                selectedId={selectedId}
+                onSelect={select}
+                mode={mode}
+                focus={focus}
+                lighting={lighting}
+                quality={quality}
+                walkInput={walkInput}
+                onWalkStatus={walkStore.set}
+                onReady={() => setSceneReady(true)}
+                onContextLost={setContextLost}
+              />
+            </Suspense>
+            {!sceneReady && <SceneMessage title="Loading the campus…" text="Preparing the 3D model." />}
+            {contextLost && <SceneMessage error title="The 3D view stopped" text="The graphics context was lost." />}
+          </ErrorBoundary>
+        ) : (
+          NO_3D
+        )}
       </div>
 
       <Hud
         summary={summary}
         walking={walking}
+        quality={quality}
+        onToggleQuality={toggleQuality}
         directoryOpen={directoryOpen}
         directoryButton={directoryButton}
         onToggleDirectory={() => (directoryOpen ? setDirectoryOpen(false) : openDirectory(false))}
@@ -185,18 +209,23 @@ export function App() {
         )}
       </Hud>
 
-      {detailsShown && selected && photoIndex !== null && (
-        <PhotoLightbox
-          photos={selected.record.photos}
-          startIndex={photoIndex}
-          title={selected.name || `Building ${selected.number}`}
-          onClose={() => {
-            setPhotoIndex(null)
-            photoTrigger.current?.focus()
-          }}
-        />
-      )}
-      <CreditsDialog open={creditsOpen} onClose={() => setCreditsOpen(false)} />
+      {/* After the HUD in the DOM so keyboard users reach the tools before 18 badges. */}
+      <BuildingLabels buildings={buildings} selectedId={selectedId} labelElements={labelElements} onSelect={select} />
+
+      <Suspense fallback={null}>
+        {detailsShown && selected && photoIndex !== null && (
+          <PhotoLightbox
+            photos={selected.record.photos}
+            startIndex={photoIndex}
+            title={selected.name || `Building ${selected.number}`}
+            onClose={() => {
+              setPhotoIndex(null)
+              photoTrigger.current?.focus()
+            }}
+          />
+        )}
+        {creditsOpen && <CreditsDialog open onClose={() => setCreditsOpen(false)} />}
+      </Suspense>
     </main>
   )
 }

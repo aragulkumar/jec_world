@@ -71,6 +71,7 @@ a {
   inset: 0;
   display: grid;
   place-content: center;
+  justify-items: center;
   gap: 6px;
   padding: 24px;
   text-align: center;
@@ -1127,6 +1128,10 @@ button.map-label {
     gap: 5px;
     font-size: 12px;
     white-space: nowrap;
+  }
+
+  .button svg {
+    display: none;
   }
 
   .hud__status {
