@@ -22,6 +22,8 @@ interface CameraRigProps {
   resetToken: number
   buildings: BuildingView[]
   focus: FocusRequest | null
+  /** walk mode owns the camera; the orbit view is remembered and restored afterwards */
+  walking: boolean
 }
 
 interface Flight {
@@ -98,13 +100,16 @@ function computeFit(boundary: Vec2[], aspect: number, { direction, fillX, fillY 
   return { distance: THREE.MathUtils.clamp(distance, MIN_DISTANCE, MAX_DISTANCE) }
 }
 
-export function CameraRig({ boundary, extent, resetToken, buildings, focus }: CameraRigProps) {
+export function CameraRig({ boundary, extent, resetToken, buildings, focus, walking }: CameraRigProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const gl = useThree((state) => state.gl)
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
   const controlsRef = useRef<OrbitControls | null>(null)
   const flightRef = useRef<Flight | null>(null)
+  const walkingRef = useRef(walking)
+  walkingRef.current = walking
+  const savedPose = useRef<THREE.Vector3 | null>(null)
   const sizeRef = useRef(size)
   sizeRef.current = size
   const clampBox = useMemo(
@@ -169,7 +174,12 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus }: Ca
     flightRef.current = null
     clearOrbitMomentum(controls)
     controls.target.copy(TARGET)
-    camera.position.copy(TARGET).addScaledVector(preset.direction, distance)
+    const position = TARGET.clone().addScaledVector(preset.direction, distance)
+    if (walkingRef.current) {
+      savedPose.current = position
+      return
+    }
+    camera.position.copy(position)
     camera.near = Math.max(0.5, Math.min(120, distance * 0.02))
     camera.far = 15000
     camera.updateProjectionMatrix()
@@ -180,7 +190,24 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus }: Ca
 
   useEffect(() => {
     const controls = controlsRef.current
-    if (!controls || !focus) return
+    if (!controls || !walking) return
+    flightRef.current = null
+    clearOrbitMomentum(controls)
+    controls.enabled = false
+    savedPose.current ??= camera.position.clone()
+    return () => {
+      controls.enabled = true
+      if (savedPose.current) camera.position.copy(savedPose.current)
+      savedPose.current = null
+      camera.lookAt(controls.target)
+      controls.update()
+      invalidate()
+    }
+  }, [camera, invalidate, walking])
+
+  useEffect(() => {
+    const controls = controlsRef.current
+    if (!controls || !focus || walkingRef.current) return
     const building = buildings.find((candidate) => candidate.id === focus.id)
     if (!building) return
 
@@ -223,7 +250,7 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus }: Ca
 
   useFrame(() => {
     const controls = controlsRef.current
-    if (!controls) return
+    if (!controls || walkingRef.current) return
     const flight = flightRef.current
     if (flight) {
       const t = THREE.MathUtils.clamp((performance.now() - flight.start) / FLIGHT_MS, 0, 1)
