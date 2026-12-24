@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { BuildingView } from '../data/campus'
 import { CloseIcon } from './icons'
-import { filterBuildings } from './searchFilter'
+import { searchBuildings } from '../data/search'
 
 interface BuildingDirectoryProps {
   buildings: BuildingView[]
@@ -17,7 +17,7 @@ export function BuildingDirectory({ buildings, selectedId, focusSearch, onSelect
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const [query, setQuery] = useState('')
-  const results = filterBuildings(buildings, query)
+  const results = searchBuildings(buildings, query)
 
   useEffect(() => {
     // Focusing the field on open would pop up a phone keyboard, so only do it when asked to search.
