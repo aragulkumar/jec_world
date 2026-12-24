@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="JEC World">
+  <rect width="64" height="64" rx="16" fill="#1c3038"/>
+  <path d="M12 45.5 24.5 21l8.6 15.4L39 26l13 19.5Z" fill="#8fb9a3"/>
+  <path d="M18.5 45.5 27.5 30l6.2 11H18.5Z" fill="#e7d2ab"/>
+  <circle cx="45.5" cy="19.5" r="4.5" fill="#e0a765"/>
+</svg>

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+*.local
+.DS_Store
+
+# Local reference clone; never part of JEC World
+SSN_3D/
+
+# Browser QA artifacts
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/

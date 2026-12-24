@@ -1,0 +1,175 @@
+{
+  "defaults": {
+    "assumedFloors": 3
+  },
+  "buildings": [
+    {
+      "number": 1,
+      "remove": false,
+      "name": "Hostel (boys half / girls half)",
+      "osm_id": "relation/14231040",
+      "floors": null,
+      "photos": []
+    },
+    {
+      "number": 2,
+      "remove": false,
+      "name": "Mechanical Department",
+      "osm_id": "way/1067904821",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 3,
+      "remove": false,
+      "name": "AI & DS Department",
+      "osm_id": "way/1067904823",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 4,
+      "remove": false,
+      "name": "Biotech",
+      "osm_id": "way/1067904820",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 5,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067904822",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 6,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067566326",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 7,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067566322",
+      "floors": null,
+      "photos": []
+    },
+    {
+      "number": 8,
+      "remove": false,
+      "name": "Blue Building",
+      "osm_id": "way/1067904819",
+      "floors": null,
+      "photos": []
+    },
+    {
+      "number": 9,
+      "remove": false,
+      "name": "EC Department",
+      "osm_id": "way/1067904824",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 12,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067904813",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 13,
+      "remove": false,
+      "name": "CSE",
+      "osm_id": "way/1067904814",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 14,
+      "remove": false,
+      "name": "IT Department",
+      "osm_id": "way/1067904816",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 15,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067904817",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 16,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067904815",
+      "floors": 3,
+      "photos": []
+    },
+    {
+      "number": 18,
+      "remove": false,
+      "name": "Food Mess",
+      "osm_id": "way/1067904811",
+      "floors": null,
+      "photos": []
+    },
+    {
+      "number": 19,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067904810",
+      "floors": null,
+      "photos": []
+    },
+    {
+      "number": 20,
+      "remove": false,
+      "name": "University Building",
+      "osm_id": "relation/14231039",
+      "floors": null,
+      "photos": []
+    },
+    {
+      "number": 21,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067904861",
+      "floors": null,
+      "photos": []
+    },
+    {
+      "number": null,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067904818",
+      "floors": null,
+      "photos": []
+    },
+    {
+      "number": null,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067904831",
+      "floors": null,
+      "photos": []
+    },
+    {
+      "number": null,
+      "remove": false,
+      "name": "",
+      "osm_id": "way/1067904832",
+      "floors": null,
+      "photos": []
+    }
+  ]
+}

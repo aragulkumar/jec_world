@@ -1,0 +1,56 @@
+:root {
+  font-family: 'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  color: #14272e;
+  background: #dce7e5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.boot {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(1100px 700px at 50% 38%, #eef4f1 0%, #dce8e5 46%, #c6d8da 100%);
+}
+
+.boot__card {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: center;
+  text-align: center;
+  padding: 1.5rem;
+}
+
+.boot__mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #1c3038;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%);
+}
+
+.boot__title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.boot__text {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #4f646b;
+}

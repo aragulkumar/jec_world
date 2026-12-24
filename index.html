@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c3038" />
+    <meta
+      name="description"
+      content="JEC World — an interactive 3D model of Jeppiaar Engineering College, Chennai, built from OpenStreetMap data."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>JEC World — Jeppiaar Engineering College in 3D</title>
+    <style>
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: #dce7e5;
+        color: #14272e;
+        font-family: 'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+      }
+      .boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(1100px 700px at 50% 38%, #eef4f1 0%, #dce8e5 46%, #c6d8da 100%);
+      }
+      .boot__card {
+        display: grid;
+        gap: 0.55rem;
+        justify-items: center;
+        text-align: center;
+        padding: 1.5rem;
+      }
+      .boot__mark {
+        width: 46px;
+        height: 46px;
+        border-radius: 14px;
+        background: #1c3038;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+      }
+      .boot__title {
+        margin: 0;
+        font-size: 1.35rem;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      .boot__text {
+        margin: 0;
+        font-size: 0.85rem;
+        color: #4f646b;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="boot" role="status" aria-live="polite">
+        <div class="boot__card">
+          <div class="boot__mark" aria-hidden="true"></div>
+          <p class="boot__title">JEC World</p>
+          <p class="boot__text">Preparing the campus model…</p>
+        </div>
+      </div>
+    </div>
+    <noscript>JEC World needs JavaScript and WebGL to draw the campus in 3D.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
