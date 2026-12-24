@@ -7,8 +7,9 @@ import { BuildingLabels } from './ui/BuildingLabels'
 import { CreditsDialog } from './ui/CreditsDialog'
 import { Hud } from './ui/Hud'
 import { PhotoLightbox } from './ui/PhotoLightbox'
+import { ViewBar } from './ui/ViewBar'
 import { CampusScene } from './world/CampusScene'
-import type { FocusRequest, WalkInput } from './contracts'
+import type { FocusRequest, Lighting, WalkInput } from './contracts'
 
 const PHONE_QUERY = '(max-width: 760px), (max-height: 500px)'
 
@@ -20,6 +21,7 @@ export function App() {
   const [directoryOpen, setDirectoryOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focus, setFocus] = useState<FocusRequest | null>(null)
+  const [lighting, setLighting] = useState<Lighting>('day')
   const [photoIndex, setPhotoIndex] = useState<number | null>(null)
   const labelElements = useRef<Map<string, HTMLButtonElement>>(new Map())
   const walkInput = useRef<WalkInput>({ moveX: 0, moveY: 0, run: false, lookDX: 0, lookDY: 0 })
@@ -64,7 +66,7 @@ export function App() {
   }, [selectedId, directoryOpen, closeDetails, closeDirectory])
 
   return (
-    <main className="app" data-details={selected ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
+    <main className="app" data-lighting={lighting} data-details={selected ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
       <div className="stage">
         <Canvas
           frameloop="demand"
@@ -88,7 +90,7 @@ export function App() {
             onSelect={select}
             mode="orbit"
             focus={focus}
-            lighting="day"
+            lighting={lighting}
             quality="high"
             walkInput={walkInput}
             onWalkStatus={() => {}}
@@ -108,6 +110,7 @@ export function App() {
         onReset={() => setResetToken((token) => token + 1)}
         onShowCredits={() => setCreditsOpen(true)}
       >
+        <ViewBar lighting={lighting} onLighting={setLighting} />
         {directoryOpen && (
           <BuildingDirectory buildings={buildings} selectedId={selectedId} onSelect={select} onClose={closeDirectory} />
         )}
