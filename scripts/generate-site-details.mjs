@@ -1,0 +1,228 @@
+#!/usr/bin/env node
+/**
+ * Deterministic site dressing. Every tree, shrub, lamp and the walk spawn is an
+ * ESTIMATED placement; only the gate nodes and the wetland outline are mapped.
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { XMLParser } from 'fast-xml-parser'
+import polygonClipping from 'polygon-clipping'
+import proj4 from 'proj4'
+import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M, TRACK_LINE_WIDTH_M } from '../src/world/config.ts'
+import { CLEARANCE, facingWall, obstruction, pointInRing, signedArea } from './site-geometry.mjs'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const OUT_PATH = resolve(ROOT, 'data/generated/site-details.json')
+const SEED = 20261225
+const GATE_NODES = ['11292921402', '13347580765']
+const WETLAND_WAY = '1131919642'
+const UNIVERSITY = 'relation/14231039'
+const MAX_TREES = 900
+
+export const roadWidth = (kind) => (kind === 'track' ? TRACK_LINE_WIDTH_M : (ROAD_WIDTH_M[kind] ?? DEFAULT_ROAD_WIDTH_M))
+
+function random(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let value = state
+    value = Math.imul(value ^ (value >>> 15), value | 1)
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const round = (value) => Math.round(value * 100) / 100
+
+function readMapped(campus) {
+  const parser = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: '',
+    isArray: (name) => ['node', 'way', 'nd', 'tag'].includes(name),
+  })
+  const osm = parser.parse(readFileSync(resolve(ROOT, 'data/source/map.osm'), 'utf8')).osm
+  const { proj, origin } = campus.meta.projection
+  const nodes = new Map(osm.node.map((node) => [String(node.id), node]))
+  const local = (id) => {
+    const node = nodes.get(String(id))
+    if (!node) throw new Error(`Missing OSM node ${id}`)
+    const [easting, northing] = proj4(proj, [Number(node.lon), Number(node.lat)])
+    return [round(easting - origin.easting), round(origin.northing - northing)]
+  }
+
+  const gates = GATE_NODES.map((id) => {
+    const tags = nodes.get(id)?.tag ?? []
+    if (!tags.some((tag) => tag.k === 'barrier' && tag.v === 'gate')) throw new Error(`node/${id} is not a gate`)
+    const [x, z] = local(id)
+    return { x, z, id: `node/${id}` }
+  })
+
+  const way = osm.way.find((item) => String(item.id) === WETLAND_WAY)
+  if (!way) throw new Error(`Missing wetland way/${WETLAND_WAY}`)
+  const clipped = polygonClipping.intersection([way.nd.map((nd) => local(nd.ref))], [[...campus.boundary, campus.boundary[0]]])
+  const polygons = clipped.map((rings) =>
+    rings.map((ring) => ring.slice(0, -1).map(([x, z]) => [round(x), round(z)])),
+  )
+  return { gates, wetlands: [{ id: `way/${WETLAND_WAY}`, polygons }] }
+}
+
+/** Points every `spacing` metres along a polyline, shifted sideways by `offset`. */
+function* along(points, spacing, offset, start = spacing / 2) {
+  let next = start
+  let travelled = 0
+  for (let i = 1; i < points.length; i += 1) {
+    const [ax, az] = points[i - 1]
+    const [bx, bz] = points[i]
+    const length = Math.hypot(bx - ax, bz - az)
+    if (length === 0) continue
+    const ux = (bx - ax) / length
+    const uz = (bz - az) / length
+    while (next <= travelled + length) {
+      const t = next - travelled
+      yield [ax + ux * t - uz * offset, az + uz * t + ux * offset]
+      next += spacing
+    }
+    travelled += length
+  }
+}
+
+export function buildSiteDetails() {
+  const campus = JSON.parse(readFileSync(resolve(ROOT, 'data/generated/campus.json'), 'utf8'))
+  const appearance = JSON.parse(readFileSync(resolve(ROOT, 'data/appearance.json'), 'utf8'))
+  const { gates, wetlands } = readMapped(campus)
+  const next = random(SEED)
+  const jitter = (amount) => (next() - 0.5) * 2 * amount
+
+  const trees = []
+  const shrubs = []
+  const lamps = []
+
+  // Open approaches in front of porticos, so entrances stay visible and walkable.
+  const porticos = Object.entries(appearance.buildings).flatMap(([id, item]) => {
+    if (!item.portico) return []
+    const building = campus.buildings.find((entry) => entry.id === id)
+    const wall = building && facingWall(building.polygons, item.portico.facing)
+    if (!wall) throw new Error(`No ${item.portico.facing} wall for portico on ${id}`)
+    return [{ id, ...wall }]
+  })
+  const inApproach = ([x, z]) =>
+    porticos.some(({ mid, normal }) => {
+      const dx = x - mid[0]
+      const dz = z - mid[1]
+      const forward = dx * normal[0] + dz * normal[1]
+      const side = Math.abs(dx * normal[1] - dz * normal[0])
+      return forward > -1 && forward < 60 && side < 9
+    })
+
+  const clear = (point, kind) =>
+    obstruction(campus, roadWidth, wetlands, point, CLEARANCE[kind]) === null &&
+    !inApproach(point) &&
+    !gates.some((gate) => Math.hypot(point[0] - gate.x, point[1] - gate.z) < 8)
+  const spaced = (list, [x, z], gap) => list.every((item) => Math.hypot(item.x - x, item.z - z) >= gap)
+
+  const tree = (point, kind, scale = 0.85 + next() * 0.35) => {
+    if (trees.length >= MAX_TREES || !clear(point, 'tree') || !spaced(trees, point, 5) || !spaced(lamps, point, 2.5)) return
+    trees.push({ x: round(point[0]), z: round(point[1]), kind, scale: round(scale) })
+  }
+  const shrub = (point, scale = 0.7 + next() * 0.5) => {
+    if (!clear(point, 'shrub') || !spaced(shrubs, point, 1.8) || !spaced(trees, point, 2) || !spaced(lamps, point, 1.2)) return
+    shrubs.push({ x: round(point[0]), z: round(point[1]), scale: round(scale) })
+  }
+
+  // Lamps first: one side of each service road.
+  for (const road of campus.roads.filter((item) => item.kind === 'service')) {
+    for (const point of along(road.points, 32, roadWidth('service') / 2 + 1, 8)) {
+      if (clear(point, 'lamp') && spaced(lamps, point, 18)) lamps.push({ x: round(point[0]), z: round(point[1]) })
+    }
+  }
+
+  // Formal garden before the University Building portico: paired palms and low hedges.
+  const front = porticos.find((item) => item.id === UNIVERSITY)
+  if (front) {
+    const { mid, normal } = front
+    const at = (forward, side) => [mid[0] + normal[0] * forward - normal[1] * side, mid[1] + normal[1] * forward + normal[0] * side]
+    for (let forward = 14; forward <= 62; forward += 12) {
+      for (const side of [-12, 12]) tree(at(forward, side), 'palm', 1)
+      for (const side of [-42, -30, 30, 42]) tree(at(forward + 4, side), next() < 0.5 ? 'palm' : 'broadleaf')
+    }
+    for (let forward = 10; forward <= 58; forward += 2.4) for (const side of [-10, 10]) shrub(at(forward, side), 0.7)
+    for (let side = 16; side <= 40; side += 2.4) {
+      for (const forward of [12, 28, 46]) {
+        shrub(at(forward, side), 0.8)
+        shrub(at(forward, -side), 0.8)
+      }
+    }
+  }
+
+  // Avenues on both sides of service roads; palms on the longest approaches.
+  for (const [index, road] of campus.roads.filter((item) => item.kind === 'service').entries()) {
+    const kind = index % 3 === 0 ? 'palm' : 'broadleaf'
+    for (const side of [1, -1]) {
+      for (const [x, z] of along(road.points, 13, side * (roadWidth('service') / 2 + 2.6))) {
+        tree([x + jitter(0.6), z + jitter(0.6)], kind)
+      }
+    }
+  }
+
+  // Borders just inside parks (trees) and lawns (shrubs).
+  for (const area of campus.areas.filter((item) => item.kind !== 'track')) {
+    for (const rings of area.polygons) {
+      const ring = rings[0]
+      const inward = signedArea(ring) > 0 ? 1 : -1
+      const closed = [...ring, ring[0]]
+      if (area.kind === 'park') for (const point of along(closed, 11, inward * 3)) tree(point, 'broadleaf')
+      for (const point of along(closed, area.kind === 'park' ? 5 : 3.2, inward * 1)) {
+        if (pointInRing(point, ring)) shrub(point)
+      }
+    }
+  }
+
+  // Boundary planting, set in from the edge.
+  const edge = signedArea(campus.boundary) > 0 ? 1 : -1
+  for (const [x, z] of along([...campus.boundary, campus.boundary[0]], 15, edge * 4)) {
+    tree([x + jitter(1.5), z + jitter(1.5)], 'broadleaf')
+  }
+
+  // Sparse scatter over remaining open ground.
+  const { minX, maxX, minZ, maxZ } = campus.meta.extent
+  const scatterTarget = Math.min(MAX_TREES, trees.length + 120)
+  for (let attempt = 0; attempt < 4000 && trees.length < scatterTarget; attempt += 1) {
+    const point = [minX + next() * (maxX - minX), minZ + next() * (maxZ - minZ)]
+    if (!campus.areas.some((area) => area.polygons.some((rings) => pointInRing(point, rings[0])))) {
+      if (spaced(trees, point, 14)) tree(point, 'broadleaf')
+    }
+  }
+
+  // Walk start: 40 m out from the CSE portico, looking back at it.
+  const cse = porticos.find((item) => item.id !== UNIVERSITY)
+  if (!cse) throw new Error('A portico is needed to place the walk spawn')
+  const spawnPoint = [cse.mid[0] + cse.normal[0] * 40, cse.mid[1] + cse.normal[1] * 40]
+  const blocked = obstruction(campus, roadWidth, wetlands, spawnPoint, CLEARANCE.spawn)
+  if (blocked) throw new Error(`Walk spawn blocked by ${blocked}`)
+  const heading = Math.atan2(-cse.normal[0], cse.normal[1])
+  const spawn = { x: round(spawnPoint[0]), z: round(spawnPoint[1]), heading: Math.round(heading * 1000) / 1000 }
+
+  return { seed: SEED, trees, lamps, shrubs, gates, wetlands, spawn }
+}
+
+function main() {
+  const details = buildSiteDetails()
+  const output = `${JSON.stringify(details)}\n`
+  const name = relative(ROOT, OUT_PATH)
+  if (process.argv.includes('--check')) {
+    if (!existsSync(OUT_PATH) || readFileSync(OUT_PATH, 'utf8') !== output) {
+      console.error(`${name} is stale; run pnpm data:build`)
+      process.exit(1)
+    }
+    console.log(`Site details are current (${name})`)
+    return
+  }
+  writeFileSync(OUT_PATH, output)
+  console.log(
+    `Wrote ${name}: ${details.trees.length} trees, ${details.shrubs.length} shrubs, ${details.lamps.length} lamps, ` +
+      `${details.gates.length} gates (all placements estimated except gates and wetland outline)`,
+  )
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

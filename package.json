@@ -9,13 +9,13 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "data:build": "node scripts/normalize-campus.mjs",
-    "data:check": "node scripts/normalize-campus.mjs --check",
-    "data:validate": "node scripts/validate-buildings.mjs",
+    "data:build": "node scripts/normalize-campus.mjs && node scripts/generate-site-details.mjs",
+    "data:check": "node scripts/normalize-campus.mjs --check && node scripts/generate-site-details.mjs --check",
+    "data:validate": "node scripts/validate-buildings.mjs && node scripts/validate-details.mjs",
     "dev": "pnpm data:build && pnpm data:validate && vite --host 127.0.0.1",
     "build": "pnpm data:build && pnpm data:validate && tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    "test:data": "node --test tests/data.test.mjs tests/buildings-validator.test.mjs",
+    "test:data": "node --test tests/data.test.mjs tests/buildings-validator.test.mjs tests/details.test.mjs",
     "test:e2e": "pnpm build && playwright test",
     "test": "pnpm data:check && pnpm data:validate && pnpm test:data && pnpm build && playwright test",
     "qa:phase1": "pnpm build && playwright test tests/e2e/phase1.spec.ts",

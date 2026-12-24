@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { roadWidth } from './generate-site-details.mjs'
+import { CLEARANCE, facingWall, obstruction, ringDistance, pointInRing } from './site-geometry.mjs'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const read = (path) => JSON.parse(readFileSync(resolve(ROOT, path), 'utf8'))
+const COLOR = /^#[0-9a-f]{6}$/i
+
+export function validateAppearance(appearance, campus) {
+  const errors = []
+  const ids = new Set(campus.buildings.map((building) => building.id))
+  for (const id of ids) if (!appearance.buildings[id]) errors.push(`appearance: missing ${id}`)
+  for (const [name, style] of Object.entries(appearance.styles)) {
+    for (const key of ['wall', 'trim', 'roof', 'glass']) if (!COLOR.test(style[key])) errors.push(`style ${name}.${key}: not a hex colour`)
+    if (!(style.bayM > 1 && style.bayM < 10)) errors.push(`style ${name}.bayM: out of range`)
+    for (const key of ['arched', 'pilasters', 'finials']) if (typeof style[key] !== 'boolean') errors.push(`style ${name}.${key}: not boolean`)
+  }
+  for (const [id, item] of Object.entries(appearance.buildings)) {
+    if (!ids.has(id)) errors.push(`appearance: unknown building ${id}`)
+    if (!appearance.styles[item.style]) errors.push(`${id}: unknown style ${item.style}`)
+    if (!['photo', 'estimated'].includes(item.evidence)) errors.push(`${id}: bad evidence`)
+    if (!Array.isArray(item.photos) || (item.evidence === 'photo') !== item.photos.length > 0) {
+      errors.push(`${id}: photos must be listed for photo evidence and empty otherwise`)
+    }
+    const building = campus.buildings.find((entry) => entry.id === id)
+    if (item.portico && building && !facingWall(building.polygons, item.portico.facing)) errors.push(`${id}: no wall faces ${item.portico.facing}`)
+  }
+  return errors
+}
+
+export function validateDetails(details, campus) {
+  const errors = []
+  const check = (label, list, clearance) => {
+    list.forEach((item, index) => {
+      const blocked = obstruction(campus, roadWidth, details.wetlands, [item.x, item.z], clearance)
+      if (blocked) errors.push(`${label}[${index}] overlaps ${blocked}`)
+    })
+  }
+  check('tree', details.trees, CLEARANCE.tree)
+  check('shrub', details.shrubs, CLEARANCE.shrub)
+  check('lamp', details.lamps, CLEARANCE.lamp)
+  check('spawn', [details.spawn], CLEARANCE.spawn)
+  if (details.trees.length > 900) errors.push(`too many trees: ${details.trees.length}`)
+  for (const gate of details.gates) {
+    if (!pointInRing([gate.x, gate.z], campus.boundary)) errors.push(`${gate.id}: outside boundary`)
+  }
+  for (const area of details.wetlands) {
+    for (const point of area.polygons.flat(2)) {
+      if (!pointInRing(point, campus.boundary) && ringDistance(point, campus.boundary) > 0.02) {
+        errors.push(`${area.id}: vertex outside boundary`)
+      }
+    }
+  }
+  return errors
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const campus = read('data/generated/campus.json')
+  const errors = [
+    ...validateAppearance(read('data/appearance.json'), campus),
+    ...validateDetails(read('data/generated/site-details.json'), campus),
+  ]
+  if (errors.length) {
+    console.error(errors.join('\n'))
+    process.exit(1)
+  }
+  console.log('Appearance and site details are valid')
+}
