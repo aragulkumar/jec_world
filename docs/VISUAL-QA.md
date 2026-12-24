@@ -12,6 +12,8 @@ pnpm build
 pnpm exec playwright test tests/e2e/phase1.spec.ts
 ```
 
+The suite always starts its own preview server and fails if the port is taken. Set `E2E_PORT` (default 4173) to run beside another worktree's server.
+
 `pnpm test` runs the data check, data tests, build and Playwright suite together.
 
 ## Phase 1 viewer checks and captures (refreshed for the 18-building inventory)

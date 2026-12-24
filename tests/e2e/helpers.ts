@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import type { WorldSnapshot } from '../../src/world/DebugBridge'
 
-export const BASE_URL = 'http://127.0.0.1:4173'
+export const BASE_URL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4173}`
 export const NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '12', '13', '14', '15', '16', '18', '19', '20', '21']
 
 export const DESKTOP = { width: 1440, height: 900 }
