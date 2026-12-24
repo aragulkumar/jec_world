@@ -279,6 +279,7 @@ button.map-label {
 .attribution a:focus-visible,
 .attribution__link:focus-visible,
 .icon-button:focus-visible,
+.segmented__option:focus-visible,
 .directory__item:focus-visible,
 .gallery__item:focus-visible,
 .map-label:focus-visible .map-label__number,
@@ -594,6 +595,64 @@ button.map-label {
   background: #f5f1e8;
 }
 
+/* View controls */
+.viewbar {
+  position: absolute;
+  top: calc(max(var(--pad), env(safe-area-inset-top)) + 52px);
+  right: max(var(--pad), env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.viewbar__row {
+  display: flex;
+  gap: 8px;
+}
+
+.viewbar__note {
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(255 253 248 / 80%);
+  color: var(--ink-soft);
+  font-size: 10.5px;
+}
+
+.segmented {
+  display: flex;
+  padding: 2px;
+  border-radius: 14px;
+}
+
+.segmented__option {
+  min-width: 56px;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 640;
+  cursor: pointer;
+}
+
+.segmented__option[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fffdf7;
+}
+
+.app[data-lighting='dusk'] .stage {
+  background: linear-gradient(#8d8fb0 0%, #e8b592 58%, #b98f7f 100%);
+}
+
+.app[data-lighting='night'] .stage {
+  background: linear-gradient(#0b1626 0%, #17283b 58%, #101c29 100%);
+}
+
 /* Directory and details panels */
 .panel {
   position: absolute;
@@ -609,17 +668,17 @@ button.map-label {
 }
 
 .panel--directory {
-  top: calc(var(--pad) + 108px);
+  top: calc(var(--pad) + 130px);
   bottom: calc(var(--pad) + 56px);
   left: max(var(--pad), env(safe-area-inset-left));
   width: 300px;
 }
 
 .panel--details {
-  top: calc(var(--pad) + 108px);
+  top: calc(var(--pad) + 130px);
   right: max(var(--pad), env(safe-area-inset-right));
   width: 330px;
-  max-height: calc(100% - var(--pad) * 2 - 164px);
+  max-height: calc(100% - var(--pad) * 2 - 186px);
 }
 
 .panel__header {
@@ -916,6 +975,18 @@ button.map-label {
     font-size: 11px;
   }
 
+  .viewbar {
+    top: calc(max(var(--pad), env(safe-area-inset-top)) + 96px);
+    right: auto;
+    left: max(var(--pad), env(safe-area-inset-left));
+    align-items: flex-start;
+  }
+
+  .segmented__option {
+    min-width: 46px;
+    padding: 0 8px;
+  }
+
   .data-note,
   .hint,
   .app[data-details] .legend {
@@ -978,6 +1049,17 @@ button.map-label {
   .hud__actions {
     position: static;
     display: flex;
+  }
+
+  .viewbar {
+    top: auto;
+    right: max(var(--pad), env(safe-area-inset-right));
+    bottom: max(var(--pad), env(safe-area-inset-bottom));
+    left: auto;
+  }
+
+  .viewbar__note {
+    display: none;
   }
 
   .panel--directory,
