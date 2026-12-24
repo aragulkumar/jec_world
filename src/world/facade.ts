@@ -79,6 +79,8 @@ export interface FacadeModel {
   windows: WindowPlacement[]
   finials: FinialPlacement[]
   signs: SignPlacement[]
+  /** walk-mode circles for parts that stand proud of the footprint */
+  obstacles: { x: number; z: number; r: number }[]
 }
 
 /** Footprint of an entrance portico, used to keep paving in front of the right wall. */
@@ -216,12 +218,22 @@ function isLit(x: number, y: number, z: number): boolean {
   return value - Math.floor(value) < 0.42
 }
 
-export function buildFacade(building: BuildingView): FacadeModel {
+const cache = new WeakMap<BuildingView, FacadeModel>()
+
+/** Facades are built once per building and shared by the renderer and walk-mode collision. */
+export function facadeFor(building: BuildingView): FacadeModel {
+  let model = cache.get(building)
+  if (!model) cache.set(building, (model = buildFacade(building)))
+  return model
+}
+
+function buildFacade(building: BuildingView): FacadeModel {
   const style = styleFor(building.id)
   const builder = new MeshBuilder()
   const windows: WindowPlacement[] = []
   const finials: FinialPlacement[] = []
   const signs: SignPlacement[] = []
+  const obstacles: FacadeModel['obstacles'] = []
   const height = building.heightM
   const floors = Math.max(1, Math.round(building.floors))
   const entrance = entranceFrame(building)
@@ -325,6 +337,11 @@ export function buildFacade(building: BuildingView): FacadeModel {
         }
         builder.box(edge, length / 2 - 1.8, length / 2 + 1.8, 0, 3, BAY_PROJECTION_M, BAY_PROJECTION_M + 0.08, style.glass)
 
+        for (let u = u0 + 0.5; u <= u1 - 0.5; u += 0.8) {
+          const [cx, cz] = wallPoint(edge, u, 0.1)
+          obstacles.push({ x: cx, z: cz, r: BAY_PROJECTION_M })
+        }
+
         // Columned entrance portico with steps and a sign board.
         const half = Math.min(length * 0.24, 15)
         const p0 = length / 2 - half
@@ -333,6 +350,8 @@ export function buildFacade(building: BuildingView): FacadeModel {
         for (let column = 0; column <= columns; column += 1) {
           const u = p0 + 0.4 + (column * (half * 2 - 0.8)) / columns
           builder.box(edge, u - 0.28, u + 0.28, 0, PORTICO_HEIGHT_M, PORTICO_DEPTH_M - 0.7, PORTICO_DEPTH_M - 0.14, style.trim)
+          const [cx, cz] = wallPoint(edge, u, PORTICO_DEPTH_M - 0.42)
+          obstacles.push({ x: cx, z: cz, r: 0.35 })
         }
         builder.box(edge, p0, p1, PORTICO_HEIGHT_M, PORTICO_HEIGHT_M + 0.5, 0, PORTICO_DEPTH_M, style.trim)
         builder.box(edge, p0 + 0.15, p1 - 0.15, PORTICO_HEIGHT_M + 0.5, PORTICO_HEIGHT_M + 1.9, PORTICO_DEPTH_M - 0.5, PORTICO_DEPTH_M - 0.15, style.wall)
@@ -355,5 +374,5 @@ export function buildFacade(building: BuildingView): FacadeModel {
     })
   }
 
-  return { geometry: builder.build(), windows, finials, signs }
+  return { geometry: builder.build(), windows, finials, signs, obstacles }
 }

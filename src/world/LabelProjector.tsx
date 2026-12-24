@@ -6,6 +6,8 @@ import { LABEL_OFFSET_M } from './config'
 
 interface LabelProjectorProps {
   buildings: BuildingView[]
+  /** when set, only this building keeps its badge (walk mode); null shows every badge */
+  only: string | null | undefined
   labelElements: RefObject<Map<string, HTMLButtonElement>>
 }
 
@@ -17,7 +19,7 @@ interface ProjectedLabel {
   z: number
 }
 
-export function LabelProjector({ buildings, labelElements }: LabelProjectorProps) {
+export function LabelProjector({ buildings, only, labelElements }: LabelProjectorProps) {
   const camera = useThree((state) => state.camera)
   const size = useThree((state) => state.size)
   const projected = useMemo(() => new THREE.Vector3(), [])
@@ -48,6 +50,7 @@ export function LabelProjector({ buildings, labelElements }: LabelProjectorProps
       if (!element) continue
       projected.copy(label.position).project(camera)
       const visible =
+        (only === undefined || only === label.id) &&
         projected.z > -1 &&
         projected.z < 1 &&
         Math.abs(projected.x) < 1.08 &&

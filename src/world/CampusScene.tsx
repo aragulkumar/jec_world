@@ -1,5 +1,6 @@
 import type { CampusSceneProps } from '../contracts'
 import { Atmosphere } from './Atmosphere'
+import { Beacon } from './Beacon'
 import { BuildingMassing } from './BuildingMassing'
 import { CameraRig } from './CameraRig'
 import { DebugBridge } from './DebugBridge'
@@ -7,8 +8,11 @@ import { GroundLayers } from './GroundLayers'
 import { LabelProjector } from './LabelProjector'
 import { Picker } from './Picker'
 import { Scenery } from './Scenery'
+import { Walker } from './Walker'
 
-export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus, lighting, quality }: CampusSceneProps) {
+export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus, lighting, quality, mode, walkInput, onWalkStatus }: CampusSceneProps) {
+  const walking = mode === 'walk'
+  const selected = buildings.find((building) => building.id === selectedId)
   return (
     <>
       <Atmosphere lighting={lighting} quality={quality} />
@@ -16,14 +20,26 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
       <BuildingMassing buildings={buildings} selectedId={selectedId} lighting={lighting} quality={quality} />
       <Scenery campus={campus} buildings={buildings} lighting={lighting} quality={quality} />
       <Picker onSelect={onSelect} />
-      <LabelProjector buildings={buildings} labelElements={labelElements} />
       <CameraRig
         boundary={campus.boundary}
         extent={campus.meta.extent}
         resetToken={resetToken}
         buildings={buildings}
         focus={focus}
+        walking={walking}
       />
+      {walking && (
+        <Walker
+          campus={campus}
+          buildings={buildings}
+          walkInput={walkInput}
+          onWalkStatus={onWalkStatus}
+          resetToken={resetToken}
+        />
+      )}
+      {walking && selected && <Beacon building={selected} />}
+      {/* After the camera owners, so badges are projected from this frame's camera. */}
+      <LabelProjector buildings={buildings} only={walking ? selectedId : undefined} labelElements={labelElements} />
       <DebugBridge />
     </>
   )
