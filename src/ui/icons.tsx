@@ -40,3 +40,8 @@ export const NextIcon = () => (
     <path d="m9.500 5 7 7-7 7" />
   </Icon>
 )
+export const DetailIcon = () => (
+  <Icon>
+    <path d="m12 4 8 4-8 4-8-4ZM4 12.500l8 4 8-4M4 16.500l8 4 8-4" />
+  </Icon>
+)

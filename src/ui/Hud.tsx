@@ -1,10 +1,13 @@
 import type { ReactNode, RefObject } from 'react'
+import type { Quality } from '../contracts'
 import type { CampusSummary } from '../data/campus'
-import { InfoIcon, ListIcon, ResetIcon } from './icons'
+import { DetailIcon, InfoIcon, ListIcon, ResetIcon } from './icons'
 
 interface HudProps {
   summary: CampusSummary
   walking: boolean
+  quality: Quality
+  onToggleQuality: () => void
   directoryOpen: boolean
   directoryButton: RefObject<HTMLButtonElement | null>
   onToggleDirectory: () => void
@@ -50,7 +53,7 @@ function Legend() {
   )
 }
 
-export function Hud({ summary, walking, directoryOpen, directoryButton, onToggleDirectory, onReset, onShowCredits, children }: HudProps) {
+export function Hud({ summary, walking, quality, onToggleQuality, directoryOpen, directoryButton, onToggleDirectory, onReset, onShowCredits, children }: HudProps) {
   return (
     <div className="hud">
       <header className="hud__top">
@@ -80,6 +83,10 @@ export function Hud({ summary, walking, directoryOpen, directoryButton, onToggle
               <span>Reset view</span>
             </button>
           )}
+          <button type="button" className="button card" onClick={onToggleQuality} data-testid="toggle-quality" data-quality={quality}>
+            <DetailIcon />
+            <span>Detail: {quality === 'high' ? 'High' : 'Low'}</span>
+          </button>
           <button type="button" className="button card" onClick={onShowCredits} data-testid="open-credits">
             <InfoIcon />
             <span>Credits</span>
