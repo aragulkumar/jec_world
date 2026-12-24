@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { Vec2 } from '../data/campus'
+import type { FocusRequest } from '../contracts'
+import { appearance } from '../data/appearance'
+import type { BuildingView, Vec2 } from '../data/campus'
 import { runtimeState } from './debug'
 
 const FOV_DEGREES = 38
@@ -10,12 +12,24 @@ const MIN_DISTANCE = 55
 const MAX_DISTANCE = 6500
 const FIT_PADDING_TOP_M = 16
 const TARGET = new THREE.Vector3(0, 0, 0)
+const FLIGHT_MS = 900
+const FACING_AZIMUTH: Record<string, number> = { S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.PI / 2 }
 const UP = new THREE.Vector3(0, 1, 0)
 
 interface CameraRigProps {
   boundary: Vec2[]
   extent: { minX: number; maxX: number; minZ: number; maxZ: number }
   resetToken: number
+  buildings: BuildingView[]
+  focus: FocusRequest | null
+}
+
+interface Flight {
+  start: number
+  fromTarget: THREE.Vector3
+  toTarget: THREE.Vector3
+  from: THREE.Spherical
+  to: THREE.Spherical
 }
 
 interface FitResult {
@@ -24,22 +38,33 @@ interface FitResult {
 
 interface ViewPreset {
   direction: THREE.Vector3
-  fill: number
+  fillX: number
+  fillY: number
 }
 
-/** Portrait screens use a higher, more top-down view so the campus fills the available width. */
-function viewPreset(aspect: number): ViewPreset {
+/**
+ * Landscape uses a fixed three-quarter view. Portrait searches for the compass heading that
+ * makes the campus largest on a narrow screen, keeping clear of the HUD above and legend below.
+ */
+function viewPreset(boundary: Vec2[], aspect: number): ViewPreset {
   const compact = aspect < 0.85
-  const azimuth = THREE.MathUtils.degToRad(compact ? 22 : 36)
-  const polar = THREE.MathUtils.degToRad(compact ? 34 : 51)
-  return {
-    direction: new THREE.Vector3(
-      Math.sin(polar) * Math.sin(azimuth),
-      Math.cos(polar),
-      Math.sin(polar) * Math.cos(azimuth),
-    ),
-    fill: compact ? 0.93 : 0.9,
+  const polar = THREE.MathUtils.degToRad(compact ? 30 : 51)
+  const direction = (azimuth: number) =>
+    new THREE.Vector3(Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth))
+  if (!compact) return { direction: direction(THREE.MathUtils.degToRad(36)), fillX: 0.9, fillY: 0.9 }
+
+  let best: ViewPreset = { direction: direction(0), fillX: 0.91, fillY: 0.56 }
+  let bestDistance = Infinity
+  for (let degrees = -180; degrees < 180; degrees += 5) {
+    const candidate = { ...best, direction: direction(THREE.MathUtils.degToRad(degrees)) }
+    // A small penalty breaks near-ties in favour of the more north-up heading.
+    const distance = computeFit(boundary, aspect, candidate).distance * (1 + Math.abs(degrees) / 6000)
+    if (distance < bestDistance) {
+      bestDistance = distance
+      best = candidate
+    }
   }
+  return best
 }
 
 /** OrbitControls keeps damping momentum in private fields; clear it so Reset lands exactly on the fit. */
@@ -49,13 +74,13 @@ function clearOrbitMomentum(controls: OrbitControls) {
   internals._panOffset?.set(0, 0, 0)
 }
 
-function computeFit(boundary: Vec2[], aspect: number, direction: THREE.Vector3, fill: number): FitResult {
+function computeFit(boundary: Vec2[], aspect: number, { direction, fillX, fillY }: ViewPreset): FitResult {
   const forward = direction.clone().negate()
   const right = new THREE.Vector3().crossVectors(forward, UP).normalize()
   const cameraUp = new THREE.Vector3().crossVectors(right, forward).normalize()
   const tanHalfVertical = Math.tan(THREE.MathUtils.degToRad(FOV_DEGREES) / 2)
-  const tanVertical = tanHalfVertical * fill
-  const tanHorizontal = tanHalfVertical * Math.max(aspect, 0.2) * fill
+  const tanVertical = tanHalfVertical * fillY
+  const tanHorizontal = tanHalfVertical * Math.max(aspect, 0.2) * fillX
   let distance = 0
   const offset = new THREE.Vector3()
 
@@ -73,12 +98,13 @@ function computeFit(boundary: Vec2[], aspect: number, direction: THREE.Vector3, 
   return { distance: THREE.MathUtils.clamp(distance, MIN_DISTANCE, MAX_DISTANCE) }
 }
 
-export function CameraRig({ boundary, extent, resetToken }: CameraRigProps) {
+export function CameraRig({ boundary, extent, resetToken, buildings, focus }: CameraRigProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const gl = useThree((state) => state.gl)
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
   const controlsRef = useRef<OrbitControls | null>(null)
+  const flightRef = useRef<Flight | null>(null)
   const sizeRef = useRef(size)
   sizeRef.current = size
   const clampBox = useMemo(
@@ -113,11 +139,20 @@ export function CameraRig({ boundary, extent, resetToken }: CameraRigProps) {
     controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
     controlsRef.current = controls
 
+    // Any direct input takes the camera back from a running fly-to.
+    const cancelFlight = () => {
+      flightRef.current = null
+    }
+    gl.domElement.addEventListener('pointerdown', cancelFlight)
+    gl.domElement.addEventListener('wheel', cancelFlight, { passive: true })
+
     const onChange = () => invalidate()
     controls.addEventListener('change', onChange)
     invalidate()
 
     return () => {
+      gl.domElement.removeEventListener('pointerdown', cancelFlight)
+      gl.domElement.removeEventListener('wheel', cancelFlight)
       controls.removeEventListener('change', onChange)
       controls.dispose()
       controlsRef.current = null
@@ -129,8 +164,9 @@ export function CameraRig({ boundary, extent, resetToken }: CameraRigProps) {
     if (!controls) return
     const { width, height } = sizeRef.current
     const aspect = width / Math.max(height, 1)
-    const preset = viewPreset(aspect)
-    const { distance } = computeFit(boundary, aspect, preset.direction, preset.fill)
+    const preset = viewPreset(boundary, aspect)
+    const { distance } = computeFit(boundary, aspect, preset)
+    flightRef.current = null
     clearOrbitMomentum(controls)
     controls.target.copy(TARGET)
     camera.position.copy(TARGET).addScaledVector(preset.direction, distance)
@@ -142,9 +178,66 @@ export function CameraRig({ boundary, extent, resetToken }: CameraRigProps) {
     invalidate()
   }, [boundary, camera, invalidate, resetToken])
 
+  useEffect(() => {
+    const controls = controlsRef.current
+    if (!controls || !focus) return
+    const building = buildings.find((candidate) => candidate.id === focus.id)
+    if (!building) return
+
+    const points = building.geometry.polygons.flatMap((polygon) => polygon[0])
+    const xs = points.map((point) => point[0])
+    const zs = points.map((point) => point[1])
+    const toTarget = new THREE.Vector3(
+      (Math.min(...xs) + Math.max(...xs)) / 2,
+      building.heightM / 2,
+      (Math.min(...zs) + Math.max(...zs)) / 2,
+    )
+    const radius = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), building.heightM) / 2
+    const aspect = sizeRef.current.width / Math.max(sizeRef.current.height, 1)
+    const halfVertical = THREE.MathUtils.degToRad(FOV_DEGREES) / 2
+    const halfAngle = Math.min(halfVertical, Math.atan(Math.tan(halfVertical) * aspect))
+
+    const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
+    // Look at the entrance side when one is described, otherwise keep the current heading.
+    const facing = appearance.buildings[building.id]?.portico?.facing
+    let theta = facing ? FACING_AZIMUTH[facing] + 0.35 : from.theta
+    theta = from.theta + Math.atan2(Math.sin(theta - from.theta), Math.cos(theta - from.theta))
+    const to = new THREE.Spherical(
+      THREE.MathUtils.clamp((radius / Math.sin(halfAngle)) * 1.08, MIN_DISTANCE, MAX_DISTANCE),
+      THREE.MathUtils.degToRad(62),
+      theta,
+    )
+
+    clearOrbitMomentum(controls)
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    flightRef.current = {
+      start: reduced ? -Infinity : performance.now(),
+      fromTarget: controls.target.clone(),
+      toTarget,
+      from,
+      to,
+    }
+    invalidate()
+    // focus.token re-triggers a request for the same building.
+  }, [buildings, camera, focus, invalidate])
+
   useFrame(() => {
     const controls = controlsRef.current
     if (!controls) return
+    const flight = flightRef.current
+    if (flight) {
+      const t = THREE.MathUtils.clamp((performance.now() - flight.start) / FLIGHT_MS, 0, 1)
+      const eased = t * t * (3 - 2 * t)
+      controls.target.lerpVectors(flight.fromTarget, flight.toTarget, eased)
+      const spherical = new THREE.Spherical(
+        THREE.MathUtils.lerp(flight.from.radius, flight.to.radius, eased),
+        THREE.MathUtils.lerp(flight.from.phi, flight.to.phi, eased),
+        THREE.MathUtils.lerp(flight.from.theta, flight.to.theta, eased),
+      )
+      camera.position.setFromSpherical(spherical).add(controls.target)
+      if (t >= 1) flightRef.current = null
+      invalidate()
+    }
     controls.update()
     runtimeState.target.copy(controls.target)
 

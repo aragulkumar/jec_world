@@ -1,14 +1,18 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { DoubleSide } from 'three'
 import type { BuildingView } from '../data/campus'
-import { buildingStyle } from './config'
-import { extrudedGeometry } from './geometry'
+import { buildingStyle, HIGHLIGHT } from './config'
+import { extrudedGeometry, ribbonGeometry } from './geometry'
 
 interface BuildingMassingProps {
   buildings: BuildingView[]
+  selectedId: string | null
 }
 
-function MassingBuilding({ building }: { building: BuildingView }) {
+function MassingBuilding({ building, selected }: { building: BuildingView; selected: boolean }) {
+  const invalidate = useThree((state) => state.invalidate)
   const geometry = useMemo(
     () => extrudedGeometry(building.geometry.polygons, building.heightM),
     [building.geometry.polygons, building.heightM],
@@ -20,6 +24,21 @@ function MassingBuilding({ building }: { building: BuildingView }) {
       new THREE.MeshStandardMaterial({ color: style.facade, roughness: 0.95, metalness: 0 }),
     ],
     [style],
+  )
+
+  useEffect(() => {
+    for (const material of materials) {
+      material.emissive.set(selected ? HIGHLIGHT : '#000000')
+      material.emissiveIntensity = selected ? 0.38 : 0
+    }
+    invalidate()
+  }, [materials, selected, invalidate])
+  useEffect(
+    () => () => {
+      geometry.dispose()
+      for (const material of materials) material.dispose()
+    },
+    [geometry, materials],
   )
 
   return (
@@ -34,12 +53,29 @@ function MassingBuilding({ building }: { building: BuildingView }) {
   )
 }
 
-export function BuildingMassing({ buildings }: BuildingMassingProps) {
+function SelectionOutline({ building }: { building: BuildingView }) {
+  const geometry = useMemo(() => {
+    const rings = building.geometry.polygons.map((polygon) => [...polygon[0], polygon[0][0]])
+    return ribbonGeometry(rings, 5, 0.4)
+  }, [building.geometry.polygons])
+  useEffect(() => () => geometry.dispose(), [geometry])
   return (
-    <group name="buildings">
-      {buildings.map((building) => (
-        <MassingBuilding key={building.id} building={building} />
-      ))}
-    </group>
+    <mesh name="selection-outline" geometry={geometry}>
+      <meshBasicMaterial color={HIGHLIGHT} side={DoubleSide} />
+    </mesh>
+  )
+}
+
+export function BuildingMassing({ buildings, selectedId }: BuildingMassingProps) {
+  const selected = buildings.find((building) => building.id === selectedId)
+  return (
+    <>
+      <group name="buildings">
+        {buildings.map((building) => (
+          <MassingBuilding key={building.id} building={building} selected={building.id === selectedId} />
+        ))}
+      </group>
+      {selected && <SelectionOutline building={selected} />}
+    </>
   )
 }

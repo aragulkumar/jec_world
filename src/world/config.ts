@@ -24,6 +24,8 @@ export const ROAD_WIDTH_M: Record<string, number> = {
 export const DEFAULT_ROAD_WIDTH_M = 3.6
 export const TRACK_LINE_WIDTH_M = 3
 
+export const HIGHLIGHT = '#ff9d1c'
+
 export const COLORS = {
   slabSide: '#5e6f6d',
   campusGround: '#b7c2a8',
