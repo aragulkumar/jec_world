@@ -4,8 +4,9 @@ import { CameraRig } from './CameraRig'
 import { DebugBridge } from './DebugBridge'
 import { GroundLayers } from './GroundLayers'
 import { LabelProjector } from './LabelProjector'
+import { Picker } from './Picker'
 
-export function CampusScene({ campus, buildings, labelElements, resetToken }: CampusSceneProps) {
+export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus }: CampusSceneProps) {
   return (
     <>
       <hemisphereLight args={['#f8f4e8', '#7f8f7c', 0.78]} />
@@ -26,9 +27,16 @@ export function CampusScene({ campus, buildings, labelElements, resetToken }: Ca
         shadow-normalBias={0.7}
       />
       <GroundLayers campus={campus} />
-      <BuildingMassing buildings={buildings} />
+      <BuildingMassing buildings={buildings} selectedId={selectedId} />
+      <Picker onSelect={onSelect} />
       <LabelProjector buildings={buildings} labelElements={labelElements} />
-      <CameraRig boundary={campus.boundary} extent={campus.meta.extent} resetToken={resetToken} />
+      <CameraRig
+        boundary={campus.boundary}
+        extent={campus.meta.extent}
+        resetToken={resetToken}
+        buildings={buildings}
+        focus={focus}
+      />
       <DebugBridge />
     </>
   )
