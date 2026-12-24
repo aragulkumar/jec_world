@@ -1,78 +1,220 @@
 import { useEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { DoubleSide } from 'three'
+import type { Lighting, Quality } from '../contracts'
 import type { BuildingView } from '../data/campus'
-import { buildingStyle, HIGHLIGHT } from './config'
-import { extrudedGeometry, ribbonGeometry } from './geometry'
+import { HIGHLIGHT } from './config'
+import { buildFacade, type SignPlacement, type WindowPlacement } from './facade'
+import { ribbonGeometry } from './geometry'
+import { Instances } from './Instances'
+import { useDisposable, type InstanceSetup } from './resources'
 
 interface BuildingMassingProps {
   buildings: BuildingView[]
   selectedId: string | null
+  lighting: Lighting
+  quality: Quality
 }
 
-function MassingBuilding({ building, selected }: { building: BuildingView; selected: boolean }) {
-  const invalidate = useThree((state) => state.invalidate)
-  const geometry = useMemo(
-    () => extrudedGeometry(building.geometry.polygons, building.heightM),
-    [building.geometry.polygons, building.heightM],
-  )
-  const style = useMemo(() => buildingStyle(building.id), [building.id])
-  const materials = useMemo(
-    () => [
-      new THREE.MeshStandardMaterial({ color: style.roof, roughness: 0.9, metalness: 0 }),
-      new THREE.MeshStandardMaterial({ color: style.facade, roughness: 0.95, metalness: 0 }),
-    ],
-    [style],
-  )
-
-  useEffect(() => {
-    for (const material of materials) {
-      material.emissive.set(selected ? HIGHLIGHT : '#000000')
-      material.emissiveIntensity = selected ? 0.38 : 0
+/** Flat window opening with its sill at y = 0, one unit wide and tall. */
+function openingGeometry(arched: boolean, segments: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape()
+  shape.moveTo(-0.5, 0)
+  shape.lineTo(0.5, 0)
+  if (arched) {
+    // The arch rise is a quarter of the height, about half the width of a typical opening.
+    for (let step = 0; step <= segments; step += 1) {
+      const angle = (step / segments) * Math.PI
+      shape.lineTo(Math.cos(angle) * 0.5, 0.72 + Math.sin(angle) * 0.28)
     }
-    invalidate()
-  }, [materials, selected, invalidate])
-  useEffect(
-    () => () => {
-      geometry.dispose()
-      for (const material of materials) material.dispose()
-    },
-    [geometry, materials],
-  )
+  } else {
+    shape.lineTo(0.5, 0.86)
+    shape.lineTo(-0.5, 0.86)
+  }
+  return new THREE.ShapeGeometry(shape, 1)
+}
 
+function finialGeometry(): THREE.BufferGeometry {
+  // A small square turret with a domed cap, seen on the roof line in the reference photos.
+  const profile = [
+    [0.42, 0],
+    [0.42, 0.9],
+    [0.62, 1.05],
+    [0.42, 1.2],
+    [0.3, 1.55],
+    [0.07, 1.75],
+    [0.04, 2.15],
+  ].map(([x, y]) => new THREE.Vector2(x, y))
+  return new THREE.LatheGeometry(profile, 4)
+}
+
+function signTexture(sign: SignPlacement): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = Math.max(64, Math.round((1024 * sign.height) / sign.width))
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D
+  context.fillStyle = '#fbfaf5'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.fillStyle = '#1d4c8f'
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  const lines = sign.text.toUpperCase().split('\n')
+  let size = (canvas.height * 0.72) / lines.length
+  context.font = `700 ${size}px "Instrument Sans Variable", sans-serif`
+  const widest = Math.max(...lines.map((line) => context.measureText(line).width))
+  if (widest > canvas.width * 0.94) size *= (canvas.width * 0.94) / widest
+  context.font = `700 ${size}px "Instrument Sans Variable", sans-serif`
+  lines.forEach((line, index) => context.fillText(line, canvas.width / 2, ((index + 0.5) * canvas.height) / lines.length))
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+function Sign({ sign, lighting }: { sign: SignPlacement; lighting: Lighting }) {
+  const texture = useMemo(() => signTexture(sign), [sign])
+  useEffect(() => () => texture.dispose(), [texture])
   return (
-    <mesh
-      name={`building-${building.number}-${building.id}`}
-      geometry={geometry}
-      material={materials}
-      castShadow
-      receiveShadow
-      userData={{ osmId: building.id, number: building.number }}
-    />
+    <mesh name={`sign-${sign.id}`} position={[sign.x, sign.y, sign.z]} rotation={[0, sign.yaw, 0]}>
+      <planeGeometry args={[sign.width, sign.height]} />
+      <meshBasicMaterial map={texture} color={lighting === 'night' ? '#c9c4b4' : '#e8e6e0'} />
+    </mesh>
   )
 }
 
 function SelectionOutline({ building }: { building: BuildingView }) {
   const geometry = useMemo(() => {
     const rings = building.geometry.polygons.map((polygon) => [...polygon[0], polygon[0][0]])
-    return ribbonGeometry(rings, 5, 0.4)
+    return ribbonGeometry(rings, 7, 0.4)
   }, [building.geometry.polygons])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh name="selection-outline" geometry={geometry}>
-      <meshBasicMaterial color={HIGHLIGHT} side={DoubleSide} />
+      <meshBasicMaterial color={HIGHLIGHT} side={THREE.DoubleSide} />
     </mesh>
   )
 }
 
-export function BuildingMassing({ buildings, selectedId }: BuildingMassingProps) {
+const paneSetup = (pane: WindowPlacement, inflate: number, lift: number, color: string): InstanceSetup => ({
+  position: [
+    pane.x + Math.sin(pane.yaw) * lift,
+    pane.y - inflate,
+    pane.z + Math.cos(pane.yaw) * lift,
+  ],
+  yaw: pane.yaw,
+  scale: [pane.width + inflate * 2, pane.height + inflate * 2, 1],
+  color,
+})
+
+export function BuildingMassing({ buildings, selectedId, lighting, quality }: BuildingMassingProps) {
+  const invalidate = useThree((state) => state.invalidate)
+  const models = useMemo(
+    () => buildings.map((building) => ({ building, facade: buildFacade(building) })),
+    [buildings],
+  )
+  useEffect(
+    () => () => {
+      for (const model of models) model.facade.geometry.dispose()
+    },
+    [models],
+  )
+
+  const materials = useDisposable(
+    useMemo(() => {
+      const solid = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 })
+      const selected = solid()
+      selected.emissive.set(HIGHLIGHT)
+      selected.emissiveIntensity = 0.3
+      return {
+        wall: solid(),
+        selected,
+        frame: new THREE.MeshStandardMaterial({ roughness: 0.9 }),
+        glass: new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 }),
+        lamplit: new THREE.MeshBasicMaterial({ color: '#ffc875', toneMapped: false }),
+        dusklit: new THREE.MeshBasicMaterial({ color: '#d99a58' }),
+        finial: new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }),
+      }
+    }, []),
+  )
+
+  const segments = quality === 'high' ? 6 : 3
+  const shapes = useDisposable(
+    useMemo(
+      () => ({
+        arched: openingGeometry(true, segments),
+        square: openingGeometry(false, segments),
+        finial: finialGeometry(),
+      }),
+      [segments],
+    ),
+  )
+
+  const instances = useMemo(() => {
+    const windows = models.flatMap((model) => model.facade.windows)
+    const panes = (arched: boolean, lit: boolean) =>
+      windows
+        .filter((pane) => pane.arched === arched && pane.lit === lit)
+        .map((pane) => paneSetup(pane, 0, 0.1, pane.glass))
+    return {
+      archedDark: panes(true, false),
+      archedLit: panes(true, true),
+      squareDark: panes(false, false),
+      squareLit: panes(false, true),
+      archedFrames: windows.filter((pane) => pane.arched).map((pane) => paneSetup(pane, 0.16, 0.05, pane.frame)),
+      squareFrames: windows.filter((pane) => !pane.arched).map((pane) => paneSetup(pane, 0.16, 0.05, pane.frame)),
+      finials: models.flatMap((model) =>
+        model.facade.finials.map(
+          (finial): InstanceSetup => ({
+            position: [finial.x, finial.y, finial.z],
+            yaw: Math.PI / 4,
+            color: finial.color,
+          }),
+        ),
+      ),
+    }
+  }, [models])
+  // Lit panes glow with their own material after dark, so they drop the per-instance glass tint.
+  const litPanes = useMemo(() => {
+    const strip = (items: InstanceSetup[]) =>
+      lighting === 'day' ? items : items.map(({ color: _glass, ...item }) => item)
+    return { arched: strip(instances.archedLit), square: strip(instances.squareLit) }
+  }, [instances, lighting])
+  const litMaterial = lighting === 'night' ? materials.lamplit : lighting === 'dusk' ? materials.dusklit : materials.glass
+
+  useEffect(() => invalidate(), [invalidate, selectedId, lighting, quality])
+
   const selected = buildings.find((building) => building.id === selectedId)
   return (
     <>
       <group name="buildings">
-        {buildings.map((building) => (
-          <MassingBuilding key={building.id} building={building} selected={building.id === selectedId} />
+        {models.map(({ building, facade }) => (
+          <mesh
+            key={building.id}
+            name={`building-${building.number}-${building.id}`}
+            geometry={facade.geometry}
+            material={building.id === selectedId ? materials.selected : materials.wall}
+            castShadow
+            receiveShadow
+            dispose={null}
+            userData={{ osmId: building.id, number: building.number }}
+          />
+        ))}
+      </group>
+      <group name="facade-details">
+        {quality === 'high' && (
+          <>
+            <Instances name="frames-arched" items={instances.archedFrames} geometry={shapes.arched} material={materials.frame} />
+            <Instances name="frames-square" items={instances.squareFrames} geometry={shapes.square} material={materials.frame} />
+          </>
+        )}
+        <Instances name="glass-arched" items={instances.archedDark} geometry={shapes.arched} material={materials.glass} />
+        <Instances name="glass-square" items={instances.squareDark} geometry={shapes.square} material={materials.glass} />
+        {/* Keyed by lighting so instance tints are rebuilt when the glow material changes. */}
+        <Instances key={`a-${lighting}`} name="glass-arched-lit" items={litPanes.arched} geometry={shapes.arched} material={litMaterial} />
+        <Instances key={`s-${lighting}`} name="glass-square-lit" items={litPanes.square} geometry={shapes.square} material={litMaterial} />
+        <Instances name="finials" items={instances.finials} geometry={shapes.finial} material={materials.finial} />
+        {models.flatMap((model) => model.facade.signs).map((sign) => (
+          <Sign key={sign.id} sign={sign} lighting={lighting} />
         ))}
       </group>
       {selected && <SelectionOutline building={selected} />}

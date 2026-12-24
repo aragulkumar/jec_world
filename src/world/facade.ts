@@ -1,0 +1,359 @@
+/**
+ * Procedural facade kit. Everything here is a display estimate built from the mapped footprint,
+ * the floor count and the style in data/appearance.json; nothing is surveyed.
+ */
+import * as THREE from 'three'
+import type { BuildingAppearance, FacadeStyle } from '../contracts'
+import { appearance } from '../data/appearance'
+import type { BuildingView, Ring, Vec2 } from '../data/campus'
+import { FLOOR_HEIGHT_M } from './config'
+
+const FALLBACK_STYLE: FacadeStyle = {
+  wall: '#f2efe7',
+  trim: '#d9a441',
+  roof: '#aaa59a',
+  glass: '#34434d',
+  bayM: 3.8,
+  arched: true,
+  pilasters: false,
+  finials: false,
+}
+
+/** Outward direction of each compass facing in world XZ. */
+const COMPASS: Record<'N' | 'E' | 'S' | 'W', Vec2> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }
+
+const PORTICO_DEPTH_M = 5.5
+const PORTICO_HEIGHT_M = 4.2
+const BAY_PROJECTION_M = 0.7
+const BAY_RAISE_M = 3
+
+export function styleFor(id: string): FacadeStyle {
+  const entry: BuildingAppearance | undefined = appearance.buildings[id]
+  return (entry && appearance.styles[entry.style]) || appearance.styles.plain || FALLBACK_STYLE
+}
+
+/** A wall segment with a local frame: u runs along the wall, d points out of the building. */
+export interface Edge {
+  ax: number
+  az: number
+  ux: number
+  uz: number
+  nx: number
+  nz: number
+  length: number
+}
+
+export interface WindowPlacement {
+  x: number
+  y: number
+  z: number
+  yaw: number
+  width: number
+  height: number
+  arched: boolean
+  lit: boolean
+  frame: string
+  glass: string
+}
+
+export interface FinialPlacement {
+  x: number
+  y: number
+  z: number
+  color: string
+}
+
+export interface SignPlacement {
+  id: string
+  text: string
+  x: number
+  y: number
+  z: number
+  yaw: number
+  width: number
+  height: number
+}
+
+export interface FacadeModel {
+  geometry: THREE.BufferGeometry
+  windows: WindowPlacement[]
+  finials: FinialPlacement[]
+  signs: SignPlacement[]
+}
+
+/** Footprint of an entrance portico, used to keep paving in front of the right wall. */
+export interface EntranceFrame {
+  edge: Edge
+  u: number
+}
+
+function signedArea(ring: Ring): number {
+  let sum = 0
+  for (let index = 0; index < ring.length; index += 1) {
+    const [ax, az] = ring[index]
+    const [bx, bz] = ring[(index + 1) % ring.length]
+    sum += ax * bz - bx * az
+  }
+  return sum / 2
+}
+
+function ringEdges(ring: Ring, hole: boolean): Edge[] {
+  // With the shoelace sign taken in (x, z), positive area means the outward normal is (uz, -ux).
+  const sign = signedArea(ring) > 0 !== hole ? 1 : -1
+  return ring.flatMap(([ax, az], index) => {
+    const [bx, bz] = ring[(index + 1) % ring.length]
+    const length = Math.hypot(bx - ax, bz - az)
+    if (length < 0.05) return []
+    const ux = (bx - ax) / length
+    const uz = (bz - az) / length
+    return [{ ax, az, ux, uz, nx: uz * sign, nz: -ux * sign, length }]
+  })
+}
+
+export function wallPoint(edge: Edge, u: number, d: number): [number, number] {
+  return [edge.ax + edge.ux * u + edge.nx * d, edge.az + edge.uz * u + edge.nz * d]
+}
+
+export function entranceFrame(building: BuildingView): EntranceFrame | null {
+  const facing = appearance.buildings[building.id]?.portico?.facing
+  if (!facing) return null
+  const [fx, fz] = COMPASS[facing]
+  let best: Edge | null = null
+  let bestScore = 0
+  for (const polygon of building.geometry.polygons) {
+    for (const edge of ringEdges(polygon[0], false)) {
+      const alignment = edge.nx * fx + edge.nz * fz
+      const score = edge.length * Math.max(0, alignment) ** 4
+      if (score > bestScore) {
+        best = edge
+        bestScore = score
+      }
+    }
+  }
+  return best && best.length > 14 ? { edge: best, u: best.length / 2 } : null
+}
+
+class MeshBuilder {
+  private positions: number[] = []
+  private normals: number[] = []
+  private colors: number[] = []
+  private readonly color = new THREE.Color()
+
+  triangle(a: THREE.Vector3Tuple, b: THREE.Vector3Tuple, c: THREE.Vector3Tuple, normal: THREE.Vector3Tuple, color: string) {
+    const abx = b[0] - a[0]
+    const aby = b[1] - a[1]
+    const abz = b[2] - a[2]
+    const acx = c[0] - a[0]
+    const acy = c[1] - a[1]
+    const acz = c[2] - a[2]
+    const facing =
+      (aby * acz - abz * acy) * normal[0] + (abz * acx - abx * acz) * normal[1] + (abx * acy - aby * acx) * normal[2]
+    this.color.set(color)
+    for (const vertex of facing >= 0 ? [a, b, c] : [a, c, b]) {
+      this.positions.push(...vertex)
+      this.normals.push(...normal)
+      this.colors.push(this.color.r, this.color.g, this.color.b)
+    }
+  }
+
+  quad(
+    a: THREE.Vector3Tuple,
+    b: THREE.Vector3Tuple,
+    c: THREE.Vector3Tuple,
+    d: THREE.Vector3Tuple,
+    normal: THREE.Vector3Tuple,
+    color: string,
+  ) {
+    this.triangle(a, b, c, normal, color)
+    this.triangle(a, c, d, normal, color)
+  }
+
+  /** Box sitting against a wall: front, sides and top, plus the underside when it is raised. */
+  box(edge: Edge, u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, color: string) {
+    const at = (u: number, y: number, d: number): THREE.Vector3Tuple => {
+      const [x, z] = wallPoint(edge, u, d)
+      return [x, y, z]
+    }
+    const { ux, uz, nx, nz } = edge
+    this.quad(at(u0, y0, d1), at(u1, y0, d1), at(u1, y1, d1), at(u0, y1, d1), [nx, 0, nz], color)
+    this.quad(at(u0, y0, d0), at(u0, y0, d1), at(u0, y1, d1), at(u0, y1, d0), [-ux, 0, -uz], color)
+    this.quad(at(u1, y0, d0), at(u1, y0, d1), at(u1, y1, d1), at(u1, y1, d0), [ux, 0, uz], color)
+    this.quad(at(u0, y1, d0), at(u1, y1, d0), at(u1, y1, d1), at(u0, y1, d1), [0, 1, 0], color)
+    if (y0 > 0.5) this.quad(at(u0, y0, d0), at(u1, y0, d0), at(u1, y0, d1), at(u0, y0, d1), [0, -1, 0], color)
+  }
+
+  /** Triangular pediment prism with its base at y0. */
+  pediment(edge: Edge, u0: number, u1: number, y0: number, rise: number, d0: number, d1: number, color: string, cap: string) {
+    const at = (u: number, y: number, d: number): THREE.Vector3Tuple => {
+      const [x, z] = wallPoint(edge, u, d)
+      return [x, y, z]
+    }
+    const mid = (u0 + u1) / 2
+    const { ux, uz, nx, nz } = edge
+    this.triangle(at(u0, y0, d1), at(u1, y0, d1), at(mid, y0 + rise, d1), [nx, 0, nz], color)
+    this.triangle(at(u0, y0, d0), at(u1, y0, d0), at(mid, y0 + rise, d0), [-nx, 0, -nz], color)
+    const half = mid - u0
+    const slope = Math.hypot(half, rise)
+    const side = rise / slope
+    const up = half / slope
+    this.quad(at(u0, y0, d0), at(u0, y0, d1), at(mid, y0 + rise, d1), at(mid, y0 + rise, d0), [-ux * side, up, -uz * side], cap)
+    this.quad(at(u1, y0, d0), at(u1, y0, d1), at(mid, y0 + rise, d1), at(mid, y0 + rise, d0), [ux * side, up, uz * side], cap)
+  }
+
+  build(): THREE.BufferGeometry {
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3))
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3))
+    geometry.computeBoundingSphere()
+    return geometry
+  }
+}
+
+/** Stable pseudo-random choice of which windows are lit after dark. */
+function isLit(x: number, y: number, z: number): boolean {
+  const value = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453
+  return value - Math.floor(value) < 0.42
+}
+
+export function buildFacade(building: BuildingView): FacadeModel {
+  const style = styleFor(building.id)
+  const builder = new MeshBuilder()
+  const windows: WindowPlacement[] = []
+  const finials: FinialPlacement[] = []
+  const signs: SignPlacement[] = []
+  const height = building.heightM
+  const floors = Math.max(1, Math.round(building.floors))
+  const entrance = entranceFrame(building)
+  const portico = appearance.buildings[building.id]?.portico
+  const frame = `#${new THREE.Color(style.wall).lerp(new THREE.Color(style.trim), 0.28).getHexString()}`
+
+  const addWindows = (edge: Edge, centre: number, spacing: number, d: number, floor: number) => {
+    // Arched styles use the paired openings typical of the campus blocks.
+    const room = Math.min(spacing, 4.6)
+    const pair = style.arched && room >= 2.7
+    const width = pair ? Math.min(1.2, room * 0.3) : Math.min(1.7, room * 0.55)
+    const offsets = pair ? [-width * 0.68, width * 0.68] : [0]
+    for (const offset of offsets) {
+      const [x, z] = wallPoint(edge, centre + offset, d)
+      const y = floor * FLOOR_HEIGHT_M + 0.75
+      windows.push({
+        x,
+        y,
+        z,
+        yaw: Math.atan2(edge.nx, edge.nz),
+        width,
+        height: 1.95,
+        arched: style.arched,
+        lit: isLit(x, y, z),
+        frame,
+        glass: style.glass,
+      })
+    }
+  }
+
+  for (const polygon of building.geometry.polygons) {
+    const roofPoints = polygon.map((ring) => ring.map(([x, z]) => new THREE.Vector2(x, z)))
+    const flat = roofPoints.flat()
+    for (const face of THREE.ShapeUtils.triangulateShape(roofPoints[0], roofPoints.slice(1))) {
+      const [a, b, c] = face.map((index): THREE.Vector3Tuple => [flat[index].x, height, flat[index].y])
+      builder.triangle(a, b, c, [0, 1, 0], style.roof)
+    }
+
+    polygon.forEach((ring, ringIndex) => {
+      for (const edge of ringEdges(ring, ringIndex > 0)) {
+        const { length, nx, nz } = edge
+        const [ax, az] = wallPoint(edge, 0, 0)
+        const [bx, bz] = wallPoint(edge, length, 0)
+        builder.quad([ax, 0, az], [bx, 0, bz], [bx, height, bz], [ax, height, az], [nx, 0, nz], style.wall)
+        if (length < 1.5) continue
+
+        builder.box(edge, 0, length, 0, 0.45, 0, 0.18, style.trim)
+        for (let floor = 1; floor <= floors; floor += 1) {
+          const y = floor * FLOOR_HEIGHT_M
+          builder.box(edge, 0, length, y - 0.14, y + 0.14, 0, 0.16, style.trim)
+        }
+        builder.box(edge, -0.15, length + 0.15, height - 0.22, height + 0.08, -0.25, 0.28, style.trim)
+        if (length < 3) continue
+
+        const bays = Math.max(1, Math.round(length / style.bayM))
+        const spacing = length / bays
+        const isFront =
+          entrance !== null && ringIndex === 0 && Math.abs(edge.ax - entrance.edge.ax) + Math.abs(edge.az - entrance.edge.az) < 0.01
+        const centralHalf = isFront ? Math.min(length * 0.17, 9.5) : 0
+
+        for (let bay = 0; bay < bays; bay += 1) {
+          const centre = (bay + 0.5) * spacing
+          if (isFront && Math.abs(centre - length / 2) < centralHalf + spacing * 0.3) continue
+          for (let floor = 0; floor < floors; floor += 1) addWindows(edge, centre, spacing, 0, floor)
+        }
+
+        for (let line = 0; line <= bays; line += 1) {
+          const u = THREE.MathUtils.clamp(line * spacing, 0.25, length - 0.25)
+          const hidden = isFront && Math.abs(u - length / 2) < centralHalf + 0.3
+          if (hidden) continue
+          if (style.pilasters) builder.box(edge, u - 0.24, u + 0.24, 0, height, 0, 0.28, style.trim)
+          if (style.finials && line % 2 === 0) {
+            const [x, z] = wallPoint(edge, u, 0)
+            finials.push({ x, y: height, z, color: style.trim })
+          }
+        }
+
+        if (!isFront || !entrance || !portico) continue
+
+        // Raised, pedimented central bay.
+        const u0 = length / 2 - centralHalf
+        const u1 = length / 2 + centralHalf
+        const top = height + BAY_RAISE_M
+        builder.box(edge, u0, u1, 0, top, 0, BAY_PROJECTION_M, style.wall)
+        builder.box(edge, u0 - 0.2, u1 + 0.2, top - 0.25, top + 0.1, 0, BAY_PROJECTION_M + 0.25, style.trim)
+        builder.pediment(edge, u0, u1, top + 0.1, Math.min(3.2, centralHalf * 0.4), 0, BAY_PROJECTION_M, style.wall, style.trim)
+        const inner = Math.max(1, Math.round((centralHalf * 2) / style.bayM))
+        const innerSpacing = (centralHalf * 2) / inner
+        for (let bay = 0; bay < inner; bay += 1) {
+          for (let floor = 1; floor <= floors; floor += 1) {
+            addWindows(edge, u0 + (bay + 0.5) * innerSpacing, innerSpacing, BAY_PROJECTION_M, floor)
+          }
+        }
+        for (let line = 0; line <= inner; line += 1) {
+          const u = THREE.MathUtils.clamp(u0 + line * innerSpacing, u0 + 0.25, u1 - 0.25)
+          builder.box(edge, u - 0.24, u + 0.24, 0, top, BAY_PROJECTION_M, BAY_PROJECTION_M + 0.25, style.trim)
+        }
+        for (let floor = 1; floor <= floors; floor += 1) {
+          const y = floor * FLOOR_HEIGHT_M
+          builder.box(edge, u0, u1, y - 0.14, y + 0.14, BAY_PROJECTION_M, BAY_PROJECTION_M + 0.14, style.trim)
+        }
+        builder.box(edge, length / 2 - 1.8, length / 2 + 1.8, 0, 3, BAY_PROJECTION_M, BAY_PROJECTION_M + 0.08, style.glass)
+
+        // Columned entrance portico with steps and a sign board.
+        const half = Math.min(length * 0.24, 15)
+        const p0 = length / 2 - half
+        const p1 = length / 2 + half
+        const columns = Math.max(2, Math.round((half * 2) / 5.4))
+        for (let column = 0; column <= columns; column += 1) {
+          const u = p0 + 0.4 + (column * (half * 2 - 0.8)) / columns
+          builder.box(edge, u - 0.28, u + 0.28, 0, PORTICO_HEIGHT_M, PORTICO_DEPTH_M - 0.7, PORTICO_DEPTH_M - 0.14, style.trim)
+        }
+        builder.box(edge, p0, p1, PORTICO_HEIGHT_M, PORTICO_HEIGHT_M + 0.5, 0, PORTICO_DEPTH_M, style.trim)
+        builder.box(edge, p0 + 0.15, p1 - 0.15, PORTICO_HEIGHT_M + 0.5, PORTICO_HEIGHT_M + 1.9, PORTICO_DEPTH_M - 0.5, PORTICO_DEPTH_M - 0.15, style.wall)
+        builder.pediment(edge, length / 2 - half * 0.75, length / 2 + half * 0.75, PORTICO_HEIGHT_M + 1.9, 0.9, PORTICO_DEPTH_M - 0.5, PORTICO_DEPTH_M - 0.15, style.wall, style.trim)
+        builder.box(edge, p0, p1, 0, 0.3, 0, PORTICO_DEPTH_M + 0.6, '#b9b2a4')
+        if (portico.sign) {
+          const [x, z] = wallPoint(edge, length / 2, PORTICO_DEPTH_M - 0.12)
+          signs.push({
+            id: building.id,
+            text: portico.sign,
+            x,
+            y: PORTICO_HEIGHT_M + 1.22,
+            z,
+            yaw: Math.atan2(nx, nz),
+            width: Math.min(half * 1.8, 18),
+            height: 1.3,
+          })
+        }
+      }
+    })
+  }
+
+  return { geometry: builder.build(), windows, finials, signs }
+}

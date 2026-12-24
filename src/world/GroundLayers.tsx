@@ -35,12 +35,22 @@ export function GroundLayers({ campus }: GroundLayersProps) {
 
   const areaGeometries = useMemo(
     () =>
-      campus.areas.map((area) => ({
-        id: area.id,
-        kind: area.kind,
-        geometry: flatGeometry(area.polygons, AREA_LAYER_Y[area.kind]),
-      })),
+      (['grass', 'park', 'track'] as const).flatMap((kind) => {
+        const polygons = campus.areas.filter((area) => area.kind === kind).flatMap((area) => area.polygons)
+        return polygons.length ? [{ id: kind, kind, geometry: flatGeometry(polygons, AREA_LAYER_Y[kind]) }] : []
+      }),
     [campus.areas],
+  )
+
+  // Pale kerbs: a slightly wider ribbon just under the service roads.
+  const kerbGeometry = useMemo(
+    () =>
+      ribbonGeometry(
+        campus.roads.filter((road) => road.kind === 'service').map((road) => road.points),
+        (ROAD_WIDTH_M.service ?? DEFAULT_ROAD_WIDTH_M) + 0.9,
+        ROAD_LAYER_Y.service - 0.02,
+      ),
+    [campus.roads],
   )
 
   const roadGroups = useMemo(() => {
@@ -102,6 +112,7 @@ export function GroundLayers({ campus }: GroundLayersProps) {
           receiveShadow
         />
       ))}
+      <mesh name="kerbs" geometry={kerbGeometry} material={materials.footway} receiveShadow />
       {roadGroups.map((group) => (
         <mesh
           key={group.kind}
