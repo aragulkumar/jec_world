@@ -1,22 +1,25 @@
 # JEC World — working rules
 
-JEC World is a browser-based 3D model of Jeppiaar Engineering College, Chennai. Read `README.md`, `docs/STATUS.md` and `docs/DATA-PROVENANCE.md` before changing it.
+JEC World is a browser-based 3D model of Jeppiaar Engineering College, Chennai. Read `README.md`, `docs/ROADMAP.md`, `docs/STATUS.md` and `docs/DATA-PROVENANCE.md` before changing it.
 
-## Phase gates and pushes
+## Phase gates and local commits
 
 - Work in the five agreed phases and **stop after each phase for owner review**. Do not start the next phase in the same handoff.
-- **Commit and push every coherent, validated update.** The sequence is: implement → run checks and inspect screenshots → update `docs/STATUS.md` → `git add` only the intended files → commit → `git push origin main` → report the pushed SHA.
-- Never report an update as finished while it is uncommitted, unpushed, or failing checks. If a push or check fails, stop and report it plainly.
-- `SSN_3D/` is an ignored local reference clone. Never stage it and never copy its data, models, textures, photos or code.
+- **Commit every coherent, validated update locally.** The sequence is: implement → run checks and inspect screenshots → update `docs/STATUS.md` → `git add` only the intended files → commit → report the local SHA.
+- **Do not push to GitHub or deploy unless the owner explicitly asks.** From Phase 2 onward the owner has paused GitHub pushes. `origin` stays at the last approved pushed commit; local `main` may be ahead. Never run `git push`, enable Pages, or trigger a deployment without explicit instruction.
+- The Phase 1 site is live at `https://jec.aragulkumar.com/` through Vercel. Do not change or redeploy it implicitly.
+- Never report an update as finished while it is uncommitted or failing checks.
+- `SSN_3D/` is an ignored local reference clone. Never stage it and never copy its data, models, textures, photos or code. Use it for architectural ideas only.
 
 ## Data truth
 
 - The supplied OSM extract is the only geographic source. The campus boundary is `way/1067904862`; only geometry inside it is kept.
-- Building numbers **10, 11 and 17 are intentionally unused**. Never assign them or invent replacement numbers. Footprints without an entry stay labelled **Unnumbered**.
+- The owner-approved current inventory is **18 buildings**, numbered 1–9 and 12–16, 18–21. Building numbers **10, 11 and 17 are intentionally unused** and must never be assigned.
+- The three unassigned footprints `way/1067904818`, `way/1067904831` and `way/1067904832` are **excluded by owner decision**. Keep them in the exclusion list in the normalizer and document the exclusion; do not draw, list or number them.
 - Never invent building names, confirmed floor counts, entrances, roofs, windows, trees or lamps. Blank names and `null` floors stay unknown until the owner supplies them.
 - Unknown floors render with the owner-approved default of 3 and must be marked as estimated. Display-only estimates (floor height, parapet, road widths, colours) are documented in `docs/DATA-PROVENANCE.md`.
 - `data/buildings.json` is the single editable file for building names, floors and photo references. Do not create a second editable copy.
-- Photos and other assets must be free-licensed or supplied by the owner with credit and permission recorded.
+- Photos and other assets must be free-licensed or supplied by the owner/college with permission recorded. The owner confirmed college permission for campus building photos; record it in the repository only. **Do not add a college photo-credit line to the live interface.** OSM attribution must remain visible in the live interface. Photo credit/licence metadata stays in `data/buildings.json` and repository docs.
 
 ## Technical conventions
 
@@ -25,8 +28,8 @@ JEC World is a browser-based 3D model of Jeppiaar Engineering College, Chennai. 
 - Keep generated geographic data in `data/generated/campus.json`; regenerate with `pnpm data:build` and verify with `pnpm data:check`.
 - Keep scene code under `src/world/`, interface code under `src/ui/`, and data access under `src/data/`.
 - Package manager: pnpm. In this environment the binary may need `export PATH="$HOME/.local/share/pnpm/bin:$PATH"` first.
-- Always run `pnpm build`, `pnpm test:data` and the relevant Playwright QA; inspect captured screenshots with the image viewer before calling a phase done.
+- Always run `pnpm build`, `pnpm test:data`, data validation and the relevant Playwright QA; inspect captured screenshots with the image viewer before calling a phase done.
 
 ## Credits
 
-Keep `CREDITS.md` and the in-app credits current. OSM attribution must always read **© OpenStreetMap contributors** and link to the ODbL terms.
+Keep `CREDITS.md` current. OSM attribution in the live interface must always read **© OpenStreetMap contributors** and link to the ODbL terms. SSN World is credited as architecture inspiration only.

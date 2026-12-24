@@ -13,3 +13,7 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+
+# Owner-supplied reference material kept out of the public repository
+references/private/
+data/private/

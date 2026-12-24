@@ -9,7 +9,9 @@
 ## Owner-supplied data
 
 - Building numbers, names, floor entries and removal flags originate from the owner-supplied `building names.json`, migrated to `data/buildings.json`. Blank names and null floors remain unknown. Building numbers 10, 11 and 17 are intentionally unused.
-- No photographs have been supplied or used yet. When added, each photo must record its credit and permission in `data/buildings.json` and be listed here.
+- The current inventory is 18 buildings. Footprints `way/1067904818`, `way/1067904831` and `way/1067904832` are excluded by owner decision and are not drawn, listed or numbered.
+- **College photo permission:** the owner confirmed on 2026-12-25 that Jeppiaar Engineering College has given permission to use campus building photographs for JEC World. The permission record lives in `docs/artifacts/college-permission-record.md`. Per the owner's instruction, no college photo-credit line is shown in the live interface; credits and permission details are kept in this repository only.
+- No photographs have been added yet. When supplied, each photo's caption, credit and permission metadata will be recorded in `data/buildings.json` and this file, and the public assets listed here. Photo credit metadata is repository information and is not displayed in the live interface.
 
 ## Architecture inspiration
 

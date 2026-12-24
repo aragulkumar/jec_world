@@ -6,21 +6,32 @@ Updated: 2026-12-25
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 1 | Local-metre conversion, 3D massing, labels, orbit and touch controls | **Complete — awaiting owner review** |
-| 2 | Owner names, floors and photos in one editable JSON file | Not started — awaits Phase 1 review |
+| 1 | Local-metre conversion, 3D massing, labels, orbit and touch controls | Delivered and live (Phase 1 build at `jec.aragulkumar.com`) |
+| 2 | 18-building inventory, owner names/floors/photos, validated JSON, directory and details UI | **In progress — artifacts first, awaiting owner photos** |
 | 3 | Photo-guided windows, roofs, boards, trees and lighting | Not started — needs owner photos |
 | 4 | Walking character, collisions, phone controls, building search | Not started |
 | 5 | Mid-range phone optimisation and deployment | Not started |
 
-## Phase 1 log
+## Working policy from Phase 2
+
+- **Local commits only.** The owner paused GitHub pushes from Phase 2 onward. `origin/main` remains at the last Phase 1 commit (`0b70fc8`); do not push or deploy without explicit approval.
+- The live Vercel site at <https://jec.aragulkumar.com/> stays on the Phase 1 build while local work proceeds.
+- Every coherent update is committed locally with checks, inspected captures and a status entry.
+- Owner decisions: inventory is **18 buildings**; footprints `way/1067904818`, `way/1067904831` and `way/1067904832` are removed; numbers 10, 11 and 17 are never used; college photo permission is recorded in the repository only and **no college photo-credit line appears in the live interface**; OSM attribution remains visible live.
+
+## Phase 2 log
+
+- 2026-12-25: Created `docs/ROADMAP.md` and `docs/artifacts/*` (artifact index, Phase 1 delivered record, owner data/photo request, Phase 2 acceptance, college permission record, Phase 3 evidence matrix, Phase 4 acceptance, Phase 5 release checklist). Updated `AGENTS.md` to local-only commits and the 18-building scope; recorded college permission in `CREDITS.md` and `docs/artifacts/college-permission-record.md`. Local commit recorded below in `git log`.
+
+## Phase 1 log (historic, already pushed)
 
 - 2026-12-25: Project bootstrap, guardrails, credits, toolchain notes and source inputs added. Pushed to `origin/main` as `b1de625`. No SSN data or assets are included.
 - 2026-12-25: OSM conversion to EPSG:32644 local metres implemented (`scripts/normalize-campus.mjs`), generating `data/generated/campus.json`: 21 footprints (19 ways + 2 courtyard relations), 35 clipped roads/footways, 1 track area, 1 track line, 2 parks, 4 grass areas. `pnpm data:check` and 6 data tests pass. Provenance documented in `docs/DATA-PROVENANCE.md`. Pushed as `b8261ba`.
 - 2026-12-25: Metre-scale world modules added under `src/data/` and `src/world/` (geometry, ground layers, building massing, camera rig, label projector, debug bridge) and documented in `docs/WORLD.md`. Pushed as `7132869`.
 - 2026-12-25: Viewer integrated with responsive HUD, legend, data notes, credits dialog, OSM attribution, numbered badges and compact dashed `?` badges for the 3 unnumbered footprints. Playwright Phase 1 QA and captures added under `tests/e2e/phase1.spec.ts` and `reports/visual-qa/phase-1/`; docs updated (`README.md`, `VISUAL-QA.md`, `PERFORMANCE-BUDGET.md`).
-- 2026-12-25: Final Phase 1 verification passed: `pnpm data:check`, 6 node tests, `pnpm build`, and 4 Playwright tests (load/labels/attribution, mouse orbit/zoom/pan/reset, phone touch orbit/pinch/pan/reset, credits dialog). Screenshots inspected at 1440 × 900 and 390 × 844 (DPR 2). Pushed as `4bdb404`.
+- 2026-12-25: Final Phase 1 verification passed: `pnpm data:check`, 6 node tests, `pnpm build`, and 4 Playwright tests (load/labels/attribution, mouse orbit/zoom/pan/reset, phone touch orbit/pinch/pan/reset, credits dialog). Screenshots inspected at 1440 × 900 and 390 × 844 (DPR 2). Pushed as `4bdb404`; docs status pushed as `0b70fc8`.
 
-## Verified Phase 1 results
+## Phase 1 verification (historic)
 
 | Check | Result |
 | --- | --- |
@@ -33,9 +44,9 @@ Updated: 2026-12-25
 
 Known upstream warning: React Three Fiber logs `THREE.Clock` deprecation once; it does not affect behaviour.
 
-## Known data gaps for Phase 2
+## Current data gaps
 
-- 21 mapped footprints inside the boundary; 18 have supplied numbers and 3 remain **Unnumbered**.
-- Building numbers 10, 11 and 17 are intentionally unused.
-- Of the 18 numbered entries, 8 have blank names and 7 have `null` floors. All 3 unnumbered entries also have empty names and `null` floors. Ten footprints therefore use the marked 3-floor display default.
-- No photographs, trees, lamps, entrances or façade details are mapped or supplied yet.
+- Owner-approved inventory after Phase 2 removal: **18 numbered buildings**. The three unnumbered footprints are removed locally (see upcoming inventory log entry).
+- Building numbers 10, 11 and 17 are intentionally unused and excluded.
+- Of the 18 numbered entries, 8 have blank names and 7 have `null` floors, so 7 use the marked 3-floor display default until owner confirmation.
+- Real building names/floors and photographs are awaited from the owner; no placeholders will be invented.
