@@ -38,23 +38,3 @@ export const COLORS = {
   labelBackground: '#183039',
   labelText: '#fffdf7',
 } as const
-
-export interface BuildingStyle {
-  facade: string
-  roof: string
-}
-
-export const BUILDING_STYLES: BuildingStyle[] = [
-  { facade: '#ece5d7', roof: '#65777d' },
-  { facade: '#e7dcc9', roof: '#8b6b57' },
-  { facade: '#e4e7e1', roof: '#5e7370' },
-  { facade: '#eae0d2', roof: '#a0725d' },
-  { facade: '#e1e5e8', roof: '#748590' },
-  { facade: '#e8dece', roof: '#7d7467' },
-]
-
-export function buildingStyle(id: string): BuildingStyle {
-  let hash = 0
-  for (let index = 0; index < id.length; index += 1) hash = (hash * 31 + id.charCodeAt(index)) >>> 0
-  return BUILDING_STYLES[hash % BUILDING_STYLES.length]
-}

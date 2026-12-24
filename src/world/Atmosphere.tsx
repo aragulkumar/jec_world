@@ -1,0 +1,71 @@
+import { useEffect } from 'react'
+import { useThree } from '@react-three/fiber'
+import type { Lighting, Quality } from '../contracts'
+
+const PRESETS: Record<
+  Lighting,
+  { sky: string; hemiSky: string; hemiGround: string; hemi: number; sun: string; sunIntensity: number; sunPosition: [number, number, number] }
+> = {
+  day: {
+    sky: '#cfe4ee',
+    hemiSky: '#f2f6fb',
+    hemiGround: '#c6c8bd',
+    hemi: 1.45,
+    sun: '#fff0da',
+    sunIntensity: 2.3,
+    sunPosition: [470, 420, 260],
+  },
+  dusk: {
+    sky: '#e6ac8c',
+    hemiSky: '#d9b7c4',
+    hemiGround: '#5f5a58',
+    hemi: 1,
+    sun: '#ff9a55',
+    sunIntensity: 2.2,
+    sunPosition: [-620, 190, 200],
+  },
+  night: {
+    sky: '#0d1830',
+    hemiSky: '#6f86bd',
+    hemiGround: '#1c2230',
+    hemi: 0.65,
+    sun: '#93aee6',
+    sunIntensity: 0.45,
+    sunPosition: [260, 520, -200],
+  },
+}
+
+export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality: Quality }) {
+  const invalidate = useThree((state) => state.invalidate)
+  const preset = PRESETS[lighting]
+  useEffect(() => invalidate(), [invalidate, lighting, quality])
+
+  return (
+    <>
+      <color attach="background" args={[preset.sky]} />
+      <hemisphereLight args={[preset.hemiSky, preset.hemiGround, preset.hemi]} />
+      {/* Soft fill from the opposite side so shaded white facades still read as white. */}
+      <directionalLight
+        position={[-preset.sunPosition[0], preset.sunPosition[1] * 0.6, -preset.sunPosition[2]]}
+        intensity={preset.sunIntensity * 0.42}
+        color={preset.hemiSky}
+      />
+      <directionalLight
+        castShadow={quality === 'high'}
+        position={preset.sunPosition}
+        intensity={preset.sunIntensity}
+        color={preset.sun}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-camera-near={20}
+        shadow-camera-far={2400}
+        shadow-camera-left={-620}
+        shadow-camera-right={620}
+        shadow-camera-top={620}
+        shadow-camera-bottom={-620}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.7}
+      />
+    </>
+  )
+}
