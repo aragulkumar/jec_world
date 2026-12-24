@@ -1,6 +1,39 @@
 {
   "styles": {
-    "plain": { "wall": "#f4f1ea", "trim": "#e0a12b", "roof": "#b9b4aa", "glass": "#33414a", "bayM": 3.6, "arched": true, "pilasters": false, "finials": false }
+    "campus": { "wall": "#f4f2ec", "trim": "#e6a11f", "roof": "#b9b4a8", "glass": "#33414a", "bayM": 3.8, "arched": true, "pilasters": true, "finials": true },
+    "university": { "wall": "#f7f6f2", "trim": "#e9e6dd", "roof": "#c4c0b6", "glass": "#2f3b44", "bayM": 3.6, "arched": true, "pilasters": true, "finials": true },
+    "hostel": { "wall": "#f2efe7", "trim": "#d99a2b", "roof": "#b3aea3", "glass": "#3a474f", "bayM": 3.4, "arched": true, "pilasters": false, "finials": false },
+    "blue": { "wall": "#c9dbe8", "trim": "#4f7fa6", "roof": "#8f9ba3", "glass": "#2f3f4c", "bayM": 3.8, "arched": false, "pilasters": true, "finials": false },
+    "plain": { "wall": "#eeebe3", "trim": "#c9a45c", "roof": "#a9a59b", "glass": "#3d4950", "bayM": 4.2, "arched": false, "pilasters": false, "finials": false }
   },
-  "buildings": {}
+  "buildings": {
+    "relation/14231040": { "style": "hostel", "evidence": "estimated", "photos": [] },
+    "way/1067904821": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904823": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904820": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904822": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067566326": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067566322": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904819": { "style": "blue", "evidence": "estimated", "photos": [] },
+    "way/1067904824": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904813": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904814": {
+      "style": "campus",
+      "evidence": "photo",
+      "photos": ["block4-cse"],
+      "portico": { "facing": "N", "sign": "Department of Computer Science and Engineering" }
+    },
+    "way/1067904816": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904817": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904815": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904811": { "style": "plain", "evidence": "estimated", "photos": [] },
+    "way/1067904810": { "style": "plain", "evidence": "estimated", "photos": [] },
+    "relation/14231039": {
+      "style": "university",
+      "evidence": "photo",
+      "photos": ["main-block-front", "main-block-side"],
+      "portico": { "facing": "E" }
+    },
+    "way/1067904861": { "style": "plain", "evidence": "estimated", "photos": [] }
+  }
 }
