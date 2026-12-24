@@ -18,7 +18,7 @@ Updated: 2026-12-25
 - 2026-12-25: OSM conversion to EPSG:32644 local metres implemented (`scripts/normalize-campus.mjs`), generating `data/generated/campus.json`: 21 footprints (19 ways + 2 courtyard relations), 35 clipped roads/footways, 1 track area, 1 track line, 2 parks, 4 grass areas. `pnpm data:check` and 6 data tests pass. Provenance documented in `docs/DATA-PROVENANCE.md`. Pushed as `b8261ba`.
 - 2026-12-25: Metre-scale world modules added under `src/data/` and `src/world/` (geometry, ground layers, building massing, camera rig, label projector, debug bridge) and documented in `docs/WORLD.md`. Pushed as `7132869`.
 - 2026-12-25: Viewer integrated with responsive HUD, legend, data notes, credits dialog, OSM attribution, numbered badges and compact dashed `?` badges for the 3 unnumbered footprints. Playwright Phase 1 QA and captures added under `tests/e2e/phase1.spec.ts` and `reports/visual-qa/phase-1/`; docs updated (`README.md`, `VISUAL-QA.md`, `PERFORMANCE-BUDGET.md`).
-- 2026-12-25: Final Phase 1 verification passed: `pnpm data:check`, 6 node tests, `pnpm build`, and 4 Playwright tests (load/labels/attribution, mouse orbit/zoom/pan/reset, phone touch orbit/pinch/pan/reset, credits dialog). Screenshots inspected at 1440 × 900 and 390 × 844 (DPR 2). Phase 1 viewer commit pushed after this log entry; see `git log` for its SHA.
+- 2026-12-25: Final Phase 1 verification passed: `pnpm data:check`, 6 node tests, `pnpm build`, and 4 Playwright tests (load/labels/attribution, mouse orbit/zoom/pan/reset, phone touch orbit/pinch/pan/reset, credits dialog). Screenshots inspected at 1440 × 900 and 390 × 844 (DPR 2). Pushed as `4bdb404`.
 
 ## Verified Phase 1 results
 
