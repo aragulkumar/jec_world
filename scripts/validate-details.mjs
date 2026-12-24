@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { roadWidth } from './generate-site-details.mjs'
-import { CLEARANCE, facingWall, obstruction, ringDistance, pointInRing } from './site-geometry.mjs'
+import { CLEARANCE, facingWall, inForecourt, obstruction, porticoForecourts, ringDistance, pointInRing } from './site-geometry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => JSON.parse(readFileSync(resolve(ROOT, path), 'utf8'))
@@ -31,8 +31,15 @@ export function validateAppearance(appearance, campus) {
   return errors
 }
 
-export function validateDetails(details, campus) {
+export function validateDetails(details, campus, appearance) {
   const errors = []
+  const forecourts = porticoForecourts(campus, appearance)
+  for (const [label, list] of [['tree', details.trees], ['shrub', details.shrubs], ['lamp', details.lamps]]) {
+    list.forEach((item, index) => {
+      const court = forecourts.find((entry) => inForecourt([item.x, item.z], entry))
+      if (court) errors.push(`${label}[${index}] stands in the forecourt of ${court.id}`)
+    })
+  }
   const check = (label, list, clearance) => {
     list.forEach((item, index) => {
       const blocked = obstruction(campus, roadWidth, details.wetlands, [item.x, item.z], clearance)
@@ -59,9 +66,10 @@ export function validateDetails(details, campus) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const campus = read('data/generated/campus.json')
+  const appearance = read('data/appearance.json')
   const errors = [
-    ...validateAppearance(read('data/appearance.json'), campus),
-    ...validateDetails(read('data/generated/site-details.json'), campus),
+    ...validateAppearance(appearance, campus),
+    ...validateDetails(read('data/generated/site-details.json'), campus, appearance),
   ]
   if (errors.length) {
     console.error(errors.join('\n'))

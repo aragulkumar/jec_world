@@ -91,3 +91,26 @@ export function obstruction(campus, roadWidth, wetlands, point, clearance) {
   }
   return null
 }
+
+/** Open ground kept in front of each portico, metres. The University Building's matches its paved lawn. */
+export const FORECOURT = { width: 35, depth: 32 }
+export const FORECOURTS = { 'relation/14231039': { width: 48, depth: 47 } }
+
+export function porticoForecourts(campus, appearance) {
+  return Object.entries(appearance.buildings).flatMap(([id, item]) => {
+    if (!item.portico) return []
+    const building = campus.buildings.find((entry) => entry.id === id)
+    const wall = building && facingWall(building.polygons, item.portico.facing)
+    if (!wall) throw new Error(`No ${item.portico.facing} wall for portico on ${id}`)
+    return [{ id, ...wall, ...(FORECOURTS[id] ?? FORECOURT) }]
+  })
+}
+
+/** True inside the rectangle that starts at the wall and extends outwards from its midpoint. */
+export function inForecourt([x, z], { mid, normal, width, depth }) {
+  const dx = x - mid[0]
+  const dz = z - mid[1]
+  const forward = dx * normal[0] + dz * normal[1]
+  const side = Math.abs(dx * normal[1] - dz * normal[0])
+  return forward > -1 && forward <= depth && side <= width / 2
+}
