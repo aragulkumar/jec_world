@@ -1,5 +1,6 @@
-import type { RefObject } from 'react'
+import { useRef, type RefObject } from 'react'
 import type { BuildingView } from '../data/campus'
+import { useLabelGestures } from './useLabelGestures'
 
 interface BuildingLabelsProps {
   buildings: BuildingView[]
@@ -9,8 +10,11 @@ interface BuildingLabelsProps {
 }
 
 export function BuildingLabels({ buildings, selectedId, labelElements, onSelect }: BuildingLabelsProps) {
+  const layer = useRef<HTMLDivElement>(null)
+  const gestures = useLabelGestures(layer)
+
   return (
-    <div className="label-layer">
+    <div className="label-layer" ref={layer} onWheel={gestures.onWheel}>
       {buildings.map((building) => {
         const selected = building.id === selectedId
         return (
@@ -30,7 +34,9 @@ export function BuildingLabels({ buildings, selectedId, labelElements, onSelect 
             aria-label={`Building ${building.number}${building.name ? `, ${building.name}` : ''}`}
             aria-pressed={selected}
             title={`Building ${building.number}${building.name ? ` · ${building.name}` : ''}`}
-            onClick={(event) => onSelect(building.id, event.currentTarget)}
+            onClick={(event) => {
+              if (!gestures.wasGesture(event.detail)) onSelect(building.id, event.currentTarget)
+            }}
           >
             <span className="map-label__number">{building.number}</span>
           </button>
