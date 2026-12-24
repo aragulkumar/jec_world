@@ -141,12 +141,8 @@ test('shows all 18 mapped buildings with uncrowded labels, legend and attributio
 
   await expect(page.getByRole('heading', { name: 'JEC World' })).toBeVisible()
   await expect(page.locator('.hud__status')).toContainText('18 buildings')
-  await expect(page.locator('.hud__status')).toContainText('18 numbered')
-  await expect(page.locator('.hud__status')).toContainText('7 floor estimates')
-  await expect(page.locator('.hud__status')).not.toContainText('unnumbered')
-  await expect(page.locator('.data-note')).toContainText(
-    '7 of 18 buildings have unknown floor counts and use the 3-floor display default (estimated)',
-  )
+  await expect(page.locator('.hud__status')).toContainText('Unofficial student model')
+  await expect(page.locator('.data-note')).toContainText('7 of 18 buildings are drawn with 3 floors')
   await expect(page.locator('.attribution')).toContainText('© OpenStreetMap contributors')
   await expect(page.getByRole('link', { name: 'ODbL 1.0' })).toHaveAttribute(
     'href',
@@ -248,9 +244,9 @@ test('phone layout supports touch orbit, pinch zoom, two-finger pan and reset', 
 
     const cdp = await context.newCDPSession(page)
 
-    await dispatchTouch(cdp, 'touchStart', [{ x: 195, y: 430, id: 1 }])
+    await dispatchTouch(cdp, 'touchStart', [{ x: 195, y: 590, id: 1 }])
     for (let step = 1; step <= 9; step += 1) {
-      await dispatchTouch(cdp, 'touchMove', [{ x: 195 + step * 8, y: 430 + step * 3, id: 1 }])
+      await dispatchTouch(cdp, 'touchMove', [{ x: 195 + step * 8, y: 590 + step * 3, id: 1 }])
     }
     await dispatchTouch(cdp, 'touchEnd', [])
     await settle(page)
@@ -261,13 +257,13 @@ test('phone layout supports touch orbit, pinch zoom, two-finger pan and reset', 
     const beforePinch = await snapshot(page)
     const startDistance = distance(beforePinch.camera.position, beforePinch.camera.target)
     await dispatchTouch(cdp, 'touchStart', [
-      { x: 175, y: 430, id: 1 },
-      { x: 215, y: 430, id: 2 },
+      { x: 175, y: 590, id: 1 },
+      { x: 215, y: 590, id: 2 },
     ])
     for (let step = 1; step <= 9; step += 1) {
       await dispatchTouch(cdp, 'touchMove', [
-        { x: 175 - step * 5, y: 430, id: 1 },
-        { x: 215 + step * 5, y: 430, id: 2 },
+        { x: 175 - step * 5, y: 590, id: 1 },
+        { x: 215 + step * 5, y: 590, id: 2 },
       ])
     }
     await dispatchTouch(cdp, 'touchEnd', [])
@@ -276,13 +272,13 @@ test('phone layout supports touch orbit, pinch zoom, two-finger pan and reset', 
     expect(distance(afterPinch.camera.position, afterPinch.camera.target)).toBeLessThan(startDistance - 100)
 
     await dispatchTouch(cdp, 'touchStart', [
-      { x: 160, y: 430, id: 1 },
-      { x: 230, y: 430, id: 2 },
+      { x: 160, y: 590, id: 1 },
+      { x: 230, y: 590, id: 2 },
     ])
     for (let step = 1; step <= 9; step += 1) {
       await dispatchTouch(cdp, 'touchMove', [
-        { x: 160 + step * 6, y: 430 + step * 2, id: 1 },
-        { x: 230 + step * 6, y: 430 + step * 2, id: 2 },
+        { x: 160 + step * 6, y: 590 + step * 2, id: 1 },
+        { x: 230 + step * 6, y: 590 + step * 2, id: 2 },
       ])
     }
     await dispatchTouch(cdp, 'touchEnd', [])
