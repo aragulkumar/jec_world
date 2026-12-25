@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { CampusData, Vec2 } from '../data/campus'
+import { landmarks } from '../data/landmarks'
 import {
   AREA_LAYER_Y,
   COLORS,
@@ -11,6 +12,7 @@ import {
   TRACK_LINE_LAYER_Y,
   TRACK_LINE_WIDTH_M,
 } from './config'
+import { inRing } from './furniture'
 import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
 import { addGrain, landTexture, landUv } from './ground'
 import { useDisposable } from './resources'
@@ -18,6 +20,34 @@ import { asphaltDetail, grassDetail } from './textures'
 
 interface GroundLayersProps {
   campus: CampusData
+}
+
+/** The courtyard cricket ground takes the place of the lawns and paths mapped there. */
+const REPLACED = landmarks.surfaces.filter((surface) => surface.kind === 'cricket').map((surface) => surface.polygon)
+
+const replaced = ([x, z]: Vec2) => REPLACED.some((ring) => inRing(x, z, ring))
+
+/** The stretches of a polyline that lie outside replaced ground, to within half a metre. */
+function remaining(points: Vec2[]): Vec2[][] {
+  const runs: Vec2[][] = []
+  let run: Vec2[] = []
+  const close = () => {
+    if (run.length > 1) runs.push(run)
+    run = []
+  }
+  points.slice(1).forEach((end, index) => {
+    const start = points[index]
+    const steps = Math.max(1, Math.ceil(Math.hypot(end[0] - start[0], end[1] - start[1]) / 0.5))
+    for (let step = index ? 1 : 0; step <= steps; step += 1) {
+      const point: Vec2 = [start[0] + ((end[0] - start[0]) * step) / steps, start[1] + ((end[1] - start[1]) * step) / steps]
+      if (replaced(point)) close()
+      // Only the corners are kept, plus the first point after a gap.
+      else if (step === steps || step === 0 || !run.length) run.push(point)
+      else if (replaced([start[0] + ((end[0] - start[0]) * (step + 1)) / steps, start[1] + ((end[1] - start[1]) * (step + 1)) / steps])) run.push(point)
+    }
+  })
+  close()
+  return runs
 }
 
 function standardMaterial(color: string, roughness = 0.96) {
@@ -50,7 +80,10 @@ export function GroundLayers({ campus }: GroundLayersProps) {
   const areaGeometries = useMemo(
     () =>
       (['grass', 'park', 'track'] as const).flatMap((kind) => {
-        const polygons = campus.areas.filter((area) => area.kind === kind).flatMap((area) => area.polygons)
+        const polygons = campus.areas
+          .filter((area) => area.kind === kind)
+          .flatMap((area) => area.polygons)
+          .filter(([ring]) => !replaced([ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length]))
         return polygons.length ? [{ id: kind, kind, geometry: flatGeometry(polygons, AREA_LAYER_Y[kind]) }] : []
       }),
     [campus.areas],
@@ -60,7 +93,7 @@ export function GroundLayers({ campus }: GroundLayersProps) {
     const groups = new Map<string, Vec2[][]>()
     for (const road of campus.roads) {
       const lines = groups.get(road.kind) ?? []
-      lines.push(road.points)
+      lines.push(...remaining(road.points))
       groups.set(road.kind, lines)
     }
     return [...groups.entries()].map(([kind, lines]) => ({
