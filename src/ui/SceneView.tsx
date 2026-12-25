@@ -15,7 +15,7 @@ export default function SceneView({
       dpr={DPR[scene.quality]}
       camera={{ fov: 38, near: 5, far: 15000, position: [530, 731, 730] }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false }}
-      aria-label="3D model of the campus. Use the Buildings button for a list of all buildings."
+      aria-label="3D model of the campus. Use the search button for a list of all buildings."
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', () => onContextLost(true))
         gl.domElement.addEventListener('webglcontextrestored', () => onContextLost(false))
