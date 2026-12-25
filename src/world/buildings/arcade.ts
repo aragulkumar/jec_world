@@ -4,9 +4,9 @@
  * in appearance.json, heights from cameras fitted to its frames. The backs are hardly visible there
  * and are drawn from the one back that is (building 15, towards the gate).
  */
-import type { ArcadeLook, ArcadeRun, FacadeStyle, Facing } from '../../contracts'
+import type { ArcadeEnd, ArcadeLook, ArcadeRun, FacadeStyle, Facing } from '../../contracts'
 import type { MultiPolygon, Vec2 } from '../../data/campus'
-import { at, facingEdge, frameBetween, frameOf, mix, onWall, type Frame, type Point } from './frames'
+import { at, facingEdge, frameBetween, frameOf, mix, onWall, ringEdges, type Frame, type Point } from './frames'
 import type { OpeningName } from './openings'
 import { gable, parapet, porch, yawOf, type Parts } from './parts'
 import type { Finish, Openings } from './solid'
@@ -50,7 +50,37 @@ interface Run extends ArcadeRun {
   rearTop: number
 }
 
+/** A front with a step in it: the two stretches as blocks of their own, meeting in a plain wall. */
+function stepped(block: ArcadeBlock, bays: number): ArcadeBlock[] {
+  const rearEdge = facingEdge(block.polygons, OPPOSITE[block.look.front])
+  const longest = facingEdge(block.polygons, block.look.front)
+  if (!rearEdge || !longest) return []
+  const rear = frameOf(rearEdge)
+  const along = frameOf(longest)
+  const from = (frame: Frame) => (frame.ox - along.ox) * along.rx + (frame.oz - along.oz) * along.rz
+  const fronts = ringEdges(block.polygons[0][0], false)
+    .filter((edge) => edge.length > 8 && edge.nx * longest.nx + edge.nz * longest.nz > 0.9)
+    .map(frameOf)
+    .sort((a, b) => from(a) - from(b))
+  /** Point of the back wall behind a point of the front. */
+  const behind = ([x, z]: Vec2): Vec2 => onWall(rear, (x - rear.ox) * rear.rx + (z - rear.oz) * rear.rz)
+  const { runs, left, right, porch: _porch, sheds: _sheds, stepAfter: _step, ...rest } = block.look
+  let count = 0
+  const cut = runs.findIndex((run) => (count += run.bays) === bays) + 1
+  const inner: ArcadeEnd = { wall: block.style.wall, arches: false }
+  return fronts.slice(0, 2).map((front, index) => {
+    const [l, r] = [onWall(front, 0), onWall(front, front.length)]
+    const back = index === 0 ? [behind(r), onWall(rear, rear.length)] : [onWall(rear, 0), behind(l)]
+    const look = index === 0 ? { ...rest, runs: runs.slice(0, cut), left, right: inner } : { ...rest, runs: runs.slice(cut), left: inner, right }
+    return { ...block, id: `${block.id}-${index}`, polygons: [[[l, r, ...back]]], look }
+  })
+}
+
 export function buildArcade(block: ArcadeBlock, parts: Parts) {
+  if (block.look.stepAfter) {
+    for (const part of stepped(block, block.look.stepAfter)) buildArcade(part, parts)
+    return
+  }
   const { look, style, levels, levelM, fine } = block
   const { solid, finials } = parts
   const frontEdge = facingEdge(block.polygons, look.front)
@@ -95,6 +125,17 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
   for (const run of runs) {
     const [x0, x1] = [run.first * bay, (run.first + run.bays) * bay]
     const behindPorch = look.porch && run.tower && x0 < front.length / 2 && x1 > front.length / 2
+    if (look.porch && !run.tower && x0 < front.length / 2 && x1 > front.length / 2) {
+      // Three or four doorways in the middle of a front without a central tower.
+      const half = total % 2 === 0 ? 2 : 1.5
+      const [d0, d1] = [(total / 2 - half) * bay, (total / 2 + half) * bay]
+      const sill = base + levelM
+      solid.wall(front, x0, x1, sill, run.top, wall, rows(pair, bay, 0))
+      solid.wall(front, x0, d0, 0, sill, wall, rows(pair, bay, 0))
+      solid.wall(front, d0, d1, 0, sill, wall, { name: 'portal', bay, from: d0, floor: base, seed })
+      solid.wall(front, d1, x1, 0, sill, wall, rows(pair, bay, 0))
+      continue
+    }
     if (!behindPorch && run.door === undefined) {
       solid.wall(front, x0, x1, 0, run.top, wall, rows(pair, bay, 0))
       continue
@@ -172,6 +213,14 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
     [rightEnd, look.right, runs[runs.length - 1], CORNER_M],
   ] as const) {
     const finish: Finish = { color: end.wall, wear: end.wear ?? 0.06 }
+    if (end.stripes) {
+      const count = Math.round(frame.length / 1.6)
+      const stripe = frame.length / count
+      for (let index = 0; index < count; index += 1) {
+        solid.wall(frame, index * stripe, (index + 1) * stripe, 0, run.top, index % 2 === 0 ? { color: end.stripes, wear: 0.05 } : finish)
+      }
+      continue
+    }
     if (!end.arches) {
       solid.wall(frame, 0, frame.length, 0, run.top, finish)
       continue
@@ -271,8 +320,22 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
     }
   }
 
+  for (const shed of look.sheds ?? []) {
+    const [near, far] = [0.52, 0.97]
+    const spot = (f: number, t: number) => mix(mix(fl, fr, f), mix(rl, rr, f), t)
+    const corners = [spot(shed.from, near), spot(shed.to, near), spot(shed.to, far), spot(shed.from, far)]
+    const top = roofY + shed.riseM
+    flat(corners, top, 0.3)
+    corners.forEach((corner, index) => {
+      const frame = frameBetween(corner, corners[(index + 1) % 4])
+      const windows = Math.max(1, Math.round(frame.length / 3.4))
+      solid.wall(frame, 0, frame.length, roofY, top, side, index === 0 ? { name: 'window', bay: frame.length / windows, from: 0, floor: roofY, level: levelM, seed } : undefined)
+      solid.box(frame, [-0.3, frame.length + 0.3], [top, top + 0.16], [-0.3, 0.35], SHADE, { back: true, bottom: true })
+    })
+  }
+
   if (look.porch) {
-    const { bays, depthM, columns, round, sign } = look.porch
+    const { bays, depthM, columns, round, sign, board } = look.porch
     porch(parts, block.id, front, {
       centre: front.length / 2,
       width: bays * bay,
@@ -283,6 +346,7 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
       round: round ?? false,
       finish: { column: pilaster, slab: trim, deck: { color: '#a8997f', wear: 0.35 }, floor: { color: '#bdb6a7', wear: 0.1 } },
       sign,
+      board,
       fine,
     })
   }

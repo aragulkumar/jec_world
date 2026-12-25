@@ -66,7 +66,6 @@ function signTexture(sign: SignPlacement): THREE.CanvasTexture {
     context.fillStyle = sign.ground ?? '#fbfaf5'
     context.fillRect(0, 0, canvas.width, canvas.height)
   }
-  context.fillStyle = sign.ink ?? '#1d4c8f'
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   const lines = sign.text.toUpperCase().split('\n')
@@ -79,7 +78,11 @@ function signTexture(sign: SignPlacement): THREE.CanvasTexture {
   if (widest > canvas.width * 0.94) size *= (canvas.width * 0.94) / widest
   else if (free) context.letterSpacing = `${Math.floor((canvas.width * 0.94 - widest) / sign.text.length)}px`
   setFont()
-  lines.forEach((line, index) => context.fillText(line, canvas.width / 2, ((index + 0.5) * canvas.height) / lines.length))
+  const inks = [sign.ink ?? '#1d4c8f'].flat()
+  lines.forEach((line, index) => {
+    context.fillStyle = inks[index % inks.length]
+    context.fillText(line, canvas.width / 2, ((index + 0.5) * canvas.height) / lines.length)
+  })
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
