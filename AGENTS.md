@@ -23,7 +23,7 @@ Owner decisions, 2026-12-25 (later): `way/1067904812` is excluded and gets no nu
 
 - The supplied OSM extract is the only geographic source. The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.
 - The owner-approved current inventory is **18 buildings**, numbered 1–9 and 12–16, 18–21. Building numbers **10, 11 and 17 are intentionally unused** and must never be assigned.
-- The three unassigned footprints `way/1067904818`, `way/1067904831` and `way/1067904832` are **excluded by owner decision**. Keep them in the exclusion list in the normalizer and document the exclusion; do not draw, list or number them.
+- The four unassigned footprints `way/1067904812`, `way/1067904818`, `way/1067904831` and `way/1067904832` are **excluded by owner decision**. Keep them in the exclusion list in the normalizer and document the exclusion; do not draw, list or number them.
 - Never invent building names, confirmed floor counts, entrances, roofs, windows, trees or lamps. Blank names and `null` floors stay unknown until the owner supplies them.
 - Unknown floors render with the owner-approved default of 3 and must be marked as estimated. Display-only estimates (floor height, parapet, road widths, colours) are documented in `docs/DATA-PROVENANCE.md`.
 - `data/buildings.json` is the single editable file for building names, floors and photo references. Do not create a second editable copy.
