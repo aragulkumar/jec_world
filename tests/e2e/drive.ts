@@ -33,10 +33,25 @@ export async function fresh(page: Page) {
   return driven(page)
 }
 
-/** Waits until the vehicle stands, then returns where. */
+/**
+ * Waits until the vehicle stands, then returns where. The speed shown is the forward speed only: after
+ * a handbrake turn the car still skids sideways for a moment, so its place must have settled as well.
+ */
 export async function standstill(page: Page, timeout = 45_000) {
   await expect.poll(async () => Math.abs(await speed(page)), { timeout, intervals: [200] }).toBeLessThan(0.2)
-  return fresh(page)
+  let last = await fresh(page)
+  await expect
+    .poll(
+      async () => {
+        const now = await fresh(page)
+        const moved = Math.hypot(now.position[0] - last.position[0], now.position[1] - last.position[1])
+        last = now
+        return moved
+      },
+      { message: 'the vehicle never comes to rest', timeout, intervals: [100] },
+    )
+    .toBeLessThan(0.01)
+  return last
 }
 
 export interface Pose {
