@@ -10,6 +10,7 @@ import type { CampusData } from '../../data/campus'
 import { addGrain } from '../ground'
 import { useDisposable } from '../resources'
 import { buildLandmarks } from './build'
+import { Motion } from './Motion'
 import { clothMaterial, sprayMaterial } from './motion'
 
 /** One square of netting, used as an alpha map: white threads on black. */
@@ -96,6 +97,7 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
       <mesh name="landmarks-flags" geometry={geometry.cloth} material={materials.cloth} castShadow={detail} dispose={null} />
       <mesh name="landmarks-nets" geometry={geometry.net} material={materials.net} dispose={null} />
       <mesh name="landmarks-kerbs" geometry={geometry.kerbs} material={materials.kerbs} receiveShadow dispose={null} />
+      <Motion quality={quality} />
     </group>
   )
 }

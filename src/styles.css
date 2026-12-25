@@ -1723,6 +1723,12 @@ kbd {
     top: calc(max(var(--pad), env(safe-area-inset-top)) + 52px);
     right: 150px;
   }
+
+  /* An open panel takes the right side: the speed moves next to it. */
+  .app[data-mode='drive'][data-details] .speed,
+  .app[data-mode='drive'][data-directory] .speed {
+    right: calc(min(320px, 46vw) + max(8px, env(safe-area-inset-right)) + 14px);
+  }
 }
 
 /* The minimap takes the top left, so the destination readout moves clear of it. */
@@ -1739,7 +1745,7 @@ kbd {
 
 @media (max-width: 760px) {
   .minimap {
-    top: calc(max(var(--pad), env(safe-area-inset-top)) + 96px);
+    top: calc(max(var(--pad), env(safe-area-inset-top)) + 112px);
   }
 
   /* The minimap takes the badge's place while walking or driving. */
@@ -1748,7 +1754,7 @@ kbd {
   }
 
   .readout {
-    top: calc(max(var(--pad), env(safe-area-inset-top)) + 188px);
+    top: calc(max(var(--pad), env(safe-area-inset-top)) + 204px);
   }
 }
 
