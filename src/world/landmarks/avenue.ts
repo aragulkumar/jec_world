@@ -9,7 +9,6 @@ import type { Vec2 } from '../../data/campus'
 import { landmarks, medianPalms } from '../../data/landmarks'
 import type { Mesher, Point } from './mesher'
 
-const CONCRETE = '#cbc8be'
 const GRASS = '#57853a'
 const TRUNK = '#b6ae9c'
 const SHAFT = '#739a44'
@@ -142,7 +141,6 @@ function posts(points: Vec2[], spacing: number, post: (x: number, z: number) => 
 }
 
 export function buildAvenue(solid: Mesher, ground: Mesher, kerbs: Mesher, detail: boolean) {
-  for (const strip of carriageways()) ground.flat(strip, 0.2, CONCRETE)
   for (const line of medians) median(line, solid, ground, kerbs, detail)
 
   if (northWall) {

@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { CampusData, Vec2 } from '../data/campus'
 import {
   AREA_LAYER_Y,
   COLORS,
-  DEFAULT_ROAD_WIDTH_M,
   ROAD_LAYER_Y,
   ROAD_WIDTH_M,
   SLAB_DEPTH_M,
@@ -13,12 +13,49 @@ import {
 } from './config'
 import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
 import { addGrain, landTexture, landUv } from './ground'
-import { isCricketGround, remaining } from './landmarks/replaced'
+import { forecourtRing, isUnderCricket, outsideAvenue, PAVED, plazaApron, roadStretches, type RoadStretch } from './landmarks/replaced'
 import { useDisposable } from './resources'
 import { asphaltDetail, grassDetail } from './textures'
 
 interface GroundLayersProps {
   campus: CampusData
+}
+
+/** The plaza paving carried across the walk between its two halves; hidden under them elsewhere. */
+function walkPaving([a, b]: Vec2[]): Vec2[] {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+  const [nx, nz] = [(-(b[1] - a[1]) / length) * 7, ((b[0] - a[0]) / length) * 7]
+  return [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]]
+}
+
+/** A flat polygon with the same attributes as a road ribbon, so that the two can be merged. */
+function paving(ring: Vec2[], y: number) {
+  const geometry = flatGeometry([[ring]], y)
+  const open = geometry.toNonIndexed()
+  geometry.dispose()
+  open.deleteAttribute('uv')
+  return open
+}
+
+/** Concrete roads, forecourt and avenue; sandy tracks; paths. */
+function roadGeometries(campus: CampusData, stretches: RoadStretch[]) {
+  const lines = (surface: RoadStretch['surface']) =>
+    stretches.filter((stretch) => stretch.surface === surface).flatMap((stretch) => outsideAvenue(stretch.points))
+  const concrete = [
+    ribbonGeometry(lines('concrete'), ROAD_WIDTH_M.service, ROAD_LAYER_Y.service),
+    paving(forecourtRing(campus), ROAD_LAYER_Y.service + 0.002),
+    ...PAVED.map((strip) => paving(strip, ROAD_LAYER_Y.service + 0.004)),
+  ]
+  const merged = mergeGeometries(concrete) as THREE.BufferGeometry
+  for (const part of concrete) part.dispose()
+  return [
+    // Below the plaza's own paving and turf, which cover the middle of it.
+    { kind: 'apron' as const, geometry: flatGeometry(plazaApron(campus).map((ring) => [ring]), AREA_LAYER_Y.park - 0.02) },
+    { kind: 'concrete' as const, geometry: merged },
+    // Just under the concrete, which wins where the two meet.
+    { kind: 'sand' as const, geometry: ribbonGeometry(lines('sand'), ROAD_WIDTH_M.service, ROAD_LAYER_Y.service - 0.008) },
+    { kind: 'footway' as const, geometry: ribbonGeometry(lines('footway'), ROAD_WIDTH_M.footway, ROAD_LAYER_Y.footway) },
+  ]
 }
 
 function standardMaterial(color: string, roughness = 0.96) {
@@ -48,34 +85,22 @@ export function GroundLayers({ campus }: GroundLayersProps) {
     [campus.boundary, grass],
   )
 
+  const stretches = useMemo(() => roadStretches(campus), [campus])
+
   const areaGeometries = useMemo(
     () =>
       (['grass', 'park', 'track'] as const).flatMap((kind) => {
         const polygons = campus.areas
           .filter((area) => area.kind === kind)
           .flatMap((area) => area.polygons)
-          .filter(([ring]) => !isCricketGround([ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length]))
+          .filter(([ring]) => !isUnderCricket(ring))
+        if (kind === 'park') polygons.push(...stretches.filter((stretch) => stretch.surface === 'walk').map((stretch) => [walkPaving(stretch.points)]))
         return polygons.length ? [{ id: kind, kind, geometry: flatGeometry(polygons, AREA_LAYER_Y[kind]) }] : []
       }),
-    [campus.areas],
+    [campus.areas, stretches],
   )
 
-  const roadGroups = useMemo(() => {
-    const groups = new Map<string, Vec2[][]>()
-    for (const road of campus.roads) {
-      const lines = groups.get(road.kind) ?? []
-      lines.push(...remaining(road.points))
-      groups.set(road.kind, lines)
-    }
-    return [...groups.entries()].map(([kind, lines]) => ({
-      kind,
-      geometry: ribbonGeometry(
-        lines,
-        ROAD_WIDTH_M[kind] ?? DEFAULT_ROAD_WIDTH_M,
-        ROAD_LAYER_Y[kind as keyof typeof ROAD_LAYER_Y] ?? 0.21,
-      ),
-    }))
-  }, [campus.roads])
+  const roadGroups = useMemo(() => roadGeometries(campus, stretches), [campus, stretches])
 
   const trackLineGeometry = useMemo(
     () =>
@@ -94,10 +119,11 @@ export function GroundLayers({ campus }: GroundLayersProps) {
       grass: addGrain(standardMaterial(COLORS.grass), 0.45, grass),
       park: addGrain(standardMaterial(COLORS.park, 0.9), 0.14, asphalt),
       track: addGrain(standardMaterial(COLORS.track, 0.9), 0.2, asphalt),
-      service: addGrain(standardMaterial(COLORS.serviceRoad, 0.92), 0.22, asphalt),
+      concrete: addGrain(standardMaterial(COLORS.concrete, 0.93), 0.2),
+      apron: addGrain(standardMaterial(COLORS.concrete, 0.93), 0.2),
+      sand: addGrain(standardMaterial(COLORS.sandTrack, 0.98), 0.34),
       footway: addGrain(standardMaterial(COLORS.footway, 0.95), 0.2, asphalt),
       trackLine: standardMaterial(COLORS.trackLine, 0.9),
-      otherRoad: standardMaterial(COLORS.serviceRoad, 0.92),
     }),
     [asphalt, grass],
   )
@@ -135,7 +161,7 @@ export function GroundLayers({ campus }: GroundLayersProps) {
           key={group.kind}
           name={`roads-${group.kind}`}
           geometry={group.geometry}
-          material={materials[group.kind as keyof typeof materials] ?? materials.otherRoad}
+          material={materials[group.kind]}
           receiveShadow
         />
       ))}
