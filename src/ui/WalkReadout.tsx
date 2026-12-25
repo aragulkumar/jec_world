@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { BuildingView } from '../data/campus'
 import { CloseIcon } from './icons'
+import { displayName } from './names'
 import type { WalkStore } from './walkStore'
 
 interface WalkReadoutProps {
@@ -33,7 +34,7 @@ export function WalkReadout({ building, store, onDetails, onClear }: WalkReadout
       </svg>
       <div className="readout__copy">
         <p className="readout__name">
-          {building.number} · {building.name || 'Name not supplied'}
+          {displayName(building)}
         </p>
         <p className="readout__distance" data-testid="walk-distance">
           {distance === null ? 'Finding your position…' : `${distance} m ${direction}, straight line`}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { BuildingView } from '../data/campus'
 import { CloseIcon } from './icons'
 import { searchBuildings } from '../data/search'
+import { byName, displayName, mappedArea } from './names'
 
 interface BuildingDirectoryProps {
   buildings: BuildingView[]
@@ -17,7 +18,8 @@ export function BuildingDirectory({ buildings, selectedId, focusSearch, onSelect
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const [query, setQuery] = useState('')
-  const results = searchBuildings(buildings, query)
+  // Search results keep their best-match order; the full list reads alphabetically.
+  const results = query.trim() ? searchBuildings(buildings, query) : [...buildings].sort(byName)
 
   useEffect(() => {
     // Focusing the field on open would pop up a phone keyboard, so only do it when asked to search.
@@ -71,8 +73,8 @@ export function BuildingDirectory({ buildings, selectedId, focusSearch, onSelect
           ref={inputRef}
           type="search"
           className="search__input"
-          placeholder="Search by name or number"
-          aria-label="Search buildings by name or number"
+          placeholder="Search by name"
+          aria-label="Search buildings by name"
           aria-keyshortcuts="/"
           autoComplete="off"
           enterKeyHint="search"
@@ -100,13 +102,10 @@ export function BuildingDirectory({ buildings, selectedId, focusSearch, onSelect
                 data-testid="directory-item"
                 data-building-number={building.number}
               >
-                <span className="directory__number" aria-hidden="true">
-                  {building.number}
-                </span>
-                <span className="sr-only">Building {building.number}: </span>
                 <span className={building.name ? 'directory__name' : 'directory__name directory__name--blank'}>
-                  {building.name || 'Name not supplied'}
+                  {displayName(building)}
                 </span>
+                {!building.name && <span className="directory__meta">{mappedArea(building)}</span>}
               </button>
             </li>
           ))}

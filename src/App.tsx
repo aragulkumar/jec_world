@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { buildBuildingViews, campus, summarizeBuildings } from './data/campus'
+import { buildBuildingViews, campus } from './data/campus'
 import { BuildingDetails } from './ui/BuildingDetails'
 import { BuildingDirectory } from './ui/BuildingDirectory'
 import { BuildingLabels } from './ui/BuildingLabels'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { Hud } from './ui/Hud'
 import { SceneMessage } from './ui/SceneMessage'
+import { displayName } from './ui/names'
 import { useQuality } from './ui/useQuality'
-import { ViewBar } from './ui/ViewBar'
 import { WalkControls } from './ui/WalkControls'
 import { WalkReadout } from './ui/WalkReadout'
 import { createWalkStore } from './ui/walkStore'
@@ -31,7 +31,7 @@ const NO_3D = (
   <SceneMessage
     error
     title="3D view unavailable"
-    text="This browser could not start WebGL. You can still browse every building from the Buildings button."
+    text="This browser could not start WebGL. You can still browse every building from the search button."
   />
 )
 
@@ -39,7 +39,6 @@ const PHONE_QUERY = '(max-width: 760px), (max-height: 500px)'
 
 export function App() {
   const buildings = useMemo(() => buildBuildingViews(), [])
-  const summary = useMemo(() => summarizeBuildings(buildings), [buildings])
   const [resetToken, setResetToken] = useState(0)
   const [creditsOpen, setCreditsOpen] = useState(false)
   const [directoryOpen, setDirectoryOpen] = useState(false)
@@ -173,17 +172,26 @@ export function App() {
       </div>
 
       <Hud
-        summary={summary}
+        buildings={buildings}
+        selectedId={selectedId}
+        onSelect={select}
         walking={walking}
+        onWalk={() => changeMode('walk')}
+        onWholeCampus={() => {
+          changeMode('orbit')
+          select(null)
+          setDirectoryOpen(false)
+          setResetToken((token) => token + 1)
+        }}
+        lighting={lighting}
+        onLighting={setLighting}
         quality={quality}
         onToggleQuality={toggleQuality}
         directoryOpen={directoryOpen}
         directoryButton={directoryButton}
         onToggleDirectory={() => (directoryOpen ? setDirectoryOpen(false) : openDirectory(false))}
-        onReset={() => setResetToken((token) => token + 1)}
         onShowCredits={() => setCreditsOpen(true)}
       >
-        <ViewBar mode={mode} onMode={changeMode} lighting={lighting} onLighting={setLighting} />
         {directoryOpen && (
           <BuildingDirectory
             buildings={buildings}
@@ -209,7 +217,7 @@ export function App() {
         )}
       </Hud>
 
-      {/* After the HUD in the DOM so keyboard users reach the tools before 18 badges. */}
+      {/* After the HUD in the DOM so keyboard users reach the tools before the map labels. */}
       <BuildingLabels buildings={buildings} selectedId={selectedId} labelElements={labelElements} onSelect={select} />
 
       <Suspense fallback={null}>
@@ -217,7 +225,7 @@ export function App() {
           <PhotoLightbox
             photos={selected.record.photos}
             startIndex={photoIndex}
-            title={selected.name || `Building ${selected.number}`}
+            title={displayName(selected)}
             onClose={() => {
               setPhotoIndex(null)
               photoTrigger.current?.focus()

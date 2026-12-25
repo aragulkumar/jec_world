@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { appearance } from '../data/appearance'
 import { photoUrl, type BuildingView } from '../data/campus'
 import { CloseIcon } from './icons'
+import { displayName, mappedArea } from './names'
 
 interface BuildingDetailsProps {
   building: BuildingView
@@ -10,8 +11,6 @@ interface BuildingDetailsProps {
   /** extra lines under the title, such as the walking distance */
   children?: ReactNode
 }
-
-const areaFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
 
 export function BuildingDetails({ building, onClose, onOpenPhoto, children }: BuildingDetailsProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -26,9 +25,9 @@ export function BuildingDetails({ building, onClose, onOpenPhoto, children }: Bu
     <section className="panel panel--details card" aria-labelledby="details-title" data-testid="building-details">
       <header className="panel__header">
         <div>
-          <p className="card__eyebrow">Building {building.number}</p>
+          <p className="card__eyebrow">Building</p>
           <h2 id="details-title" className="panel__title" ref={headingRef} tabIndex={-1} data-testid="details-name">
-            {building.name || 'Name not supplied'}
+            {displayName(building)}
           </h2>
         </div>
         <button type="button" className="icon-button" onClick={onClose} aria-label="Close building details" data-testid="close-details">
@@ -49,7 +48,7 @@ export function BuildingDetails({ building, onClose, onOpenPhoto, children }: Bu
           </div>
           <div>
             <dt>Mapped area</dt>
-            <dd data-testid="details-area">{areaFormat.format(building.geometry.areaM2)} m²</dd>
+            <dd data-testid="details-area">{mappedArea(building)}</dd>
           </div>
           <div>
             <dt>Appearance</dt>
