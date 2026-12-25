@@ -23,6 +23,9 @@ const WALL_M: Partial<Record<LandmarkLine['kind'], number>> = {
   'post-wall': 0.35,
 }
 const PALM_TRUNK_M = 0.3
+/** The hedge screen and its kerb south of the avenue (avenue.ts draws them round planting.hedges). */
+const HEDGE_M = 1.9
+const MAST_M = 0.25
 /** How far the gate leaves stand open; matches src/world/landmarks/layout.ts. */
 const LEAF_OPEN = (75 * Math.PI) / 180
 
@@ -99,6 +102,34 @@ export function medianPalms({ points, spacingM = 6 }: Pick<LandmarkLine, 'points
 }
 
 /**
+ * The practice lanes in the south-west corner of the courtyard ground and the floodlight mast near
+ * each of its corners, where courtyard.ts draws them: the same frame as `plot` in ground-frame.ts.
+ */
+export function courtyardFittings(file: LandmarkFile = landmarks): { nets: [Vec2, Vec2][]; masts: Vec2[] } {
+  const ring = file.surfaces.find((surface) => surface.id === 'courtyard-cricket')?.polygon
+  if (!ring || ring.length !== 4) return { nets: [], masts: [] }
+  const centre: Vec2 = [ring.reduce((sum, p) => sum + p[0], 0) / 4, ring.reduce((sum, p) => sum + p[1], 0) / 4]
+  const side = (a: number, b: number): Vec2 => [ring[b][0] - ring[a][0], ring[b][1] - ring[a][1]]
+  const [first, second] = [
+    [side(0, 1), side(3, 2)],
+    [side(1, 2), side(0, 3)],
+  ].map(([p, q]) => ({ x: (p[0] + q[0]) / 2, z: (p[1] + q[1]) / 2 }))
+  const firstRunsEast = Math.abs(first.x) * Math.hypot(second.x, second.z) > Math.abs(second.x) * Math.hypot(first.x, first.z)
+  const [along, across] = firstRunsEast ? [first, second] : [second, first]
+  const wide = Math.hypot(along.x, along.z)
+  const tall = Math.hypot(across.x, across.z)
+  const flip = along.x < 0 ? -1 : 1
+  const [ux, uz] = [(along.x / wide) * flip, (along.z / wide) * flip]
+  const spot = (east: number, north: number): Vec2 => [centre[0] + ux * east + uz * north, centre[1] + uz * east - ux * north]
+
+  const [west, south, width, length] = [-wide / 2 + 3.5, -tall / 2 + 3.5, 3.4, 17]
+  const nets = [0, 1, 2, 3, 4].map((lane): [Vec2, Vec2] => [spot(west + lane * width, south), spot(west + lane * width, south + length)])
+  nets.push([spot(west, south), spot(west + width * 4, south)])
+  const masts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([ex, ny]) => spot(ex * (wide / 2 - 2.5), ny * (tall / 2 - 2.5)))
+  return { nets, masts }
+}
+
+/**
  * Everything among the landmarks that a CollisionWorld must stop at: gate pillars and
  * leaves, buildings-like structures, flag poles, fences, walls and median palms.
  * Turf, paths and other surfaces stay open.
@@ -116,5 +147,10 @@ export function landmarkSolids(file: LandmarkFile = landmarks): LandmarkSolids {
     const width = WALL_M[line.kind]
     if (width) for (let i = 1; i < line.points.length; i += 1) polygons.push(thick(line.points[i - 1], line.points[i], width))
   }
+  const hedges = (file as unknown as { planting?: { hedges?: Vec2[][] } }).planting?.hedges ?? []
+  for (const hedge of hedges) for (let i = 1; i < hedge.length; i += 1) polygons.push(thick(hedge[i - 1], hedge[i], HEDGE_M))
+  const { nets, masts } = courtyardFittings(file)
+  for (const [a, b] of nets) polygons.push(thick(a, b, WALL_M['mesh-fence'] as number))
+  circles.push(...masts.map(([x, z]) => ({ x, z, r: MAST_M })))
   return { polygons, circles }
 }

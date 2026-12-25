@@ -142,7 +142,7 @@
       {"x": -33.5, "z": 50.3, "count": 3, "pose": "stand"},
       {"x": 47.7, "z": -19.1, "count": 3, "pose": "stand"},
       {"x": 232.0, "z": 14.0, "count": 3, "pose": "stand"},
-      {"x": 206.0, "z": 32.0, "count": 2, "pose": "stand"},
+      {"x": 206.0, "z": 16.8, "count": 2, "pose": "stand"},
       {"x": 317.0, "z": 30.0, "count": 3, "pose": "stand"}
     ]
   }
