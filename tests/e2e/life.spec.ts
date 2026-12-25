@@ -2,13 +2,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { collectProblems, distance, openCampus, reportDir, snapshot } from './helpers'
 import { campus, inBuilding, inRing, type Point } from './geo'
-import { expectDriving } from './drive'
+import { bodyPoints, expectDriving } from './drive'
 import { frames, walker } from './walk'
 
 const REPORT_DIR = reportDir('life')
-/** Half lengths, metres: a vehicle standing in front of something keeps its nose off it. */
-const HALF: Record<string, number> = { car: 2.05, motorbike: 1, rickshaw: 1.35, bicycle: 0.9, bus: 5 }
-
+/** Length and width of what drives round by itself, and of the player's car. */
+const SIZE: Record<string, [number, number]> = { car: [4.1, 1.75], bus: [10.5, 2.5] }
 // A small window: the simulations advance at most 0.25 s a frame, so slow frames mean slow traffic.
 test.use({ viewport: { width: 960, height: 600 } })
 
@@ -33,43 +32,71 @@ async function beginAt(page: Page, mode: 'walk' | 'drive', [x, z]: Point) {
   await page.evaluate(() => window.__JEC_WORLD__!.view(null))
 }
 
-/** A place a little way ahead of a vehicle that is on the move. */
-async function aheadOfTraffic(page: Page, tried: Set<string>, metres: number): Promise<{ id: string; point: Point }> {
+/**
+ * A place a little way ahead of a vehicle that is on the move. The buses go round one after another,
+ * so ahead of a bus another is sure to follow; the one tried least is taken.
+ */
+async function aheadOfTraffic(page: Page, tried: string[], metres: number): Promise<Point> {
+  const times = (id: string) => tried.filter((other) => other === id).length
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const first = (await life(page)).traffic
     await frames(page, 4)
-    const second = (await life(page)).traffic
-    for (const [index, now] of second.entries()) {
+    const found: { id: string; kind: string; point: Point }[] = []
+    for (const [index, now] of (await life(page)).traffic.entries()) {
       const dx = now.position[0] - first[index].position[0]
       const dz = now.position[1] - first[index].position[1]
       const moved = Math.hypot(dx, dz)
-      if (tried.has(now.id) || moved < 0.5 || moved > 5) continue
-      const point: Point = [now.position[0] + (dx / moved) * metres, now.position[1] + (dz / moved) * metres]
+      if (moved < 0.5 || moved > 5) continue
+      // From the nose, not the middle, so that there is room to take up the place.
+      const reach = SIZE[now.kind][0] / 2 + metres
+      const point: Point = [now.position[0] + (dx / moved) * reach, now.position[1] + (dz / moved) * reach]
       if (!inRing(point, campus.boundary) || inBuilding(point)) continue
-      tried.add(now.id)
-      return { id: now.id, point }
+      found.push({ id: now.id, kind: now.kind, point })
+    }
+    found.sort((a, b) => times(a.id) - times(b.id) || Number(b.kind === 'bus') - Number(a.kind === 'bus'))
+    if (found.length) {
+      tried.push(found[0].id)
+      return found[0].point
     }
   }
   throw new Error('no vehicle is moving on open road')
 }
 
+/** Metres from a point to a vehicle's outline, negative inside it, and how far ahead of its middle it is. */
+function clearance([x, z]: Point, [vx, vz]: number[], [fx, fz]: Point, kind: string) {
+  const [length, width] = SIZE[kind]
+  const along = (x - vx) * fx + (z - vz) * fz
+  const dx = Math.abs(along) - length / 2
+  const dz = Math.abs((x - vx) * -fz + (z - vz) * fx) - width / 2
+  return { gap: dx < 0 && dz < 0 ? Math.max(dx, dz) : Math.hypot(Math.max(dx, 0), Math.max(dz, 0)), along }
+}
+
 /**
- * Watches the traffic until a vehicle stands close to `point`. Returns it, or null after `tries` samples.
- * `closest` is the smallest nose gap seen, negative once a vehicle is over the point.
+ * Watches the traffic until a vehicle stands close in front of the player, whose body is `points()`.
+ * `closest` is the smallest clearance seen, negative once a vehicle is over one of them.
  */
-async function waitForStop(page: Page, point: () => Promise<Point>, tries = 60) {
+async function waitForStop(page: Page, points: () => Promise<Point[]>, tries = 60) {
   let previous = (await life(page)).traffic
+  /** which way each vehicle faces, known once it has been seen moving */
+  const facing = new Map<string, Point>()
   let closest = Infinity
   for (let i = 0; i < tries; i += 1) {
     await frames(page, 3)
     const now = (await life(page)).traffic
-    const at = await point()
+    const body = await points()
     for (const [index, vehicle] of now.entries()) {
-      const gap = distance(vehicle.position, at) - HALF[vehicle.kind]
-      const moved = distance(vehicle.position, previous[index].position)
-      // Only vehicles close enough to matter, and not one that was just moved elsewhere.
-      if (gap < 8 && moved < 5) closest = Math.min(closest, gap)
-      if (gap < 3.5 && moved < 0.01) return { vehicle, closest }
+      const dx = vehicle.position[0] - previous[index].position[0]
+      const dz = vehicle.position[1] - previous[index].position[1]
+      const moved = Math.hypot(dx, dz)
+      // Moved elsewhere for being stuck: which way it faces is unknown again.
+      if (moved >= 5) facing.delete(vehicle.id)
+      else if (moved > 0.05) facing.set(vehicle.id, [dx / moved, dz / moved])
+      const heading = facing.get(vehicle.id)
+      if (!heading) continue
+      const near = body.map((point) => clearance(point, vehicle.position, heading, vehicle.kind))
+      const gap = Math.min(...near.map((item) => item.gap))
+      closest = Math.min(closest, gap)
+      if (gap < 3.5 && moved < 0.01 && near.some((item) => item.along > 0)) return { vehicle, closest }
     }
     previous = now
   }
@@ -83,7 +110,7 @@ test('traffic and people move, and stay out of buildings and on the campus', asy
   await page.getByTestId('mode-walk').click()
   await expect.poll(async () => (await snapshot(page)).walk !== null).toBe(true)
   const first = await life(page)
-  expect(first.traffic.length).toBeGreaterThanOrEqual(8)
+  expect(first.traffic.map((vehicle) => vehicle.kind).sort()).toEqual(['bus', 'bus', 'bus', 'car'])
   expect(first.people.length).toBeGreaterThanOrEqual(50)
   const travelled = first.traffic.map(() => 0)
   const walked = first.people.map(() => 0)
@@ -105,7 +132,7 @@ test('traffic and people move, and stay out of buildings and on the campus', asy
     previous = now
   }
   await page.screenshot({ path: `${REPORT_DIR}/traffic.jpg`, quality: 80 })
-  expect(travelled.filter((metres) => metres > 3).length, `metres: ${travelled.map(Math.round)}`).toBeGreaterThanOrEqual(7)
+  expect(travelled.filter((metres) => metres > 3).length, `metres: ${travelled.map(Math.round)}`).toBeGreaterThanOrEqual(3)
   expect(walked.filter((metres) => metres > 1).length).toBeGreaterThanOrEqual(20)
   expect(problems).toEqual([])
 })
@@ -117,14 +144,14 @@ test('traffic stops for the player on foot', async ({ page }) => {
   // Traffic only runs once someone walks or drives, or looks closely.
   await page.getByTestId('mode-walk').click()
   await expect.poll(async () => (await snapshot(page)).walk !== null).toBe(true)
-  const tried = new Set<string>()
+  const tried: string[] = []
   let stopped = false
   for (let attempt = 0; attempt < 6 && !stopped; attempt += 1) {
-    const { point } = await aheadOfTraffic(page, tried, 18)
+    const point = await aheadOfTraffic(page, tried, 14)
     await page.getByTestId('walk-exit').click()
     await beginAt(page, 'walk', point)
-    const { vehicle, closest } = await waitForStop(page, async () => (await walker(page)).position as Point)
-    expect(closest, 'a vehicle drove over the player').toBeGreaterThan(-0.3)
+    const { vehicle, closest } = await waitForStop(page, async () => [(await walker(page)).position as Point])
+    expect(closest, 'a vehicle drove over the player').toBeGreaterThan(0.2)
     stopped = vehicle !== null
   }
   expect(stopped, 'no vehicle came up to the player and stopped').toBe(true)
@@ -135,20 +162,19 @@ test('traffic stops for the player on foot', async ({ page }) => {
 test("traffic stops for the player's vehicle", async ({ page }) => {
   test.setTimeout(300_000)
   const problems = collectProblems(page)
-  const tried = new Set<string>()
+  const tried: string[] = []
   let stopped = false
   for (let attempt = 0; attempt < 6 && !stopped; attempt += 1) {
     // Loaded afresh each time: a car once brought stays where it was left.
     await openLow(page)
     await page.getByTestId('mode-walk').click()
     await expect.poll(async () => (await snapshot(page)).walk !== null).toBe(true)
-    const { point } = await aheadOfTraffic(page, tried, 22)
+    const point = await aheadOfTraffic(page, tried, 18)
     await page.getByTestId('walk-exit').click()
     await beginAt(page, 'drive', point)
-    const own = async () => (await snapshot(page)).drive!.position as Point
+    const own = async () => bodyPoints((await snapshot(page)).drive!)
     const { vehicle, closest } = await waitForStop(page, own)
-    // Centre to centre less the other's half length: under a metre would be two bodies in one place.
-    expect(closest, "a vehicle drove into the player's car").toBeGreaterThan(0.8)
+    expect(closest, "a vehicle drove into the player's car").toBeGreaterThan(0)
     stopped = vehicle !== null
   }
   expect(stopped, "no vehicle came up to the player's car and stopped").toBe(true)
