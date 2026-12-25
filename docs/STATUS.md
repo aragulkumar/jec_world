@@ -30,10 +30,12 @@ The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built 
 | Traffic: ten vehicles that keep left, stay out of buildings and stop for people | Merged. Watched for 16 s in a browser; stopping for the walker and the car is tested in `tests/e2e/life.spec.ts`. |
 | Football turf, clay courts, nets, cricket ground, palm avenue | Merged; colour corrections open |
 | Waving flags and fountain jets | Merged |
-| Opening flight and "Fly over" tour of the video's shots | Merged; the interface will be hidden during the tour |
-| Pale concrete roads and gate forecourt | Merged; seven trees on the forecourt still to be removed |
-| University Building, pink blocks and the other fronts | Being built |
-| Pigeons, bus convoys | Planned |
+| Opening flight and "Fly over" tour of the video's shots | Merged; the interface fades out during the tour and place names appear |
+| Pale concrete roads and gate forecourt | Merged; generated trees on the forecourt still to be removed |
+| University Building as in the video | Merged; sides not visible in the video stay a guess |
+| Two-storey glass building north of the entrance road (owner decision, no number or name) | Being built |
+| Pink blocks and the other fronts | Being built |
+| Pigeons, convoy of three college buses | Merged |
 
 Not checked yet: a real phone, and the full browser suite on the merged result.
 

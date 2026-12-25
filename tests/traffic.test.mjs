@@ -160,3 +160,41 @@ test('when every spot is refused the car stays, asks again later and can still b
   run(5)
   assert.equal(traffic.relocations, 1)
 })
+
+test('a convoy of college buses comes in from the gate and keeps together round the campus', () => {
+  const marks = read('data/landmarks.json')
+  const place = (id) => {
+    const { x, z } = marks.structures.find((item) => item.id === id)
+    return [x, z]
+  }
+  const gate = place('main-gate')
+  const options = { convoy: { count: 3, from: gate, via: place('globe-obelisk') }, kinds: ['car', 'motorbike', 'rickshaw', 'car', 'bicycle', 'motorbike', 'rickshaw', 'bicycle'] }
+  const traffic = createTraffic(life, { seed: 11, ...options })
+  const buses = traffic.vehicles.slice(-3)
+  assert.deepEqual(buses.map((bus) => bus.kind), ['bus', 'bus', 'bus'])
+  // Nose to tail through the gate and along the avenue, heading west.
+  buses.forEach((bus, i) => {
+    assert.ok((i === 2 || Math.sin(bus.heading) < -0.9) && bus.x < gate[0] + 25 && bus.x > gate[0] - 90, `bus ${i} at ${bus.x}, ${bus.z}`)
+    if (i) assert.ok(bus.x > buses[i - 1].x + 12, 'behind the one in front')
+  })
+  const travelled = buses.map(() => 0)
+  let together = 0
+  let samples = 0
+  let west = Infinity
+  for (let step = 0; step < 600 * 30; step += 1) {
+    const before = buses.map((bus) => [bus.x, bus.z])
+    traffic.step(1 / 30)
+    buses.forEach((bus, i) => {
+      const moved = Math.hypot(bus.x - before[i][0], bus.z - before[i][1])
+      if (moved < 2) travelled[i] += moved
+      west = Math.min(west, bus.x)
+    })
+    if (step % 15) continue
+    assert.deepEqual(overlaps(traffic.vehicles), [], `step ${step}`)
+    samples += 1
+    if (buses.every((bus, i) => !i || Math.hypot(bus.x - buses[i - 1].x, bus.z - buses[i - 1].z) < 50)) together += 1
+  }
+  travelled.forEach((distance, i) => assert.ok(distance > 1000, `bus ${i} only ${distance}`))
+  assert.ok(together / samples > 0.6, `together ${(together / samples).toFixed(2)} of the time`)
+  assert.ok(west < 130, `never left the avenue: ${west}`)
+})
