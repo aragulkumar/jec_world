@@ -237,7 +237,21 @@ test('walk mode shows the distance to a searched building and keeps Escape layer
   const expected = Math.round(distance(position, cse.anchor))
   await expect(page.getByTestId('walk-distance')).toHaveText(new RegExp(`^${expected} m .+, straight line$`))
   expect.soft(await overlaps(page, [...HUD, '.walk__buttons button', '.readout']), 'desktop walk readout overlap').toEqual([])
-  await expect.soft(badge(page, 13), 'selected label while walking').toBeVisible()
+  // CSE can be behind the walker, so turn until it is in view; the label must then show.
+  await expect
+    .poll(
+      async () => {
+        if (await badge(page, 13).isVisible()) return true
+        await page.mouse.move(600, 500)
+        await page.mouse.down()
+        await page.mouse.move(750, 500, { steps: 5 })
+        await page.mouse.up()
+        await frames(page, 4)
+        return badge(page, 13).isVisible()
+      },
+      { message: 'selected label while walking', timeout: 60_000 },
+    )
+    .toBe(true)
   await expect(badge(page, 2)).toBeHidden()
 
   if (await page.getByTestId('building-directory').isVisible()) await page.getByTestId('close-directory').click()
