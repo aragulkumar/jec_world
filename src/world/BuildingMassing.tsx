@@ -3,6 +3,7 @@ import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Lighting, Quality } from '../contracts'
 import type { BuildingView } from '../data/campus'
+import { facadeMaterials } from './buildings/facadeMaterial'
 import { HIGHLIGHT } from './config'
 import { facadeFor, type SignPlacement, type WindowPlacement } from './facade'
 import { ribbonGeometry } from './geometry'
@@ -35,20 +36,21 @@ function openingGeometry(arched: boolean, segments: number): THREE.BufferGeometr
   return new THREE.ShapeGeometry(shape, 1)
 }
 
+/** Square neck, wide eave and a tapering cap, as on the parapets of the teaching blocks. */
 function finialGeometry(fine: boolean): THREE.BufferGeometry {
-  // A small square turret with a domed cap, seen on the roof line in the reference photos.
   const full = [
-    [0.42, 0],
-    [0.42, 0.9],
-    [0.62, 1.05],
-    [0.42, 1.2],
-    [0.3, 1.55],
-    [0.07, 1.75],
-    [0.04, 2.15],
+    [0.36, 0],
+    [0.34, 0.42],
+    [0.66, 0.52],
+    [0.66, 0.62],
+    [0.4, 0.84],
+    [0.2, 1.02],
+    [0.05, 1.28],
+    [0, 1.42],
   ]
   // Phones keep the silhouette with a third of the triangles.
-  const profile = (fine ? full : [full[0], full[2], full[4], full[6]]).map(([x, y]) => new THREE.Vector2(x, y))
-  return new THREE.LatheGeometry(profile, 4)
+  const profile = (fine ? full : [full[0], full[1], full[3], full[7]]).map(([x, y]) => new THREE.Vector2(x, y))
+  return new THREE.LatheGeometry(profile, fine ? 8 : 4)
 }
 
 function signTexture(sign: SignPlacement): THREE.CanvasTexture {
@@ -112,9 +114,10 @@ const paneSetup = (pane: WindowPlacement, inflate: number, lift: number, color: 
 
 export function BuildingMassing({ buildings, selectedId, lighting, quality }: BuildingMassingProps) {
   const invalidate = useThree((state) => state.invalidate)
+  const fine = quality === 'high'
   const models = useMemo(
-    () => buildings.map((building) => ({ building, facade: facadeFor(building) })),
-    [buildings],
+    () => buildings.map((building) => ({ building, facade: facadeFor(building, fine) })),
+    [buildings, fine],
   )
   useEffect(
     () => () => {
@@ -142,6 +145,16 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
       }
     }, []),
   )
+
+  const facades = useMemo(() => facadeMaterials(HIGHLIGHT), [])
+  useEffect(
+    () => () => {
+      facades.wall.dispose()
+      facades.selected.dispose()
+    },
+    [facades],
+  )
+  facades.setLighting(lighting)
 
   const segments = quality === 'high' ? 6 : 2
   const shapes = useDisposable(
@@ -208,7 +221,7 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
             key={building.id}
             name={`building-${building.number}-${building.id}`}
             geometry={facade.geometry}
-            material={building.id === selectedId ? materials.selected : materials.wall}
+            material={(facade.shaded ? facades : materials)[building.id === selectedId ? 'selected' : 'wall']}
             castShadow
             receiveShadow
             dispose={null}

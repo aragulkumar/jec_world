@@ -1,13 +1,21 @@
 /**
- * Procedural facade kit. Everything here is a display estimate built from the mapped footprint,
- * the floor count and the style in data/appearance.json; nothing is surveyed.
+ * Procedural facade kit. Everything here is a display estimate built from the mapped footprint and
+ * data/appearance.json; nothing is surveyed. Buildings seen in the owner's video have their own
+ * builders in ./buildings, the rest share the generic look below.
  */
 import * as THREE from 'three'
 import type { BuildingAppearance, FacadeStyle } from '../contracts'
 import { appearance } from '../data/appearance'
 import type { BuildingView, Ring, Vec2 } from '../data/campus'
+import { buildArcade } from './buildings/arcade'
+import { facingEdge, ringEdges, wallPoint, type Edge } from './buildings/frames'
+import type { FinialPlacement, Obstacle, Parts, SignPlacement } from './buildings/parts'
+import { Solid } from './buildings/solid'
 import { FLOOR_HEIGHT_M, PARAPET_HEIGHT_M } from './config'
 import { noise } from './foliage'
+
+export { ringEdges, wallPoint, type Edge } from './buildings/frames'
+export type { SignPlacement } from './buildings/parts'
 
 const FALLBACK_STYLE: FacadeStyle = {
   wall: '#f2efe7',
@@ -19,9 +27,6 @@ const FALLBACK_STYLE: FacadeStyle = {
   pilasters: false,
   finials: false,
 }
-
-/** Outward direction of each compass facing in world XZ. */
-const COMPASS: Record<'N' | 'E' | 'S' | 'W', Vec2> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }
 
 const PORTICO_DEPTH_M = 5.5
 const PLINTH = '#8a7f72'
@@ -37,17 +42,6 @@ export function styleFor(id: string): FacadeStyle {
   return (entry && appearance.styles[entry.style]) || appearance.styles.plain || FALLBACK_STYLE
 }
 
-/** A wall segment with a local frame: u runs along the wall, d points out of the building. */
-export interface Edge {
-  ax: number
-  az: number
-  ux: number
-  uz: number
-  nx: number
-  nz: number
-  length: number
-}
-
 export interface WindowPlacement {
   x: number
   y: number
@@ -61,13 +55,6 @@ export interface WindowPlacement {
   glass: string
 }
 
-export interface FinialPlacement {
-  x: number
-  y: number
-  z: number
-  color: string
-}
-
 export interface RooftopPlacement {
   kind: 'unit' | 'tank'
   x: number
@@ -77,58 +64,22 @@ export interface RooftopPlacement {
   scale: [number, number, number]
 }
 
-export interface SignPlacement {
-  id: string
-  text: string
-  x: number
-  y: number
-  z: number
-  yaw: number
-  width: number
-  height: number
-}
-
 export interface FacadeModel {
   geometry: THREE.BufferGeometry
+  /** drawn by the facade material, which puts the openings into the walls itself */
+  shaded: boolean
   windows: WindowPlacement[]
   finials: FinialPlacement[]
   signs: SignPlacement[]
   rooftop: RooftopPlacement[]
   /** walk-mode circles for parts that stand proud of the footprint */
-  obstacles: { x: number; z: number; r: number }[]
+  obstacles: Obstacle[]
 }
 
 /** Footprint of an entrance portico, used to keep paving in front of the right wall. */
 export interface EntranceFrame {
   edge: Edge
   u: number
-}
-
-function signedArea(ring: Ring): number {
-  let sum = 0
-  for (let index = 0; index < ring.length; index += 1) {
-    const [ax, az] = ring[index]
-    const [bx, bz] = ring[(index + 1) % ring.length]
-    sum += ax * bz - bx * az
-  }
-  return sum / 2
-}
-
-export function ringEdges(ring: Ring, hole: boolean): Edge[] {
-  // With the shoelace sign taken in (x, z), positive area means the outward normal is (uz, -ux).
-  const sign = signedArea(ring) > 0 !== hole ? 1 : -1
-  return ring.flatMap(([ax, az], index) => {
-    const [bx, bz] = ring[(index + 1) % ring.length]
-    const length = Math.hypot(bx - ax, bz - az)
-    if (length < 0.05) return []
-    const ux = (bx - ax) / length
-    const uz = (bz - az) / length
-    return [{ ax, az, ux, uz, nx: uz * sign, nz: -ux * sign, length }]
-  })
-}
-
-export function wallPoint(edge: Edge, u: number, d: number): [number, number] {
-  return [edge.ax + edge.ux * u + edge.nx * d, edge.az + edge.uz * u + edge.nz * d]
 }
 
 /** Inside the outer ring and outside any courtyard. */
@@ -147,21 +98,8 @@ function inRoof([x, z]: Vec2, polygon: Ring[]): boolean {
 
 export function entranceFrame(building: BuildingView): EntranceFrame | null {
   const facing = appearance.buildings[building.id]?.portico?.facing
-  if (!facing) return null
-  const [fx, fz] = COMPASS[facing]
-  let best: Edge | null = null
-  let bestScore = 0
-  for (const polygon of building.geometry.polygons) {
-    for (const edge of ringEdges(polygon[0], false)) {
-      const alignment = edge.nx * fx + edge.nz * fz
-      const score = edge.length * Math.max(0, alignment) ** 4
-      if (score > bestScore) {
-        best = edge
-        bestScore = score
-      }
-    }
-  }
-  return best && best.length > 14 ? { edge: best, u: best.length / 2 } : null
+  const edge = facing && facingEdge(building.geometry.polygons, facing)
+  return edge && edge.length > 14 ? { edge, u: edge.length / 2 } : null
 }
 
 class MeshBuilder {
@@ -276,13 +214,40 @@ function isLit(x: number, y: number, z: number): boolean {
   return value - Math.floor(value) < 0.42
 }
 
-const cache = new WeakMap<BuildingView, FacadeModel>()
+const cache = new WeakMap<BuildingView, Map<boolean, FacadeModel>>()
 
-/** Facades are built once per building and shared by the renderer and walk-mode collision. */
-export function facadeFor(building: BuildingView): FacadeModel {
-  let model = cache.get(building)
-  if (!model) cache.set(building, (model = buildFacade(building)))
+/**
+ * Facades are built once per building and level of detail, and shared by the renderer and walk-mode
+ * collision; the obstacles are the same in both.
+ */
+export function facadeFor(building: BuildingView, fine = false): FacadeModel {
+  let models = cache.get(building)
+  if (!models) cache.set(building, (models = new Map()))
+  let model = models.get(fine)
+  if (!model) models.set(fine, (model = seenFacade(building, fine) ?? buildFacade(building)))
   return model
+}
+
+/** Buildings whose look was read from the video. */
+function seenFacade(building: BuildingView, fine: boolean): FacadeModel | null {
+  const entry = appearance.buildings[building.id]
+  if (!entry?.arcade || !entry.levels || !entry.levelM) return null
+  const parts: Parts = { solid: new Solid(), finials: [], signs: [], obstacles: [] }
+  buildArcade(
+    {
+      id: building.id,
+      number: building.number,
+      polygons: building.geometry.polygons,
+      levels: entry.levels,
+      levelM: entry.levelM,
+      style: styleFor(building.id),
+      look: entry.arcade,
+      fine,
+    },
+    parts,
+  )
+  const { solid, ...placements } = parts
+  return { geometry: solid.build(), shaded: true, windows: [], rooftop: [], ...placements }
 }
 
 function buildFacade(building: BuildingView): FacadeModel {
@@ -477,5 +442,5 @@ function buildFacade(building: BuildingView): FacadeModel {
     })
   }
 
-  return { geometry: builder.build(), windows, finials, signs, rooftop, obstacles }
+  return { geometry: builder.build(), shaded: false, windows, finials, signs, rooftop, obstacles }
 }
