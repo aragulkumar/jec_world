@@ -5,6 +5,7 @@ import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { FlightRequest } from '../../contracts'
 import type { BuildingView } from '../../data/campus'
 import { landmarks } from '../../data/landmarks'
+import { flightCaption } from '../../ui/flightCaption'
 import { planFlight, tourShots, type FlightPlan, type Pose } from '../../sim/flight'
 import { applyRise } from './rise'
 
@@ -47,6 +48,7 @@ export function useFlight({ flight, onFlightEnd, walking, buildings, controls, o
     const run = runRef.current
     if (!run || run.released) return
     run.released = true
+    flightCaption.set(null)
     onEnd.current?.()
     invalidate()
   }, [invalidate])
@@ -68,6 +70,8 @@ export function useFlight({ flight, onFlightEnd, walking, buildings, controls, o
       released: false,
     }
     const takeOver = (event: Event) => {
+      // Moving the focus is not a wish for the camera.
+      if (event instanceof KeyboardEvent && (event.key === 'Tab' || event.key === 'Shift')) return
       // The button that starts and stops the tour handles its own press; other keys count even while it has focus.
       const presses = !(event instanceof KeyboardEvent) || event.key === 'Enter' || event.key === ' '
       if (presses && event.target instanceof Element && event.target.closest('[data-flight-control]')) return
@@ -79,6 +83,7 @@ export function useFlight({ flight, onFlightEnd, walking, buildings, controls, o
       INPUT_EVENTS.forEach((name) => window.removeEventListener(name, takeOver, { capture: true }))
       // Stopped from outside: by the button, or by walking or driving.
       if (runRef.current) runRef.current.released = true
+      flightCaption.set(null)
       invalidate()
     }
     // A new token is a new flight; the other values are read when it starts.
@@ -90,19 +95,21 @@ export function useFlight({ flight, onFlightEnd, walking, buildings, controls, o
     const now = performance.now()
     run.time += run.last === null ? 0 : Math.min(MAX_STEP_S, (now - run.last) / 1000)
     run.last = now
-    const { pose, rise } = run.plan.at(run.time)
+    const { pose, rise, caption } = run.plan.at(run.time)
     if (rise !== run.rise) {
       run.rise = rise
       applyRise(scene, rise)
     }
     const owns = !run.released
     if (owns) {
+      if (caption !== flightCaption.get()) flightCaption.set(caption)
       camera.position.fromArray(pose.position)
       controls.current.target.fromArray(pose.target)
       camera.lookAt(controls.current.target)
     }
     if (run.time >= run.plan.durationS) {
       runRef.current = null
+      flightCaption.set(null)
       if (owns) onEnd.current?.()
     } else if (run.released && rise >= 1) runRef.current = null
     invalidate()

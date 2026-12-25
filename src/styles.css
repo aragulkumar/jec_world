@@ -480,6 +480,66 @@ button.map-label {
   pointer-events: none;
 }
 
+/* The tour is shown as a film: only the logo, the stop button and the attribution stay. */
+.hud__actions,
+.hud__lead > :not(.brand),
+.intro,
+.go > :not([data-flight-control]),
+.dock__bar {
+  transition:
+    opacity 300ms,
+    visibility 0s;
+}
+
+.app[data-flight='tour'] :is(.hud__actions, .hud__lead > :not(.brand), .intro, .go > :not([data-flight-control]), .dock__bar, .label-layer) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 300ms,
+    visibility 0s 300ms;
+}
+
+.app[data-flight='tour'] button.map-label {
+  pointer-events: none;
+}
+
+.app[data-flight='tour'] .go {
+  bottom: calc(52px + env(safe-area-inset-bottom));
+}
+
+.app[data-flight='tour'] .go > [data-flight-control] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: max-content;
+  height: 44px;
+  padding: 0 16px;
+}
+
+.tour-caption {
+  position: absolute;
+  bottom: calc(108px + env(safe-area-inset-bottom));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  color: #fff;
+  font-size: clamp(20px, 3vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-shadow:
+    0 1px 3px rgb(8 18 24 / 80%),
+    0 2px 18px rgb(8 18 24 / 70%);
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 500ms;
+}
+
+.tour-caption[data-on='true'] {
+  opacity: 1;
+}
+
 .walk-here {
   min-width: 44px;
   height: 48px;
@@ -850,6 +910,28 @@ kbd {
 }
 
 /* Bottom bar */
+.dock::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(rgb(12 22 28 / 0%), rgb(12 22 28 / 72%) 30%, rgb(12 22 28 / 90%));
+  transition: opacity 300ms;
+}
+
+.app[data-flight='tour'] .dock::before {
+  opacity: 0;
+}
+
+.app[data-flight='tour'] .attribution {
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgb(12 22 28 / 62%);
+}
+
 .dock {
   position: absolute;
   right: 0;
@@ -857,7 +939,6 @@ kbd {
   left: 0;
   z-index: 5;
   padding: 0 max(var(--pad), env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--pad), env(safe-area-inset-left));
-  background: linear-gradient(rgb(12 22 28 / 0%), rgb(12 22 28 / 72%) 30%, rgb(12 22 28 / 90%));
   color: #f7f4ec;
 }
 
