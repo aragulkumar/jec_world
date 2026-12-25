@@ -36,7 +36,7 @@ test('current buildings file and generated campus pass validation', () => {
   assert.deepEqual(result.stats, {
     entries: 18,
     numbered: 18,
-    blankNames: 8,
+    blankNames: 7,
     unknownFloors: 7,
     photoCount: 0,
     removedCount: 0,

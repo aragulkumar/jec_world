@@ -29,6 +29,11 @@ Owner update, 2026-12-25 (campus video): the owner supplied a video of the whole
 - Level counts read from the video are for drawing only; `floors` in `data/buildings.json` remains the owner's.
 - The four excluded footprints stay out, including the glass building by the avenue, until the owner decides.
 
+Owner decisions, 2026-12-25 (evening):
+
+- Building 12 is named "School of Engineering & Technology".
+- The two-storey glass building north of the entrance road (`way/1067904831` and `way/1067904832`) is added. This replaces its earlier exclusion. It gets no number, no name and no label, and the inventory stays at 18 numbered buildings. `way/1067904812` and `way/1067904818` stay excluded.
+
 ## Data truth
 
 - The supplied OSM extract is the only geographic source, except for features measured from the owner's video (`data/landmarks.json`). The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.

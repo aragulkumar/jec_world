@@ -152,7 +152,7 @@ test('editable building data joins to every footprint with required gaps intact'
   for (const excluded of ['way/1067904812', 'way/1067904818', 'way/1067904831', 'way/1067904832']) {
     assert.ok(!entries.some((entry) => entry.osm_id === excluded), `${excluded} must not have an entry`)
   }
-  assert.equal(entries.filter((entry) => entry.name === '').length, 8)
+  assert.equal(entries.filter((entry) => entry.name === '').length, 7)
   assert.equal(entries.filter((entry) => entry.floors === null).length, 7)
   assert.equal(entries.filter((entry) => entry.floors === 3).length, 11)
   for (const entry of entries) {
