@@ -40,6 +40,7 @@
     {"id": "net-floor-1", "kind": "turf", "polygon": [[-78.5, 210.7], [-74.1, 190.9], [-56.6, 194.8], [-61.0, 214.6]]},
     {"id": "net-floor-2", "kind": "turf", "polygon": [[-61.0, 214.6], [-56.6, 194.8], [-38.8, 198.9], [-43.2, 218.7]]},
     {"id": "concrete-strip", "kind": "concrete", "polygon": [[-32.3, 178.4], [-17.8, 112.8], [-8.5, 114.9], [-23.0, 180.5]]},
+    {"id": "bus-yard", "kind": "earth", "polygon": [[225, -25], [243, -25], [243.6, -19.9], [247.1, -12.3], [253.6, -5], [260.5, 0.8], [268.3, 4.6], [275.4, 6.9], [284, 6.7], [293.9, 5.7], [302.5, 1.5], [309.6, -3.1], [312, -5.3], [312, 22], [233.7, 7.6], [235, 1.3], [225, -0.7]]},
     {"id": "ground-north", "kind": "earth", "polygon": [[-76.3, 153.7], [-64.8, 102.1], [-19.6, 112.1], [-31.1, 163.9]]},
     {"id": "ground-east", "kind": "earth", "polygon": [[-24.3, 227.9], [0.3, 116.8], [77.2, 133.8], [52.7, 245.4]]}
   ],
@@ -47,7 +48,7 @@
     {"id": "main-gate", "kind": "gate", "x": 326.1, "z": 43.1, "heading": 1.794, "widthM": 31, "depthM": 5.5, "heightM": 7, "text": "JEPPIAAR", "openings": [[327.7, 36.4], [324.6, 49.9]], "openingM": 9, "clearM": 6.2},
     {"id": "plaza-letters", "kind": "letters", "x": 66.4, "z": 26.7, "heading": 1.769, "widthM": 7.7, "depthM": 0.3, "heightM": 1.1, "text": "JEPPIAAR"},
     {"id": "plaza-letters-platform", "kind": "platform", "x": 65.8, "z": 26.6, "heading": 1.769, "widthM": 15.8, "depthM": 12.3, "heightM": 0.6},
-    {"id": "plaza-flag", "kind": "flagpole", "x": 62.2, "z": 25.9, "heading": 1.769, "widthM": 0.3, "depthM": 0.3, "heightM": 17.3, "flag": "india", "flagM": [6.3, 4.2]},
+    {"id": "plaza-flag", "kind": "flagpole", "x": 62.2, "z": 25.9, "heading": 1.769, "widthM": 0.3, "depthM": 0.3, "heightM": 17.3, "flag": "india", "flagM": [5.4, 3.6]},
     {"id": "globe-obelisk", "kind": "obelisk", "x": 7.3, "z": 14.6, "heading": 1.769, "widthM": 4, "depthM": 4, "heightM": 14.9, "globeM": 2.9},
     {"id": "dome-pavilion", "kind": "pavilion", "x": -45.1, "z": 1.8, "heading": 4.92, "widthM": 14.8, "depthM": 23.8, "heightM": 9.2, "deckM": 1.5, "domeM": 8},
     {"id": "water-channel", "kind": "channel", "x": -15.3, "z": 8.4, "heading": 1.778, "widthM": 6.4, "depthM": 36.7, "heightM": 1.5},
@@ -74,6 +75,7 @@
     {"id": "avenue-north-wall", "kind": "post-wall", "points": [[186, 3.4], [322, 28.6]], "heightM": 0.9}
   ],
   "clearings": [
+    [[315, 60.6], [326.2, 10.8], [374, 21.7], [362.7, 71.4]],
     [[-98.5, -52.6], [113.0, -9.0], [95.3, 79.2], [-116.5, 36.6]],
     [[181, 2.5], [323, 28.8], [323, 52], [178, 25.5]],
     [[-122, 88], [86, 132], [58, 322], [-28, 305], [-12, 236], [-128, 208]]
