@@ -58,7 +58,7 @@ test('desktop: day, dusk and night render a detailed scene without errors', asyn
   const problems = collectProblems(page)
   await openCampus(page)
   await expect(page.getByTestId('toggle-quality')).toHaveAttribute('data-quality', 'high')
-  await expect(page.locator('.viewbar__note')).toContainText('illustrative')
+  await expect(page.locator('.attribution')).toContainText('Scenery is illustrative')
   await cycle(page, 'desktop', false)
 
   // Close-ups of the two photo-referenced buildings for visual review.

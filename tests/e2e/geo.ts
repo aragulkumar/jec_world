@@ -1,0 +1,119 @@
+/** Independent geometry for walk checks: deliberately does not reuse the app's collision code. */
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+
+export type Point = [number, number]
+type Ring = Point[]
+
+const read = (path: string) => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'))
+export const campus = read('data/generated/campus.json') as {
+  boundary: Ring
+  buildings: { id: string; anchor: Point; polygons: Ring[][] }[]
+}
+export const site = read('data/generated/site-details.json') as {
+  spawn: { x: number; z: number; heading: number }
+  trees: { x: number; z: number; scale: number }[]
+  lamps: { x: number; z: number }[]
+}
+
+export function inRing([x, z]: Point, ring: Ring): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, az] = ring[i]
+    const [bx, bz] = ring[j]
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside
+  }
+  return inside
+}
+
+export interface Post {
+  x: number
+  z: number
+  r: number
+}
+
+/** Every trunk and lamp post. The fill trees are generated at runtime, so ask the app's own planting code where they are. */
+export async function loadPosts(): Promise<Post[]> {
+  const server = await createServer({
+    root: fileURLToPath(new URL('../..', import.meta.url)),
+    server: { middlewareMode: true, hmr: false, watch: null },
+    appType: 'custom',
+    logLevel: 'error',
+    optimizeDeps: { noDiscovery: true },
+  })
+  try {
+    const foliage = await server.ssrLoadModule('/src/world/foliage.ts')
+    const data = await server.ssrLoadModule('/src/data/campus.ts')
+    const planted: { x: number; z: number; scale: number }[] = foliage.campusTrees(data.campus, data.buildBuildingViews())
+    return [
+      ...site.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
+      ...planted.map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
+      ...site.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
+    ]
+  } finally {
+    await server.close()
+  }
+}
+
+/** Inside a footprint but not inside one of its courtyards. */
+export const inBuilding = (point: Point) =>
+  campus.buildings.some((building) =>
+    building.polygons.some(([outer, ...holes]) => inRing(point, outer) && !holes.some((hole) => inRing(point, hole))),
+  )
+
+function segmentDistance([x, z]: Point, [ax, az]: Point, [bx, bz]: Point): number {
+  const dx = bx - ax
+  const dz = bz - az
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
+  return Math.hypot(x - ax - t * dx, z - az - t * dz)
+}
+
+const ringDistance = (point: Point, ring: Ring) =>
+  Math.min(...ring.map((a, index) => segmentDistance(point, a, ring[(index + 1) % ring.length])))
+
+const appearance = read('data/appearance.json') as { buildings: Record<string, { portico?: unknown }> }
+/** Walls of buildings without a portico, whose columns would stop the walker short of the wall. */
+export const openWallRings = campus.buildings
+  .filter((building) => !appearance.buildings[building.id]?.portico)
+  .flatMap((building) => building.polygons.flat())
+
+export const buildingRings = campus.buildings.flatMap((building) => building.polygons.flat())
+export const distanceToBuildings = (point: Point) => Math.min(...buildingRings.map((ring) => ringDistance(point, ring)))
+export const distanceToBoundary = (point: Point) => ringDistance(point, campus.boundary)
+
+/**
+ * The nearest wall of the given rings that can be walked to from the start in a straight line, meeting it
+ * reasonably squarely and clear of other walls, trees and lamps. Returns the point on the wall.
+ */
+export function straightTarget(rings: Ring[], start: Point, posts: Post[]): { point: Point; yaw: number; distance: number } {
+  const allRings = [...buildingRings, campus.boundary]
+  const candidates: { point: Point; yaw: number; distance: number }[] = []
+  for (const ring of rings) {
+    ring.forEach((a, index) => {
+      const b = ring[(index + 1) % ring.length]
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+      // Sample every couple of metres: gaps between the trees are narrow.
+      for (let t = 1 / Math.ceil(length / 2); t < 1; t += 1 / Math.ceil(length / 2)) {
+        const point: Point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+        const dx = point[0] - start[0]
+        const dz = point[1] - start[1]
+        const distance = Math.hypot(dx, dz)
+        // |cos| of the angle between travel and the wall direction: 0 is head-on.
+        if (Math.abs((dx * (b[0] - a[0]) + dz * (b[1] - a[1])) / (distance * length)) > 0.7) continue
+        let clear = true
+        for (let along = 0.5; along < distance - 2.5 && clear; along += 0.5) {
+          const p: Point = [start[0] + (dx / distance) * along, start[1] + (dz / distance) * along]
+          clear =
+            !inBuilding(p) &&
+            allRings.every((other) => ringDistance(p, other) > 0.6) &&
+            posts.every((post) => Math.hypot(p[0] - post.x, p[1] - post.z) > post.r + 0.55)
+        }
+        if (clear) candidates.push({ point, yaw: Math.atan2(dx, -dz), distance })
+      }
+    })
+  }
+  candidates.sort((a, b) => a.distance - b.distance)
+  if (!candidates.length) throw new Error('no straight walk from the start reaches these walls')
+  return candidates[0]
+}

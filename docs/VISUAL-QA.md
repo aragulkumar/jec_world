@@ -16,6 +16,23 @@ The suite always starts its own preview server and fails if the port is taken. S
 
 `pnpm test` runs the data check, data tests, build and Playwright suite together.
 
+## Full suite, 2026-12-25 (name labels, dock and walk start)
+
+Specs `tests/e2e/phase1..5.spec.ts`, captures in `reports/visual-qa/phase-1..5/`. 30 of 37 tests pass. The 7 failures are open interface defects:
+
+- Walk mode on 1440 × 900: the destination readout covers the "Under development" badge.
+- Walk mode: the selected building's label is hidden.
+- Walk mode on 844 × 390: the joystick overlaps the readout.
+- Walk-mode details sheet: covers the joystick and Run/Exit buttons at 390 × 844, and Run/Exit at 844 × 390.
+- 844 × 390 overview: a building label sits under the bottom bar.
+- Without WebGL, "Walk here" is still offered (all three sizes).
+
+Seen in captures, not asserted: at 390 × 844 the "Link copied" message covers the "Under development" badge.
+
+Not testable: the photo gallery and lightbox, because `data/buildings.json` lists no photos.
+
+The sections below on Phase 1 describe the earlier interface (numbered badges and map key).
+
 ## Phase 1 viewer checks and captures (refreshed for the 18-building inventory)
 
 Spec: `tests/e2e/phase1.spec.ts`. Each run regenerates these images in `reports/visual-qa/phase-1/`:
@@ -44,18 +61,6 @@ Spec: `tests/e2e/phase1.spec.ts`. Each run regenerates these images in `reports/
 - Portrait initial view uses a steeper fitted camera so the campus is larger than a landscape-preset fit would allow.
 - The three unnumbered footprints are removed; no dashed `?` badge or “Unnumbered” legend entry remains in the 18-building dataset.
 - Credits dialog fits within the viewport; backdrop blurs and dims the scene.
-
-## Phase 2 browsing checks (2026-12-25)
-
-Spec: `tests/e2e/phase2.spec.ts`; captures in `reports/visual-qa/phase-2/`. 5 of 6 tests pass: badge, mesh and directory selection, details content, 18 numbers with 10/11/17 absent, keyboard flow and focus return, attribution, no console errors or external requests.
-
-**Failing (open):** at 390 × 844 the details and directory bottom sheets cover the whole bottom tool bar (Buildings, Reset view, Detail, Credits). The acceptance checklist asks for no overlap with controls; awaiting a UI fix or an owner decision that the covering sheet is intended.
-
-Not testable yet: the photo gallery and lightbox, because `data/buildings.json` lists no photos.
-
-## Phase 3 scene checks (2026-12-25)
-
-Spec: `tests/e2e/phase3.spec.ts`; captures in `reports/visual-qa/phase-3/`. 3 of 3 pass: day, dusk and night get progressively darker, the scene stays within the phone budget on low detail, and there are no console errors or external requests. Inspected captures show window facades, trees, lamps, lit windows at night, the forecourt and the CSE portico; no visual defects found beyond the phone sheet above. Dusk is noticeably muddy from the overview distance.
 
 ## Known limitations and warnings
 
