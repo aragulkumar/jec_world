@@ -8,7 +8,7 @@ export interface WorldSnapshot {
   mode: ViewMode
   /** null outside walk mode */
   walk: WalkStatus | null
-  camera: { position: [number, number, number]; target: [number, number, number]; near: number; far: number; fov: number }
+  camera: { position: [number, number, number]; target: [number, number, number]; near: number; far: number; fov: number; offset: [number, number] }
   render: { calls: number; triangles: number; points: number; lines: number }
   memory: { geometries: number; textures: number }
   dpr: number
@@ -72,6 +72,7 @@ export function DebugBridge() {
             near: camera.near,
             far: camera.far,
             fov: camera.fov,
+            offset: runtimeState.offset,
           },
           render: {
             calls: state.gl.info.render.calls,
