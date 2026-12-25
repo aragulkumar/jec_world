@@ -7,6 +7,7 @@ import { DriveControls } from './ui/drive/DriveControls'
 import { ControlsDialog, EXIT_SPEED_KMH, GetInPill, GetOutPill, KeyHints, SpeedReadout } from './ui/drive/DriveDisplay'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { Hud } from './ui/Hud'
+import { Minimap } from './ui/map/Minimap'
 import { SceneMessage } from './ui/SceneMessage'
 import { displayName } from './ui/names'
 import { useQuality } from './ui/useQuality'
@@ -29,6 +30,7 @@ import type {
 
 const SceneView = lazy(() => import('./ui/SceneView'))
 const CreditsDialog = lazy(() => import('./ui/CreditsDialog').then((module) => ({ default: module.CreditsDialog })))
+const FullMap = lazy(() => import('./ui/map/FullMap').then((module) => ({ default: module.FullMap })))
 const PhotoLightbox = lazy(() => import('./ui/PhotoLightbox').then((module) => ({ default: module.PhotoLightbox })))
 
 function hasWebGL(): boolean {
@@ -69,6 +71,7 @@ export function App() {
   const [driveRequest, setDriveRequest] = useState<DriveBridge['request']>({ vehicleId: null, kind: 'car' })
   const [near, setNear] = useState<NearVehicle | null>(null)
   const [controlsOpen, setControlsOpen] = useState(false)
+  const [mapOpen, setMapOpen] = useState(false)
   const drive = useMemo<DriveBridge>(
     () => ({ input: driveInput, request: driveRequest, onStatus: driveStore.set, onNear: setNear }),
     [driveRequest, driveStore],
@@ -114,6 +117,7 @@ export function App() {
       walkStore.set(null)
       driveStore.set(null)
       setControlsOpen(false)
+      setMapOpen(false)
       setWalkDetails(false)
       setDirectoryOpen(false)
       setMode(next)
@@ -171,6 +175,13 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase()
+      // The same key closes what it opened.
+      if (!event.repeat && ((mapOpen && key === 'm') || (controlsOpen && key === 'h'))) {
+        setMapOpen(false)
+        setControlsOpen(false)
+        return
+      }
       // Native modal dialogs handle their own keys.
       if (event.defaultPrevented || document.querySelector('dialog[open]')) return
       if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -182,10 +193,10 @@ export function App() {
       }
       const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat
       if (plain && canWalk && !(event.target instanceof HTMLInputElement)) {
-        const key = event.key.toLowerCase()
         if (key === 'e' && driving) getOut()
         else if (key === 'e' && walking) getIn()
         else if (key === 'h' && driving) setControlsOpen(true)
+        else if (key === 'm' && moving) setMapOpen(true)
       }
       if (event.key !== 'Escape') return
       if (moving) {
@@ -197,7 +208,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [moving, walking, driving, canWalk, getIn, getOut, walkDetails, selected, directoryOpen, openDirectory, changeMode, closeDetails, closeDirectory, closeWalkDetails])
+  }, [mapOpen, controlsOpen, moving, walking, driving, canWalk, getIn, getOut, walkDetails, selected, directoryOpen, openDirectory, changeMode, closeDetails, closeDirectory, closeWalkDetails])
 
   // After a mouse or touch click while driving, hand the keyboard back to the vehicle.
   useEffect(() => {
@@ -275,6 +286,9 @@ export function App() {
             onClose={closeDirectory}
           />
         )}
+        {moving && !directoryOpen && !(smallScreen && detailsShown) && (
+          <Minimap store={driving ? driveStore : walkStore} selected={selected} onOpen={() => setMapOpen(true)} />
+        )}
         {walking && <WalkControls input={walkInput} onExit={() => changeMode('orbit')} />}
         {moving && selected && !walkDetails && (
           <WalkReadout
@@ -312,6 +326,15 @@ export function App() {
       <BuildingLabels buildings={buildings} selectedId={selectedId} labelElements={labelElements} onSelect={select} />
 
       <Suspense fallback={null}>
+        {moving && mapOpen && (
+          <FullMap
+            buildings={buildings}
+            store={driving ? driveStore : walkStore}
+            selected={selected}
+            onSelect={select}
+            onClose={() => setMapOpen(false)}
+          />
+        )}
         {detailsShown && selected && photoIndex !== null && (
           <PhotoLightbox
             photos={selected.record.photos}

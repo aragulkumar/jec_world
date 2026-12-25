@@ -87,9 +87,6 @@ export function ControlsDialog({ onClose }: { onClose: () => void }) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
-      onKeyDown={(event) => {
-        if (event.key.toLowerCase() === 'h') onClose()
-      }}
     >
       <div className="sheet-dialog__card">
         <header className="panel__header">

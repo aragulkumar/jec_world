@@ -7,7 +7,7 @@ const SHIFTS = [0, -0.4, 0.4]
 const GAP_PX = 3
 const EDGE_PX = 6
 /** Interface drawn over the labels; a pill underneath would be unreadable. */
-const COVERS = '.brand, .share button, .hud__status, .hud__actions, .go, .intro, .panel, .dock__bar'
+const COVERS = '.brand, .share button, .hud__status, .hud__actions, .go, .minimap, .readout, .hold, .pill, .intro, .panel, .dock__bar'
 
 interface Box {
   left: number
