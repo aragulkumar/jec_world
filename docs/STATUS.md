@@ -12,16 +12,16 @@ Updated: 2026-12-25
 - Open: floors for Block 4 (photo shows G+3, data says 3); 7 buildings have no name (Building 12 was named by the owner on 2026-12-25); no landmarks supplied; written permission for the college logo not recorded.
 - Not tested: a real phone, and the photo gallery (no photos published).
 
-## Vehicles inside the campus (local commits only, not pushed)
+## Vehicles inside the campus (pushed and deployed on 2026-12-26 at the owner's request)
 
-The owner's rules of 2026-12-26 are in `AGENTS.md`. The live site still shows the campus as of `ff20555`.
+The owner's rules of 2026-12-26 are in `AGENTS.md`.
 
-- Parked: eight college buses and two cars. All motorbikes, bicycles and auto-rickshaws are gone, also the auto-rickshaw that stood outside the gate building.
+- Parked inside: eight college buses and two cars. All motorbikes, bicycles and auto-rickshaws are gone, also the auto-rickshaw that stood outside the gate building.
 - Outside the main gate: eight student motorbikes in a row, added at the owner's request.
 - Moving by themselves: one car and the convoy of three college buses. The car keeps to the connected roads; before, it could be set down on the road along the east wall and never leave it.
 - The Drive menu keeps all five vehicles for the visitor.
 - `pnpm data:validate` refuses a parked bicycle or auto-rickshaw, and a motorbike anywhere but outside the gate; `tests/e2e/rules.spec.ts` checks the rules in the app.
-- Full run on `287f9c4`: 90 of 90 data tests and 73 of 73 browser tests passed. Pictures of the gate, avenue, bus yard, plaza, Blue Building and the Drive menu were inspected.
+- Full run on `3008d20`: 90 of 90 data tests and 72 of 73 browser tests passed. The handbrake test measured while the car was still skidding sideways after a turn; it now waits until the car is still, with the same 10 cm limit. After that all 7 driving tests passed, and the handbrake test 5 times more. Pictures of the gate, avenue, bus yard, plaza, Blue Building, Drive menu and the bikes were inspected.
 
 ## Moving campus and campus video (pushed and deployed on 2026-12-26 at the owner's request)
 
