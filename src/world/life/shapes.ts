@@ -1,6 +1,6 @@
 /**
  * Geometry helpers for vehicles. A part made without a colour is paint: it takes the vehicle's
- * body colour. A part made with one keeps it. Both live in one mesh.
+ * body colour. A part made with one keeps it, and can be made matte. All live in one mesh.
  */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -18,6 +18,12 @@ export function colored(source: THREE.BufferGeometry, hex?: string): THREE.Buffe
   for (let index = 0; index < colors.length; index += 3) color.toArray(colors, index)
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   geometry.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(count).fill(hex ? 0 : 1), 1))
+  return geometry
+}
+
+/** Takes the shine off a coloured part, for canvas. */
+export function matte(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  ;(geometry.getAttribute('aPaint').array as Float32Array).fill(-1)
   return geometry
 }
 
@@ -60,17 +66,22 @@ export function tube(points: [number, number, number][], radius: number, hex?: s
 
 /** The one material for all vehicle bodies and wheels: instance colour reaches only the paint. */
 export function vehicleMaterial(): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.15 })
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.44, metalness: 0.12 })
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aPaint;')
+      .replace('#include <common>', '#include <common>\nattribute float aPaint;\nvarying float vMatte;')
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
         #ifdef USE_INSTANCING_COLOR
-          vColor.rgb = color * mix(vec3(1.0), instanceColor.rgb, aPaint);
-        #endif`,
+          vColor.rgb = color * mix(vec3(1.0), instanceColor.rgb, max(aPaint, 0.0));
+        #endif
+        vMatte = step(aPaint, -0.5);`,
       )
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vMatte;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.97, vMatte);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - vMatte;')
   }
   material.customProgramCacheKey = () => 'vehicle'
   return material

@@ -30,9 +30,8 @@ export interface VehicleScene {
   /** headlamps on */
   dark: boolean
   dt: number
-  /** who shows in this vehicle's seat, if anyone */
-  riderOf: (vehicle: FleetVehicle) => PersonLook | null
-  riders: People
+  /** who shows in this vehicle's seat, if anyone, and which crowd draws them */
+  riderOf: (vehicle: FleetVehicle) => { look: PersonLook; crowd: People } | null
 }
 
 export class VehicleRenderer {
@@ -75,8 +74,7 @@ export class VehicleRenderer {
     )
     const lettering = keep(new THREE.MeshStandardMaterial({ map: keep(letteringTexture()), alphaTest: 0.4, roughness: 0.5 }))
     for (const kind of KINDS) {
-      const model = VEHICLE_MODELS[kind]?.()
-      if (!model) continue
+      const model = VEHICLE_MODELS[kind]()
       this.kinds.set(kind, {
         model,
         body: mesh(`${kind}-body`, model.body, painted, capacity),
@@ -117,11 +115,11 @@ export class VehicleRenderer {
     mesh.count += 1
   }
 
-  update(vehicles: Iterable<FleetVehicle>, { viewer, detailM, dark, dt, riderOf, riders }: VehicleScene) {
+  update(vehicles: Iterable<FleetVehicle>, { viewer, detailM, dark, dt, riderOf }: VehicleScene) {
     for (const child of this.group.children) (child as THREE.InstancedMesh).count = 0
     for (const vehicle of vehicles) {
       const spec = VEHICLE_SPECS[vehicle.kind]
-      const kind = this.kinds.get(vehicle.kind)
+      const kind = this.kinds.get(vehicle.kind) as Kind
       const ground = surfaceY(vehicle.x, vehicle.z)
       const track = this.tracks.get(vehicle.id) ?? { rolled: 0, y: ground }
       this.tracks.set(vehicle.id, track)
@@ -133,8 +131,10 @@ export class VehicleRenderer {
       this.local.makeScale(spec.widthM * 1.5, 1, spec.lengthM * 1.2).setPosition(0, 0.02, 0)
       this.add(this.shade, this.matrix.multiplyMatrices(this.root, this.local))
 
-      if (!kind || viewer.distanceTo(this.position.set(vehicle.x, track.y, vehicle.z)) > detailM) {
-        this.local.makeScale(spec.widthM, spec.heightM, spec.lengthM)
+      if (viewer.distanceTo(this.position.set(vehicle.x, track.y, vehicle.z)) > detailM) {
+        // Two-wheelers are mostly air, so their far form is much thinner than the space they need.
+        const thin = spec.widthM < 1 ? 0.35 : 1
+        this.local.makeScale(spec.widthM * thin, spec.heightM * (thin < 1 ? 0.75 : 1), spec.lengthM)
         this.add(this.far, this.matrix.multiplyMatrices(this.root, this.local), vehicle.colour)
         continue
       }
@@ -154,10 +154,11 @@ export class VehicleRenderer {
         const hex = lamp.kind === 'head' ? (dark ? '#fff3c4' : '#d8dde0') : vehicle.braking ? '#ff2a1a' : dark ? '#a3150e' : '#7c1a14'
         this.add(this.lamps, this.matrix.multiplyMatrices(this.root, this.local), hex)
       }
-      const look = model.seat && riderOf(vehicle)
-      if (model.seat && look) {
+      const rider = model.seat && riderOf(vehicle)
+      if (model.seat && rider) {
         const seat = this.position.set(model.seat.x, model.seat.y, model.seat.z).applyMatrix4(this.root)
-        riders.add(look, { x: seat.x, y: seat.y, z: seat.z, heading: vehicle.heading, phase: track.rolled * 2.4, amount: 0, kind: model.seat.pose })
+        const pose = { x: seat.x, y: seat.y, z: seat.z, heading: vehicle.heading, phase: track.rolled * 2.4, amount: 0, kind: model.seat.pose }
+        rider.crowd.add(rider.look, pose)
       }
     }
     for (const child of this.group.children) {

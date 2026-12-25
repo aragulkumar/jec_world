@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import type { VehicleKind } from '../../contracts'
 import { bus } from './busModel'
 import { box, colored, merge, polygon, slab } from './shapes'
+import { bicycle, motorbike, rickshaw } from './smallModels'
 
 export interface WheelSpot {
   x: number
@@ -121,7 +122,7 @@ function car(): VehicleModel {
   }
 }
 
-export const VEHICLE_MODELS: Partial<Record<VehicleKind, () => VehicleModel>> = { car, bus }
+export const VEHICLE_MODELS: Record<VehicleKind, () => VehicleModel> = { car, bus, rickshaw, motorbike, bicycle }
 
 /** A tyre with a spoked rim; radius 1 and width 1 along X, scaled per vehicle. */
 export function wheelGeometry(): THREE.BufferGeometry {
