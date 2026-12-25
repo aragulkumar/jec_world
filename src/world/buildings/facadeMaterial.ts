@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three'
 import type { Lighting } from '../../contracts'
-import { OPENING_SLOTS, openingTable } from './openings'
+import { OPENING_SLOTS, openingTable, PANE_M } from './openings'
 
 const TABLE = openingTable()
 
@@ -31,7 +31,7 @@ vFacadeNormal = mat3(modelMatrix) * objectNormal;`
 /**
  * Table layout, OPENING_SLOTS vec4 per opening:
  * size (half width, height, sill, pair offset), wall (level, head radius, reveal, kind),
- * inner (rgb, corridor depth), trim (rgb, ledge height), extra (shade overhang).
+ * inner (rgb, corridor depth), trim (rgb, ledge height), extra (shade overhang, cladding panel height).
  */
 const FRAGMENT_PARS = `
 varying vec4 vFacade;
@@ -79,11 +79,28 @@ vec3 facadeLight(vec3 p, vec3 n, float sky, vec3 across, vec3 outward, float sun
       vec3 l = vec3(dot(dir, across), dir.y, dot(dir, outward));
       float facing = dot(n, l);
       if (l.z < 0.03 || facing <= 0.0) continue;
+      // The jambs and the pilasters beside them keep out light that runs along the wall.
+      float entry = 1.0 - abs(l.x) / l.z * (o.wall.z + 0.3) / (2.0 * o.size.x);
+      if (entry <= 0.0) continue;
       float open = facadeHole(p.xy + l.xy / l.z * p.z, o, 0.03 + p.z * 0.03);
-      light += directionalLights[i].color * facing * open * (i == 0 ? sunShade : 1.0);
+      light += directionalLights[i].color * facing * open * min(1.0, entry * 1.5) * (i == 0 ? sunShade : 1.0);
     }
   #endif
   return light * RECIPROCAL_PI;
+}
+
+/** What a flat pane mirrors: the sky above an uneven tree line, the dark ground below it. */
+vec3 facadeMirror(vec3 dir) {
+  vec3 sky = vec3(0.0);
+  vec3 ground = vec3(0.0);
+  #if NUM_HEMI_LIGHTS > 0
+    sky = hemisphereLights[0].skyColor * RECIPROCAL_PI;
+    ground = hemisphereLights[0].groundColor * RECIPROCAL_PI;
+  #endif
+  float around = atan(dir.z, dir.x);
+  float trees = 0.03 + 0.12 * facadeNoise(vec2(around * 8.0, 3.0)) + 0.05 * facadeNoise(vec2(around * 34.0, 9.0));
+  vec3 above = sky * mix(1.3, 0.75, smoothstep(0.0, 0.7, dir.y));
+  return mix(ground * 0.25, above, smoothstep(trees - 0.025, trees + 0.025, dir.y));
 }
 
 /** What is seen through an opening at \`local\` (from its centre and the floor) along the view line. */
@@ -116,7 +133,7 @@ vec3 facadeBehind(vec2 local, float side, vec2 cell, vec3 paint, float sunShade,
     if (disc > 0.0) {
       float z = (sqrt(disc) - qb) / qa;
       vec2 hit = c + slope * z;
-      if (z > 0.0 && hit.y > 0.0) { leave = z; n = vec3(-hit / o.wall.y, 0.0); }
+      if (z > 0.0 && z < leave && hit.y > 0.0) { leave = z; n = vec3(-hit / o.wall.y, 0.0); }
     }
   }
 
@@ -126,7 +143,7 @@ vec3 facadeBehind(vec2 local, float side, vec2 cell, vec3 paint, float sunShade,
     vec3 p = vec3(local + slope * leave, leave);
     p.x += shift;
     vec3 albedo = n.y > 0.5 ? o.trim.rgb : paint;
-    float sky = mix(0.85, 0.5, leave / o.wall.z) * (n.y < -0.5 ? 0.8 : 1.0);
+    float sky = mix(0.85, 0.45, leave / o.wall.z) * (n.y < -0.5 ? 0.7 : 1.0);
     return albedo * facadeLight(p, n, sky, across, outward, sunShade, o) + albedo * lamp * 0.35 * leave / o.wall.z;
   }
 
@@ -147,18 +164,41 @@ vec3 facadeBehind(vec2 local, float side, vec2 cell, vec3 paint, float sunShade,
     return mix(pane, o.trim.rgb * light, wood);
   }
 
+  if (o.wall.w > 2.5) {
+    // Tinted mirror glass. Every pane hangs at its own slight angle, which breaks up the image.
+    vec2 h = local + slope * o.wall.z;
+    vec2 pane = cell;
+    float line = 0.0;
+    if (o.size.y > ${(PANE_M * 2).toFixed(2)}) {
+      float wide = o.size.x > 0.6 ? o.size.x : 1000.0;
+      pane = vec2(cell.x * 7.0 + floor(h.x / wide), floor(h.y / ${PANE_M.toFixed(2)}));
+      line = max(facadeShare(h.x + 0.5 * wide, wide, 0.0, 0.03, foot.x), facadeShare(h.y, ${PANE_M.toFixed(2)}, 0.0, 0.03, foot.y));
+    }
+    float near = 1.0 - smoothstep(0.2, 0.7, foot.x);
+    float pick = facadeHash(pane) - 0.5;
+    vec3 face = normalize(outward + near * 0.025 * (across * (facadeHash(pane + 5.0) - 0.5) + vec3(0.0, pick, 0.0)));
+    vec3 light = facadeLight(vec3(h.x + shift, h.y, o.wall.z), vec3(0.0, 0.0, 1.0), 0.6, across, outward, sunShade, o);
+    vec3 mirror = facadeMirror(reflect(ray, face));
+    float glance = pow(1.0 - clamp(-dot(ray, outward), 0.0, 1.0), 4.0);
+    vec3 glass = o.inner.rgb * (mirror * 2.4 + light * 0.3) * (1.0 + near * 0.35 * pick) + mirror * (0.03 + 0.5 * glance);
+    // Rooms light up a few panes at a time.
+    float room = facadeHash(floor(pane / vec2(4.0, 4.0)) + 23.1) < facadeLamp.a ? 1.0 : 0.0;
+    glass += facadeLamp.rgb * room * (0.45 + 0.3 * pick) * mix(vec3(1.0), o.inner.rgb * 2.0, 0.35);
+    return mix(glass, o.trim.rgb * light, line);
+  }
+
   // Follow the view line across the passage to its floor, ceiling or back wall.
   float reach = o.wall.z + o.inner.w;
-  float ceiling = o.wall.x - 0.4;
+  float ceiling = min(o.wall.x, 4.1) - 0.4;
   n = vec3(0.0, 0.0, 1.0);
   if (slope.y < 0.0 && -local.y / slope.y < reach) { reach = -local.y / slope.y; n = vec3(0.0, 1.0, 0.0); }
   if (slope.y > 0.0 && (ceiling - local.y) / slope.y < reach) { reach = (ceiling - local.y) / slope.y; n = vec3(0.0, -1.0, 0.0); }
   vec3 h = vec3(local + slope * reach, reach);
   h.x += shift;
   vec3 albedo = o.inner.rgb;
-  float sky = n.z > 0.5 ? mix(0.5, 0.82, smoothstep(0.0, 2.4, h.y)) : n.y > 0.5 ? 0.5 : 0.75;
+  float sky = n.z > 0.5 ? mix(0.24, 0.42, smoothstep(0.0, 2.4, h.y)) : n.y > 0.5 ? 0.34 : 0.4;
   if (o.wall.w > 1.5) {
-    sky *= 0.6;
+    sky *= 0.62;
   } else if (n.z > 0.5) {
     // Doors and windows of the rooms along the corridor, chosen per bay.
     float run = h.x + cell.x * o.period;
@@ -191,7 +231,7 @@ vec3 facadePaint = diffuseColor.rgb;
 if (vFacadeNormal.y > 0.5) {
   // Weathered concrete roof: broad stains and fine grain.
   float stain = facadeNoise(vFacadePosition.xz * 0.14) * 0.55 + facadeNoise(vFacadePosition.xz * 0.9) * 0.45;
-  diffuseColor.rgb *= 1.0 + (stain - 0.5) * (0.3 + facadeWear);
+  diffuseColor.rgb *= 1.0 + (stain - 0.5) * (0.1 + facadeWear * 1.7);
 } else if (abs(vFacadeNormal.y) < 0.5) {
   float along = dot(vFacadePosition.xz, vec2(vFacadeNormal.z, -vFacadeNormal.x));
   float blot = facadeNoise(vec2(along * 0.21, vFacadePosition.y * 0.17)) * 0.6 + facadeNoise(vec2(along * 0.9, vFacadePosition.y * 0.5)) * 0.4;
@@ -234,6 +274,11 @@ if (facadeName > 0) {
     diffuseColor.rgb *= 1.0 - 0.3 * row * shadow;
     diffuseColor.rgb = mix(diffuseColor.rgb, facadeOpening.trim.rgb, row * face);
   }
+  float panel = facadeTable[slot + 4].y;
+  if (panel > 0.0) {
+    float line = facadeShare(vFacadePosition.y, panel, 0.0, 0.014, max(fwidth(vFacadePosition.y), 0.0002));
+    diffuseColor.rgb *= 1.0 - 0.5 * line;
+  }
   if (shade > 0.0) {
     float row = facadeShare(vFacade.x, vFacade.z, size.w, size.x + shade, facadeFoot.x);
     float top = size.z + size.y + 0.12;
@@ -253,12 +298,12 @@ if (facadeCover > 0.002) {
       sunShade = getShadow( directionalShadowMap[ 0 ], sun.shadowMapSize, sun.shadowIntensity, sun.shadowBias, sun.shadowRadius, vDirectionalShadowCoord[ 0 ] );
     }
   #endif
-  float far = smoothstep(0.7, 2.2, max(facadeFoot.x / facadeOpening.size.x, 2.0 * facadeFoot.y / facadeOpening.size.y));
+  float far = facadeOpening.wall.w > 2.5 ? 0.0 : smoothstep(0.7, 2.2, max(facadeFoot.x / facadeOpening.size.x, 2.0 * facadeFoot.y / facadeOpening.size.y));
   vec3 behind = vec3(0.0);
   if (far < 1.0) behind = facadeBehind(facadeLocal, facadeSide, facadeCell, facadePaint, sunShade, facadeFoot, facadeOpening);
   if (far > 0.0) {
     vec3 n = normalize(vFacadeNormal);
-    vec3 flatLight = facadeLight(vec3(0.0, -100.0, 1.0), vec3(0.0, 0.0, 1.0), 0.36, vec3(n.z, 0.0, -n.x), n, 0.0, facadeOpening);
+    vec3 flatLight = facadeLight(vec3(0.0, -100.0, 1.0), vec3(0.0, 0.0, 1.0), 0.3, vec3(n.z, 0.0, -n.x), n, 0.0, facadeOpening);
     behind = mix(behind, facadeOpening.inner.rgb * flatLight + facadeLamp.rgb * facadeLamp.a, far);
   }
   outgoingLight = mix(outgoingLight, behind + totalEmissiveRadiance, facadeCover);

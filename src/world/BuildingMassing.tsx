@@ -36,21 +36,25 @@ function openingGeometry(arched: boolean, segments: number): THREE.BufferGeometr
   return new THREE.ShapeGeometry(shape, 1)
 }
 
-/** Square neck, wide eave and a tapering cap, as on the parapets of the teaching blocks. */
+/** Little lantern on the parapets: square body, wide eave and a stepped cap with a knob, sides along the wall. */
 function finialGeometry(fine: boolean): THREE.BufferGeometry {
+  // Half widths of the square sections from the bottom up.
   const full = [
-    [0.36, 0],
-    [0.34, 0.42],
-    [0.66, 0.52],
-    [0.66, 0.62],
-    [0.4, 0.84],
-    [0.2, 1.02],
-    [0.05, 1.28],
-    [0, 1.42],
+    [0.29, 0],
+    [0.29, 0.12],
+    [0.34, 0.12],
+    [0.34, 0.54],
+    [0.52, 0.6],
+    [0.52, 0.76],
+    [0.4, 0.88],
+    [0.2, 1.14],
+    [0.07, 1.24],
+    [0.06, 1.32],
+    [0, 1.4],
   ]
   // Phones keep the silhouette with a third of the triangles.
-  const profile = (fine ? full : [full[0], full[1], full[3], full[7]]).map(([x, y]) => new THREE.Vector2(x, y))
-  return new THREE.LatheGeometry(profile, fine ? 8 : 4)
+  const profile = (fine ? full : [full[2], full[3], full[5], full[7], full[10]]).map(([x, y]) => new THREE.Vector2(x * Math.SQRT2, y))
+  return new THREE.LatheGeometry(profile, 4).rotateY(Math.PI / 4)
 }
 
 function signTexture(sign: SignPlacement): THREE.CanvasTexture {
@@ -195,7 +199,7 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
         model.facade.finials.map(
           (finial): InstanceSetup => ({
             position: [finial.x, finial.y, finial.z],
-            yaw: Math.PI / 4,
+            yaw: finial.yaw,
             color: finial.color,
           }),
         ),
