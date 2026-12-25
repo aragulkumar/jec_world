@@ -64,10 +64,10 @@
     {"id": "goal-east", "kind": "goal", "x": 45.4, "z": 278.8, "heading": 1.782, "widthM": 5.0, "depthM": 1.4, "heightM": 2.4}
   ],
   "lines": [
-    {"id": "football-fence", "kind": "net-fence", "points": [[-20.1, 288.7], [-9.6, 240.9], [52.8, 255.2], [42.2, 303.1], [-20.1, 288.7]], "heightM": 8},
-    {"id": "court-fence", "kind": "mesh-fence", "points": [[-109.3, 175.0], [-92.3, 98.6], [-65.9, 104.4], [-82.9, 180.9], [-109.3, 175.0]], "heightM": 4},
-    {"id": "court-divider-1", "kind": "mesh-fence", "points": [[-103.8, 150.4], [-77.5, 156.3]], "heightM": 4},
-    {"id": "court-divider-2", "kind": "mesh-fence", "points": [[-97.1, 120.4], [-70.8, 126.3]], "heightM": 4},
+    {"id": "football-fence", "kind": "net-fence", "points": [[22.6, 248.3], [52.8, 255.2], [42.2, 303.1], [-20.1, 288.7], [-9.6, 240.9], [19.6, 247.6]], "heightM": 8},
+    {"id": "court-fence", "kind": "mesh-fence", "points": [[-100.1, 133.8], [-92.3, 98.6], [-65.9, 104.4], [-82.9, 180.9], [-109.3, 175.0], [-100.7, 136.2]], "heightM": 4},
+    {"id": "court-divider-1", "kind": "mesh-fence", "points": [[-101.5, 150.9], [-77.5, 156.3]], "heightM": 4},
+    {"id": "court-divider-2", "kind": "mesh-fence", "points": [[-94.8, 120.9], [-70.8, 126.3]], "heightM": 4},
     {"id": "sight-wall", "kind": "white-wall", "points": [[-66.5, 156.8], [-31.3, 164.7]], "heightM": 4},
     {"id": "avenue-median", "kind": "palm-median", "points": [[190.5, 18.1], [318.5, 42.2]], "heightM": 0.25, "widthM": 5.5, "spacingM": 5},
     {"id": "approach-median", "kind": "palm-median", "points": [[-19.4, 299.3], [28.8, 310.5]], "heightM": 0.2, "widthM": 1.2, "spacingM": 9},
