@@ -1777,6 +1777,18 @@ kbd {
   }
 }
 
+@media (max-width: 380px) {
+  .brand {
+    gap: 7px;
+    padding-right: 8px;
+  }
+
+  .brand__mark {
+    width: 34px;
+    height: 34px;
+  }
+}
+
 @media (max-width: 350px) {
   .brand__mark {
     display: none;
