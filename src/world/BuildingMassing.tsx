@@ -85,7 +85,8 @@ function Sign({ sign, lighting }: { sign: SignPlacement; lighting: Lighting }) {
 function SelectionOutline({ building }: { building: BuildingView }) {
   const geometry = useMemo(() => {
     const rings = building.geometry.polygons.map((polygon) => [...polygon[0], polygon[0][0]])
-    return ribbonGeometry(rings, 7, 0.4)
+    // Half of the ribbon sits under the walls, leaving a thin rim around the base.
+    return ribbonGeometry(rings, 2.6, 0.4)
   }, [building.geometry.polygons])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (

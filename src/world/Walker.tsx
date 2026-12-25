@@ -109,9 +109,9 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     let look: { id: number; x: number; y: number } | null = null
 
     const keyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
       const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, dialog, [contenteditable]')) return
+      if (target?.closest('input, textarea, select, dialog, [contenteditable], #building-directory')) return
       if (!(event.code in KEYS) && !event.code.startsWith('Shift')) return
       if (event.code.startsWith('Arrow')) event.preventDefault()
       pressed.add(event.code)

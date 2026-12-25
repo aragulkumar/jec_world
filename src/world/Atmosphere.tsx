@@ -38,8 +38,6 @@ const PRESETS: Record<
 
 export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality: Quality }) {
   const invalidate = useThree((state) => state.invalidate)
-  const setDpr = useThree((state) => state.setDpr)
-  const dpr = useThree((state) => state.viewport.dpr)
   const preset = PRESETS[lighting]
   const sun = useRef<THREE.DirectionalLight>(null)
 
@@ -48,12 +46,6 @@ export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality:
     if (sun.current) sun.current.shadow.needsUpdate = true
     invalidate()
   }, [invalidate, lighting, quality])
-
-  // The Canvas re-applies its own dpr prop when the app re-renders, so keep asserting ours.
-  useEffect(() => {
-    const wanted = quality === 'high' ? Math.min(window.devicePixelRatio, 1.75) : 1
-    if (dpr !== wanted) setDpr(wanted)
-  }, [dpr, quality, setDpr])
 
   return (
     <>
