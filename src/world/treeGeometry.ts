@@ -36,7 +36,7 @@ export function trunkGeometry(): THREE.BufferGeometry {
  * A crown of crossed leaf cards inside a unit ellipsoid with a small solid core. Normals point
  * away from the centre so the whole crown shades as one soft mass.
  */
-export function leafCrownGeometry(cards: number): THREE.BufferGeometry {
+export function leafCrownGeometry(cards: number, core: THREE.BufferGeometry = new THREE.IcosahedronGeometry(0.4, 0)): THREE.BufferGeometry {
   const positions: number[] = []
   const normals: number[] = []
   const uvs: number[] = []
@@ -74,7 +74,6 @@ export function leafCrownGeometry(cards: number): THREE.BufferGeometry {
     const [p0, p1, p2, p3] = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)]
     for (const [p, u, v] of [[p0, 0, 0], [p1, 1, 0], [p2, 1, 1], [p0, 0, 0], [p2, 1, 1], [p3, 0, 1]] as const) vertex(p, u, v)
   }
-  const core = new THREE.IcosahedronGeometry(0.4, 0)
   const points = core.getAttribute('position')
   for (let index = 0; index < points.count; index += 1) {
     vertex(new THREE.Vector3().fromBufferAttribute(points, index), 0.5, 0.5)
@@ -113,6 +112,28 @@ export function frondGeometry(fronds: number): THREE.BufferGeometry {
           normals.push(c * 0.25, 0.97, s * 0.25)
         }
       }
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  return geometry
+}
+
+/** The distant palm head: each frond one bent diamond, the same reach as the near ones. */
+export function farFrondGeometry(fronds: number): THREE.BufferGeometry {
+  const positions: number[] = []
+  const normals: number[] = []
+  for (let index = 0; index < fronds; index += 1) {
+    const angle = (index / fronds) * Math.PI * 2 + noise(index, 1, 53) * 0.5
+    const [c, s] = [Math.cos(angle), Math.sin(angle)]
+    const lift = 0.5 + noise(index, 2, 53) * 0.9
+    const root = [0, 0, 0]
+    const [left, right] = [1, -1].map((side) => [c * 1.7 - s * 0.6 * side, lift * 0.9 - 0.25, s * 1.7 + c * 0.6 * side])
+    const tip = [c * 3.4, lift * 0.45 - 1.1, s * 3.4]
+    for (const p of [root, right, left, left, right, tip]) {
+      positions.push(...p)
+      normals.push(c * 0.25, 0.97, s * 0.25)
     }
   }
   const geometry = new THREE.BufferGeometry()

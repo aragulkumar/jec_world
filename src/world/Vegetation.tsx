@@ -15,7 +15,7 @@ import { campusTrees, noise, outsideTrees } from './foliage'
 import { openGround, roadClearance, roadFurniture, segmentDistance } from './furniture'
 import { useDisposable } from './resources'
 import { barkTexture, contactShade, leafClump } from './textures'
-import { bloomGeometry, frondGeometry, leafCrownGeometry, trunkGeometry, tuftGeometry } from './treeGeometry'
+import { bloomGeometry, farFrondGeometry, frondGeometry, leafCrownGeometry, trunkGeometry, tuftGeometry } from './treeGeometry'
 
 const GREENS = ['#57892f', '#6a9c36', '#7daa3e', '#4a7d33', '#8fb248', '#619632', '#9bac42', '#437032']
 const BLOOMS = ['#e0307a', '#c92a9b', '#ef5da0', '#f2f0ea', '#f08a24', '#d6224a']
@@ -28,7 +28,7 @@ const REFRESH_M = 6
 
 const DETAIL = {
   high: { radius: 85, midRange: Infinity, trees: 220, trunkRange: Infinity, cards: 40, fronds: 12, tufts: 26, blooms: 34 },
-  low: { radius: 46, midRange: 120, trees: 46, trunkRange: 150, cards: 22, fronds: 9, tufts: 17, blooms: 16 },
+  low: { radius: 46, midRange: 120, trees: 46, trunkRange: 130, cards: 22, fronds: 9, tufts: 17, blooms: 16 },
 }
 
 interface Plant {
@@ -54,8 +54,10 @@ interface Plants {
 /** Outside trees this near the wall are drawn like campus trees, with trunks and round crowns. */
 const BESIDE_M = 60
 
-function beside(boundary: Vec2[], x: number, z: number): boolean {
-  return boundary.some((a, i) => segmentDistance(x, z, a, boundary[(i + 1) % boundary.length]) < BESIDE_M)
+const WOODS_M = 180
+
+function within(boundary: Vec2[], x: number, z: number, reach: number): boolean {
+  return boundary.some((a, i) => segmentDistance(x, z, a, boundary[(i + 1) % boundary.length]) < reach)
 }
 
 function plantList(campus: CampusData, buildings: BuildingView[], thin: boolean): Plants {
@@ -106,8 +108,8 @@ function plantList(campus: CampusData, buildings: BuildingView[], thin: boolean)
       bloom: null,
     }))
   const outside = outsideTrees(campus.boundary)
-  const near = new Set(outside.filter((tree) => beside(campus.boundary, tree.x, tree.z)))
-  // Phones draw every second one.
+  const near = new Set(outside.filter((tree) => within(campus.boundary, tree.x, tree.z, BESIDE_M)))
+  // Phones draw every second one, and leave out the woods far from the wall.
   const edge = [...near].filter((_, index) => !thin || index % 2 === 0)
   broad.push(
     ...edge.map((tree): Plant => ({
@@ -122,7 +124,7 @@ function plantList(campus: CampusData, buildings: BuildingView[], thin: boolean)
       bloom: null,
     })),
   )
-  const woods = outside.filter((tree) => !near.has(tree)).map((tree): Plant => ({
+  const woods = outside.filter((tree) => !near.has(tree) && (!thin || within(campus.boundary, tree.x, tree.z, WOODS_M))).map((tree): Plant => ({
     x: tree.x,
     z: tree.z,
     y: 3.3 * tree.scale,
@@ -219,20 +221,22 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
       const bark = barkTexture()
       const shadeMap = contactShade()
       const stem = (sides: number) => new THREE.CylinderGeometry(0.2, 0.32, 1, sides, 1, true).translate(0, 0.5, 0)
-      const palmCrown = frondGeometry(high ? 8 : 6)
+      const palmCrown = high ? frondGeometry(8) : farFrondGeometry(7)
       return {
         leaf,
         barkMap: bark,
         shadeMap,
         farTrunk: stem(high ? 5 : 3),
         farCrown: rounded(new THREE.IcosahedronGeometry(1, 0)),
-        lowCrown: rounded(farCrownGeometry()),
+        lowCrown: rounded(farCrownGeometry(high ? 5 : 4)),
+        // Phones draw distant bushes, a few pixels across, in the simplest form.
+        dotCrown: rounded(farCrownGeometry(high ? 5 : 3)),
         farPalm: palmCrown,
         nearTrunk: trunkGeometry(),
         nearPalmTrunk: stem(8),
         nearCrown: leafCrownGeometry(detail.cards),
         nearPalm: frondGeometry(detail.fronds),
-        bush: leafCrownGeometry(high ? 16 : 10),
+        bush: high ? leafCrownGeometry(16) : leafCrownGeometry(7, new THREE.OctahedronGeometry(0.4, 0)),
         bloom: bloomGeometry(detail.blooms),
         tuft: tuftGeometry(),
         shade: new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
@@ -259,7 +263,7 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
       midCrowns: pool('mid-canopies', r.farCrown, r.foliage, broad.length, high),
       farPalms: pool('palm-crowns', r.farPalm, r.fronds, palms.length, high),
       woods: pool('woods', r.lowCrown, r.foliage, woods.length, false),
-      farBushes: pool('shrubs', high ? r.farCrown : r.lowCrown, r.foliage, bushes.length, false),
+      farBushes: pool('shrubs', high ? r.farCrown : r.dotCrown, r.foliage, bushes.length, false),
       trunks: pool('near-trunks', r.nearTrunk, r.bark, near, high),
       palmTrunks: pool('near-palm-trunks', r.nearPalmTrunk, r.bark, near, high),
       crowns: pool('near-canopies', r.nearCrown, r.leaves, near, high),
@@ -413,14 +417,18 @@ function rounded(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   return geometry
 }
 
-/** A lumpy ten-sided crown: round from above at a third of the triangles of an icosahedron. */
-function farCrownGeometry(): THREE.BufferGeometry {
-  const ring = [1, 0.82, 1.08, 0.86, 0.98].map((radius, index) => {
-    const angle = (index / 5) * Math.PI * 2
-    return [Math.cos(angle) * radius, (index % 2) * 0.16 - 0.1, Math.sin(angle) * radius]
+/**
+ * A lumpy crown of two cones over a ring of `sides` points: round enough from above at a fraction of
+ * the triangles of an icosahedron. Fewer sides are drawn wider, to cover the same ground.
+ */
+function farCrownGeometry(sides: number): THREE.BufferGeometry {
+  const wide = sides >= 5 ? 1 : sides === 4 ? 1.08 : 1.2
+  const ring = [1, 0.82, 1.08, 0.86, 0.98].slice(0, sides).map((radius, index) => {
+    const angle = (index / sides) * Math.PI * 2
+    return [Math.cos(angle) * radius * wide, (index % 2) * 0.16 - 0.1, Math.sin(angle) * radius * wide]
   })
   const positions = ring.flatMap((point, index) => {
-    const next = ring[(index + 1) % 5]
+    const next = ring[(index + 1) % sides]
     return [0, 0.95, 0, ...next, ...point, 0, -0.7, 0, ...point, ...next]
   })
   const geometry = new THREE.BufferGeometry()
