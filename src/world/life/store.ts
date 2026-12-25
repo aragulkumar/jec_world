@@ -5,7 +5,7 @@
 import type { CollisionWorld, VehicleKind } from '../../contracts'
 import type { BuildingView, CampusData, Vec2 } from '../../data/campus'
 import { life } from '../../data/life'
-import { landmarkSolids } from '../../data/landmarks'
+import { landmarks, landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { createCrowd, type CrowdPerson } from '../../sim/crowd'
 import { createTraffic } from '../../sim/traffic'
@@ -34,7 +34,9 @@ export const PAINTS: Record<VehicleKind, string[]> = {
 }
 
 /** What drives round by itself (invented). */
-const TRAFFIC: VehicleKind[] = ['car', 'motorbike', 'rickshaw', 'car', 'bicycle', 'bus', 'motorbike', 'rickshaw', 'bicycle', 'motorbike']
+const TRAFFIC: VehicleKind[] = ['car', 'motorbike', 'rickshaw', 'car', 'bicycle', 'motorbike', 'rickshaw', 'bicycle']
+/** College buses that come in from the gate one behind the other (invented). */
+const CONVOY_BUSES = 3
 
 const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value))
 
@@ -119,9 +121,11 @@ export function createLifeStore(campus: CampusData, buildings: BuildingView[]): 
   const world: CollisionWorld = { boundary: base.boundary, polygons: base.polygons, circles: base.circles.slice() }
   // Vehicles move, so the crowd learns of them as it goes and is only walled in by what stands still.
   const crowd = createCrowd(life, base, { seed: 7 })
+  const [gate, obelisk] = ['main-gate', 'globe-obelisk'].map((id) => landmarks.structures.find((item) => item.id === id))
   const sim = createTraffic(life, {
     seed: 11,
     kinds: TRAFFIC,
+    convoy: gate && { count: CONVOY_BUSES, from: [gate.x, gate.z], via: obelisk && [obelisk.x, obelisk.z] },
     canRelocate: (from, to) => !store.onScreen(from.x, from.z) && !store.onScreen(to.x, to.z),
   })
   const traffic: FleetVehicle[] = sim.vehicles.map((body, index) => ({
