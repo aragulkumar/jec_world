@@ -6,6 +6,8 @@ import type { BuildingView, CampusData, Vec2 } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M } from './config'
 import { noise } from './foliage'
+import { onLandmark } from './landmarks/keepout'
+import { landmarkObstacles } from './landmarks/obstacles'
 
 export interface Placement {
   x: number
@@ -77,6 +79,7 @@ export function roadFurniture(campus: CampusData, buildings: BuildingView[]): Ro
   const free = (x: number, z: number, gap: number) =>
     openGround(campus, buildings, x, z, 2) &&
     roadClearance(campus, x, z) > 0.9 &&
+    !onLandmark(x, z, 1.5) &&
     !posts.some((post) => Math.hypot(post.x - x, post.z - z) < gap) &&
     !benches.some((bench) => Math.hypot(bench.x - x, bench.z - z) < gap)
 
@@ -127,7 +130,7 @@ export function roadFurniture(campus: CampusData, buildings: BuildingView[]): Ro
   return result
 }
 
-/** Walk-mode circles: two along each bench, one per bin. */
+/** Walk-mode circles: two along each bench, one per bin, and the solid parts of the landmarks. */
 export function furnitureObstacles(campus: CampusData, buildings: BuildingView[]) {
   const { benches, bins } = roadFurniture(campus, buildings)
   return [
@@ -139,6 +142,7 @@ export function furnitureObstacles(campus: CampusData, buildings: BuildingView[]
       })),
     ),
     ...bins.map((bin) => ({ x: bin.x, z: bin.z, r: 0.32 })),
+    ...landmarkObstacles(),
   ]
 }
 
