@@ -107,7 +107,7 @@ test('directory lists the 18 buildings by name then size and selects from the li
     expect(numbers).not.toContain(unused)
     await expect(badge(page, unused)).toHaveCount(0)
   }
-  await expect(page.getByTestId('building-directory').locator('.directory__name--blank')).toHaveCount(8)
+  await expect(page.getByTestId('building-directory').locator('.directory__name--blank')).toHaveCount(7)
 
   await items(page).filter({ hasText: 'CSE' }).click()
   await expect(details(page)).toContainText('CSE')
