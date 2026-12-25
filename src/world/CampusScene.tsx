@@ -12,6 +12,7 @@ import { Landmarks } from './landmarks/Landmarks'
 import { Driver } from './life/Driver'
 import { Life } from './life/Life'
 import { createLifeStore } from './life/store'
+import { Pigeons } from './motion/Pigeons'
 import { Picker } from './Picker'
 import { Scenery } from './Scenery'
 import { Surroundings } from './Surroundings'
@@ -65,6 +66,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
       )}
       {driving && <Driver drive={drive} store={life} buildings={buildings} lighting={lighting} from={startPoint} />}
       <Life store={life} lighting={lighting} quality={quality} mode={mode} />
+      <Pigeons quality={quality} />
       {(walking || driving) && selected && <Beacon building={selected} />}
       {/* After the camera owners, so badges are projected from this frame's camera. */}
       <LabelProjector buildings={buildings} only={walking || driving ? selectedId : undefined} labelElements={labelElements} />

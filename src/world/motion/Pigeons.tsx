@@ -1,0 +1,172 @@
+/**
+ * Draws the pigeons of src/sim/birds.ts in two instanced calls, bodies and wings, under 1k triangles.
+ * Frames are asked for only while the flock is near and in view.
+ */
+import { useEffect, useMemo, useRef } from 'react'
+import { addAfterEffect, useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import type { Quality } from '../../contracts'
+import { landmarks } from '../../data/landmarks'
+import { GROUND_Y, pigeonFlock } from '../../sim/birds'
+import { SURFACE_Y } from '../landmarks/plaza'
+import { useDisposable } from '../resources'
+
+const FRAME_MS = 1000 / 30
+/** Further away than this a pigeon is under two pixels: low detail hides the flock and nothing animates. */
+const RANGE_M = 260
+/** A little over life size, so they can be made out from the plaza. */
+const SIZE = 1.15
+/** With reduced motion the flock sits still, at a time when all of it is on the ground. */
+const STILL_AT_S = 30
+
+type Triangle = [number[], number[], number[], string]
+
+function solid(triangles: Triangle[]): THREE.BufferGeometry {
+  const color = new THREE.Color()
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(triangles.flatMap(([a, b, c]) => [...a, ...b, ...c]), 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(triangles.flatMap(([, , , hex]) => Array(3).fill(color.set(hex).toArray()).flat()), 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+/** Faces -Z, like the vehicles. The legs reach the paving when the bird stands at GROUND_Y. */
+function bodyGeometry(): THREE.BufferGeometry {
+  const [breast, rump, back, belly] = [[0, 0.03, -0.17], [0, 0.02, 0.2], [0, 0.11, -0.02], [0, -0.08, -0.03]]
+  const [left, right] = [[-0.09, 0.01, -0.03], [0.09, 0.01, -0.03]]
+  const [beak, nape, crown, throat] = [[0, 0.13, -0.29], [0, 0.13, -0.11], [0, 0.2, -0.18], [0, 0.05, -0.14]]
+  const [cheekLeft, cheekRight] = [[-0.05, 0.13, -0.18], [0.05, 0.13, -0.18]]
+  const feet = (GROUND_Y - SURFACE_Y) / SIZE
+  const [grey, pale, dark] = ['#7b8494', '#a2a8b3', '#4d5b72']
+  return solid([
+    [breast, back, left, grey],
+    [breast, right, back, grey],
+    [rump, left, back, grey],
+    [rump, back, right, grey],
+    [breast, left, belly, pale],
+    [breast, belly, right, pale],
+    [rump, belly, left, pale],
+    [rump, right, belly, pale],
+    [beak, crown, cheekLeft, dark],
+    [beak, cheekRight, crown, dark],
+    [beak, cheekLeft, throat, dark],
+    [beak, throat, cheekRight, dark],
+    [nape, cheekLeft, crown, dark],
+    [nape, crown, cheekRight, dark],
+    [nape, throat, cheekLeft, dark],
+    [nape, cheekRight, throat, dark],
+    [rump, [-0.07, 0.01, 0.31], [0.07, 0.01, 0.31], '#3f4654'],
+    [[-0.035, -0.05, 0], [-0.025, -feet, -0.02], [-0.035, -0.05, -0.025], '#b0655a'],
+    [[0.035, -0.05, 0], [0.025, -feet, -0.02], [0.035, -0.05, -0.025], '#b0655a'],
+  ])
+}
+
+/** One wing reaching along +X from its root; the same shape fore and aft, so it serves both sides. */
+function wingGeometry(): THREE.BufferGeometry {
+  const [front, back] = [[0, 0, -0.09], [0, 0, 0.09]]
+  const [midFront, midBack, tip] = [[0.22, 0, -0.065], [0.22, 0, 0.065], [0.42, 0, 0]]
+  return solid([
+    [front, midBack, midFront, '#737b8a'],
+    [front, back, midBack, '#737b8a'],
+    [midFront, midBack, tip, '#4a505d'],
+  ])
+}
+
+export function Pigeons({ quality }: { quality: Quality }) {
+  const invalidate = useThree((state) => state.invalidate)
+  const get = useThree((state) => state.get)
+  const flock = useMemo(() => pigeonFlock(landmarks), [])
+  const centre = useMemo(() => new THREE.Sphere(new THREE.Vector3(...flock.centre), flock.radius), [flock])
+  const resources = useDisposable(
+    useMemo(() => {
+      const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+      const body = bodyGeometry()
+      const wing = wingGeometry()
+      const bodies = new THREE.InstancedMesh(body, material, flock.count)
+      const wings = new THREE.InstancedMesh(wing, material, flock.count * 2)
+      bodies.name = 'pigeons'
+      wings.name = 'pigeon-wings'
+      // Their bounds move every frame.
+      bodies.frustumCulled = wings.frustumCulled = false
+      return { material, body, wing, bodies, wings }
+    }, [flock]),
+  )
+  const dummies = useMemo(() => {
+    const [bird, wing] = [new THREE.Object3D(), new THREE.Object3D()]
+    // Heading first, then pitch or lift.
+    bird.rotation.order = wing.rotation.order = 'YXZ'
+    return { bird, wing, matrix: new THREE.Matrix4() }
+  }, [])
+  const clock = useRef({ seconds: 0, last: 0 })
+  const still = useRef(false)
+
+  useFrame(({ camera }) => {
+    const now = performance.now()
+    const dt = clock.current.last ? Math.min(0.1, (now - clock.current.last) / 1000) : 0
+    clock.current.last = now
+    still.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!still.current && !document.hidden) clock.current.seconds += dt
+
+    const { bodies, wings } = resources
+    const shown = quality === 'high' || camera.position.distanceTo(centre.center) < RANGE_M
+    bodies.visible = wings.visible = shown
+    if (!shown) return
+
+    const { bird, wing, matrix } = dummies
+    for (let index = 0; index < flock.count; index += 1) {
+      const pose = flock.pose(index, still.current ? STILL_AT_S : clock.current.seconds)
+      bird.position.set(pose.x, pose.y, pose.z)
+      // Head down is a turn of the nose (-Z) towards the ground.
+      bird.rotation.set(-pose.pitch, -pose.heading, 0)
+      bird.scale.setScalar(SIZE)
+      bird.updateMatrix()
+      bodies.setMatrixAt(index, bird.matrix)
+      // Folded wings lie back along the flanks.
+      const folded = 1 - pose.spread
+      for (const side of [0, 1]) {
+        // The left wing is the right one turned half round, which keeps the lift upwards.
+        wing.position.set((side ? -1 : 1) * (0.05 + 0.025 * folded), 0.035 + 0.035 * folded, -0.04 * folded - 0.01)
+        wing.rotation.set(0, side * Math.PI + (side ? 1 : -1) * 1.45 * folded, pose.lift)
+        wing.scale.set(1 - 0.4 * folded, 1, 1 - 0.55 * folded)
+        wing.updateMatrix()
+        wings.setMatrixAt(index * 2 + side, matrix.multiplyMatrices(bird.matrix, wing.matrix))
+      }
+    }
+    bodies.instanceMatrix.needsUpdate = true
+    wings.instanceMatrix.needsUpdate = true
+  })
+
+  // As for the flags: ask for the next frame only while there is something to see.
+  useEffect(() => {
+    let pending = 0
+    const frustum = new THREE.Frustum()
+    const matrix = new THREE.Matrix4()
+    const ask = () => {
+      pending = 0
+      invalidate()
+    }
+    const stop = addAfterEffect(() => {
+      if (still.current || pending || document.hidden) return
+      const { camera } = get()
+      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+      if (camera.position.distanceTo(centre.center) < RANGE_M && frustum.intersectsSphere(centre)) pending = window.setTimeout(ask, FRAME_MS)
+    })
+    const wake = () => {
+      if (!document.hidden) invalidate()
+    }
+    document.addEventListener('visibilitychange', wake)
+    wake()
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', wake)
+      window.clearTimeout(pending)
+    }
+  }, [centre, get, invalidate])
+
+  return (
+    <group name="pigeon-flock">
+      <primitive object={resources.bodies} dispose={null} />
+      <primitive object={resources.wings} dispose={null} />
+    </group>
+  )
+}
