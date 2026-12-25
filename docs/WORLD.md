@@ -31,6 +31,7 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 | Ground and roofs | A procedural patchwork texture, grain, and canvas-drawn grass and asphalt detail (`src/world/ground.ts`, `textures.ts`), rooftop units and water tanks. |
 | Lighting | Warm morning, sunset and night (`day`, `dusk`, `night` in code). Lit windows and lamp glow at night, without a light per lamp. On high detail the sun shadow covers the whole campus from afar and narrows to 80 m around the viewer up close; low detail uses soft contact shade. |
 | Walk mode | Original rounded student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. Walking starts in front of the selected building, otherwise near the viewed spot. Trees that would block the camera are hidden. Benches, bins and trunks are solid; bushes, kerbs and grass are not. The boundary stops the walker at the wall and its gates. |
+| Driving | `src/world/life/`: an original rounded hatchback, physics from `src/sim/vehicle.ts`, keyboard and touch input, chase camera that avoids walls, brake lamps and a headlight patch after dark. A vehicle stays where it is left and can be boarded again; it is solid to the walker, and it brakes rather than drive into a person. |
 | Camera | Orbit controls, fly-to the selected building, framing that stays clear of open panels. |
 | Diagnostics | `?debug` exposes camera, draw counts, mode and walk position for QA. |
 

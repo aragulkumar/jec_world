@@ -1,3 +1,5 @@
+import { useEffect, useMemo } from 'react'
+import { runtimeState } from './debug'
 import type { CampusSceneProps } from '../contracts'
 import { Atmosphere } from './Atmosphere'
 import { Beacon } from './Beacon'
@@ -6,13 +8,28 @@ import { CameraRig } from './CameraRig'
 import { DebugBridge } from './DebugBridge'
 import { GroundLayers } from './GroundLayers'
 import { LabelProjector } from './LabelProjector'
+import { Driver } from './life/Driver'
+import { Life } from './life/Life'
+import { createLifeStore } from './life/store'
 import { Picker } from './Picker'
 import { Scenery } from './Scenery'
 import { Surroundings } from './Surroundings'
 import { Walker } from './Walker'
 
-export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus, lighting, quality, mode, walkInput, onWalkStatus }: CampusSceneProps) {
+export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus, lighting, quality, mode, walkInput, onWalkStatus, drive }: CampusSceneProps) {
   const walking = mode === 'walk'
+  const driving = mode === 'drive' && drive !== undefined
+  const life = useMemo(() => createLifeStore(campus, buildings), [campus, buildings])
+  useEffect(() => {
+    if (mode === 'orbit') life.exit = null
+  }, [life, mode])
+  /** Where a vehicle is brought to: the walker, else the chosen building, else the viewed spot. */
+  const startPoint = (): [number, number] => {
+    const status = runtimeState.walk
+    if (status) return status.position
+    if (selected) return selected.geometry.anchor
+    return [runtimeState.target.x, runtimeState.target.z]
+  }
   const selected = buildings.find((building) => building.id === selectedId)
   return (
     <>
@@ -29,21 +46,24 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
         buildings={buildings}
         focus={focus}
         selectedId={selectedId}
-        walking={walking}
+        walking={walking || driving}
       />
       {walking && (
         <Walker
-          campus={campus}
           buildings={buildings}
           walkInput={walkInput}
           onWalkStatus={onWalkStatus}
           resetToken={resetToken}
           selectedId={selectedId}
+          life={life}
+          onNear={drive?.onNear}
         />
       )}
-      {walking && selected && <Beacon building={selected} />}
+      {driving && <Driver drive={drive} store={life} buildings={buildings} lighting={lighting} from={startPoint} />}
+      <Life store={life} lighting={lighting} quality={quality} />
+      {(walking || driving) && selected && <Beacon building={selected} />}
       {/* After the camera owners, so badges are projected from this frame's camera. */}
-      <LabelProjector buildings={buildings} only={walking ? selectedId : undefined} labelElements={labelElements} />
+      <LabelProjector buildings={buildings} only={walking || driving ? selectedId : undefined} labelElements={labelElements} />
       <DebugBridge />
     </>
   )

@@ -1,0 +1,275 @@
+/** Drive mode: keyboard and touch input, vehicle physics, chase camera and headlight pool. */
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import type { DriveBridge, Lighting } from '../../contracts'
+import type { BuildingView, Vec2 } from '../../data/campus'
+import { createVehicle, exitPosition, stepVehicle, VEHICLE_SPECS, type VehicleInput, type VehicleState } from '../../sim/vehicle'
+import { canopyView } from '../canopy'
+import { runtimeState } from '../debug'
+import { clearFraction, wallSegments } from '../walkCamera'
+import type { FleetVehicle, LifeStore } from './store'
+
+const STATUS_MS = 100
+/** Most held input simulated in one frame, so slow devices do not drive in slow motion. */
+const MAX_FRAME_S = 1
+const LOOK_YAW = 0.0055
+const LOOK_PITCH = 0.004
+
+const CHASE: Record<FleetVehicle['kind'], { boom: number; aim: number }> = {
+  car: { boom: 8.5, aim: 1.2 },
+  bicycle: { boom: 6, aim: 1.3 },
+  motorbike: { boom: 6.5, aim: 1.3 },
+  rickshaw: { boom: 7.5, aim: 1.4 },
+  bus: { boom: 17, aim: 2.4 },
+}
+
+const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyG'])
+
+const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+
+interface DriverProps {
+  drive: DriveBridge
+  store: LifeStore
+  buildings: BuildingView[]
+  lighting: Lighting
+  /** where to bring a new vehicle when none was being driven */
+  from: () => Vec2
+}
+
+export function Driver({ drive, store, buildings, lighting, from }: DriverProps) {
+  const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
+  const gl = useThree((state) => state.gl)
+  const invalidate = useThree((state) => state.invalidate)
+  const walls = useMemo(() => wallSegments(buildings), [buildings])
+  const bridge = useRef(drive)
+  bridge.current = drive
+  const origin = useRef(from)
+  origin.current = from
+  const car = useRef<{ fleet: FleetVehicle; state: VehicleState } | null>(null)
+  const keys = useRef(new Set<string>())
+  const view = useRef({ yaw: 0, look: 0, pitch: 0.24, boom: 0, last: 0, looked: 0, speed: 0 })
+  const pool = useRef<THREE.Mesh>(null)
+
+  // A new request object brings or takes over a vehicle, also while already driving.
+  useLayoutEffect(() => {
+    const { vehicleId, kind } = drive.request
+    const current = car.current?.fleet
+    const point: Vec2 = current ? [current.x, current.z] : origin.current()
+    if (current) Object.assign(current, { speed: 0, braking: false })
+    const fleet = (vehicleId && store.find(vehicleId)) || store.summon(kind, point)
+    car.current = { fleet, state: createVehicle(fleet.kind, fleet) }
+    store.driving = fleet
+    store.exit = null
+    Object.assign(view.current, { yaw: fleet.heading, look: 0, pitch: 0.24, boom: CHASE[fleet.kind].boom, speed: 0 })
+    invalidate()
+  }, [drive.request, invalidate, store])
+
+  // Leaving drive parks the vehicle where it is and puts the walker beside it.
+  useLayoutEffect(
+    () => () => {
+      const driven = car.current?.fleet
+      if (!driven) return
+      Object.assign(driven, { speed: 0, steer: 0, braking: false })
+      store.exit = { position: exitPosition(driven, store.worldWithVehicles(driven.id)), heading: driven.heading }
+      store.driving = null
+      car.current = null
+    },
+    [store],
+  )
+
+  useEffect(() => {
+    const previousFov = camera.fov
+    camera.fov = 58
+    camera.near = 0.6
+    camera.updateProjectionMatrix()
+    runtimeState.mode = 'drive'
+    return () => {
+      camera.fov = previousFov
+      camera.near = 5
+      camera.updateProjectionMatrix()
+      runtimeState.mode = 'orbit'
+      runtimeState.drive = null
+      canopyView.active.value = 0
+      bridge.current.onNear(null)
+    }
+  }, [camera])
+
+  useEffect(() => {
+    const element = gl.domElement
+    const pressed = keys.current
+    let look: { id: number; x: number; y: number } | null = null
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !KEYS.has(event.code)) return
+      const target = event.target as HTMLElement | null
+      if (target instanceof Element && target.closest('input, textarea, select, dialog, [contenteditable], #building-directory'))
+        return
+      if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault()
+      pressed.add(event.code)
+      invalidate()
+    }
+    const keyUp = (event: KeyboardEvent) => {
+      pressed.delete(event.code)
+      invalidate()
+    }
+    const blur = () => pressed.clear()
+    const down = (event: PointerEvent) => {
+      if (look) return
+      look = { id: event.pointerId, x: event.clientX, y: event.clientY }
+      element.setPointerCapture?.(event.pointerId)
+    }
+    const move = (event: PointerEvent) => {
+      if (look?.id !== event.pointerId) return
+      const state = view.current
+      state.look += (event.clientX - look.x) * LOOK_YAW
+      state.pitch = THREE.MathUtils.clamp(state.pitch + (event.clientY - look.y) * LOOK_PITCH, 0, 1.1)
+      state.looked = performance.now()
+      look = { id: look.id, x: event.clientX, y: event.clientY }
+      invalidate()
+    }
+    const up = (event: PointerEvent) => {
+      if (look?.id === event.pointerId) look = null
+    }
+    window.addEventListener('keydown', keyDown)
+    window.addEventListener('keyup', keyUp)
+    window.addEventListener('blur', blur)
+    element.addEventListener('pointerdown', down)
+    element.addEventListener('pointermove', move)
+    element.addEventListener('pointerup', up)
+    element.addEventListener('pointercancel', up)
+    element.addEventListener('lostpointercapture', up)
+
+    let request = 0
+    let reported = 0
+    const report = (now: number) => {
+      request = requestAnimationFrame(report)
+      const driven = car.current
+      if (!driven || now - reported < STATUS_MS) return
+      reported = now
+      const { fleet, state } = driven
+      const input = bridge.current.input.current
+      const status = {
+        vehicleId: fleet.id,
+        kind: fleet.kind,
+        position: [state.x, state.z] as Vec2,
+        heading: state.heading,
+        speedKmh: state.speed * 3.6,
+        load: state.load,
+        horn: pressed.has('KeyG') || input.horn,
+      }
+      runtimeState.drive = status
+      bridge.current.onStatus(status)
+    }
+    request = requestAnimationFrame(report)
+    return () => {
+      cancelAnimationFrame(request)
+      pressed.clear()
+      window.removeEventListener('keydown', keyDown)
+      window.removeEventListener('keyup', keyUp)
+      window.removeEventListener('blur', blur)
+      element.removeEventListener('pointerdown', down)
+      element.removeEventListener('pointermove', move)
+      element.removeEventListener('pointerup', up)
+      element.removeEventListener('pointercancel', up)
+      element.removeEventListener('lostpointercapture', up)
+    }
+  }, [gl, invalidate])
+
+  const scratch = useMemo(() => ({ head: new THREE.Vector3(), eye: new THREE.Vector3() }), [])
+
+  useFrame(() => {
+    const driven = car.current
+    if (!driven) return
+    const { fleet, state } = driven
+    const memory = view.current
+    const now = performance.now()
+    const elapsed = memory.last ? Math.min(MAX_FRAME_S, (now - memory.last) / 1000) : 0.016
+    memory.last = now
+    const dt = Math.min(0.1, elapsed)
+
+    const touch = bridge.current.input.current
+    const held = (...codes: string[]) => (codes.some((code) => keys.current.has(code)) ? 1 : 0)
+    const steer = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
+    const throttle = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
+    const input: VehicleInput = {
+      steer: steer || touch.steer,
+      throttle: throttle || touch.throttle,
+      handbrake: keys.current.has('Space') || touch.handbrake,
+    }
+    memory.look += touch.lookDX * LOOK_YAW
+    memory.pitch = THREE.MathUtils.clamp(memory.pitch + touch.lookDY * LOOK_PITCH, 0, 1.1)
+    if (touch.lookDX || touch.lookDY) memory.looked = now
+    touch.lookDX = 0
+    touch.lookDY = 0
+
+    const world = store.worldWithVehicles(fleet.id)
+    for (let left = elapsed; left > 1e-4; left -= 0.1) {
+      const slice = Math.min(0.1, left)
+      const before = { x: state.x, z: state.z, heading: state.heading }
+      const blocked = store.personAhead(state)
+      // Never through people: brake hard, and stop dead if someone is still in the way.
+      stepVehicle(state, blocked ? { steer: input.steer, throttle: 0, handbrake: true } : input, slice, world)
+      if (blocked && store.personAhead(state)) {
+        Object.assign(state, before, { speed: 0, lateral: 0 })
+      }
+    }
+    Object.assign(fleet, {
+      x: state.x,
+      z: state.z,
+      heading: state.heading,
+      speed: state.speed,
+      steer: state.steer,
+      braking: input.handbrake || (input.throttle < 0 && state.speed > 0.05) || (input.throttle > 0 && state.speed < -0.05),
+    })
+
+    // Chase camera: swings round behind the car with a slight lag, and backs off with speed.
+    const chase = CHASE[fleet.kind]
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const follow = reduced ? 1 : 1 - Math.exp(-5 * elapsed)
+    memory.yaw += turn(memory.yaw, state.heading) * follow
+    if (now - memory.looked > 1500 && Math.abs(state.speed) > 1) memory.look += turn(memory.look, 0) * (1 - Math.exp(-2 * elapsed))
+    memory.speed += (Math.abs(state.speed) - memory.speed) * (reduced ? 0 : follow)
+    const boom = chase.boom * (1 + memory.speed * 0.012)
+    const yaw = memory.yaw + memory.look
+    const { head, eye } = scratch
+    head.set(state.x, chase.aim, state.z)
+    const flat = Math.cos(memory.pitch) * boom
+    eye.set(state.x - Math.sin(yaw) * flat, chase.aim + 0.4 + Math.sin(memory.pitch) * boom, state.z + Math.cos(yaw) * flat)
+    const free = Math.max(1.5, clearFraction(walls, head, eye) * boom - 0.6)
+    memory.boom = free < memory.boom ? free : memory.boom + (free - memory.boom) * Math.min(1, dt * 5)
+    camera.position.copy(head).lerp(eye, Math.min(1, memory.boom / boom))
+    camera.lookAt(head.x, head.y + 0.2, head.z)
+    camera.updateMatrixWorld()
+    if (canopyView.active.value === 0) invalidate()
+    canopyView.active.value = 1
+    canopyView.head.value.set(state.x, chase.aim, state.z)
+
+    if (pool.current) {
+      const reach = VEHICLE_SPECS[fleet.kind].lengthM / 2 + 6
+      pool.current.position.set(state.x + Math.sin(state.heading) * reach, 0.36, state.z - Math.cos(state.heading) * reach)
+      pool.current.rotation.set(-Math.PI / 2, 0, -state.heading)
+    }
+    invalidate()
+  })
+
+  const glow = useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const context = canvas.getContext('2d') as CanvasRenderingContext2D
+    const gradient = context.createRadialGradient(32, 40, 2, 32, 32, 32)
+    gradient.addColorStop(0, 'rgba(255,238,190,0.9)')
+    gradient.addColorStop(1, 'rgba(255,220,150,0)')
+    context.fillStyle = gradient
+    context.fillRect(0, 0, 64, 64)
+    return new THREE.CanvasTexture(canvas)
+  }, [])
+  useEffect(() => () => glow.dispose(), [glow])
+
+  // Headlamps light the road with a glowing patch rather than a real light.
+  return lighting === 'day' ? null : (
+    <mesh ref={pool} name="headlight-pool">
+      <planeGeometry args={[7, 12]} />
+      <meshBasicMaterial map={glow} transparent depthWrite={false} blending={THREE.AdditiveBlending} opacity={lighting === 'night' ? 0.55 : 0.25} />
+    </mesh>
+  )
+}

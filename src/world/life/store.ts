@@ -1,0 +1,127 @@
+/**
+ * The moving campus: which vehicles stand where, the traffic and crowd simulations, and the
+ * collision worlds built from them. One store per campus, shared by walking and driving.
+ */
+import type { CollisionWorld, VehicleKind } from '../../contracts'
+import type { BuildingView, CampusData, Vec2 } from '../../data/campus'
+import { life } from '../../data/life'
+import { siteDetails } from '../../data/siteDetails'
+import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
+import { facadeFor } from '../facade'
+import { campusTrees } from '../foliage'
+import { furnitureObstacles } from '../furniture'
+
+export interface FleetVehicle extends VehicleBody {
+  id: string
+  colour: string
+  /** front wheel angle, right positive */
+  steer: number
+  braking: boolean
+}
+
+export const PAINTS: Record<VehicleKind, string[]> = {
+  car: ['#c8352e', '#2e6fb5', '#e8e6df', '#8f969c', '#2f8f78', '#e09a1f'],
+  bicycle: ['#1f6fae', '#b3372f', '#33805a'],
+  motorbike: ['#b3261e', '#1f1f24', '#1d4f91', '#6b6f75'],
+  rickshaw: ['#f2b705'],
+  bus: ['#f0b323'],
+}
+
+/** Static obstacles: walls, trunks, posts, furniture. */
+function staticWorld(campus: CampusData, buildings: BuildingView[]): CollisionWorld {
+  return {
+    boundary: campus.boundary,
+    polygons: buildings.flatMap((building) => building.geometry.polygons),
+    circles: [
+      ...siteDetails.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
+      ...campusTrees(campus, buildings).map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
+      ...siteDetails.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
+      ...furnitureObstacles(campus, buildings),
+      ...buildings.flatMap((building) => facadeFor(building).obstacles),
+    ],
+  }
+}
+
+export interface LifeStore {
+  /** every vehicle that is not traffic: parked, and whatever the player has brought or left */
+  readonly fleet: FleetVehicle[]
+  /** static obstacles plus every vehicle but `except`; the same object, refilled on each call */
+  worldWithVehicles: (except?: string) => CollisionWorld
+  /** a vehicle of this kind on the road nearest to `point`, reusing the one brought before */
+  summon: (kind: VehicleKind, point: Vec2) => FleetVehicle
+  find: (id: string) => FleetVehicle | undefined
+  /** the vehicle within getting-in reach of a walker */
+  near: (point: Vec2) => FleetVehicle | null
+  /** where the walker stands after getting out; set when driving ends */
+  exit: { position: Vec2; heading: number } | null
+  driving: FleetVehicle | null
+  /** people on foot that vehicles must not drive into */
+  people: readonly { x: number; z: number }[]
+  /** true when a person is inside the vehicle or just ahead of the way it is moving */
+  personAhead: (body: VehicleBody) => boolean
+}
+
+export function createLifeStore(campus: CampusData, buildings: BuildingView[]): LifeStore {
+  const base = staticWorld(campus, buildings)
+  const fleet: FleetVehicle[] = []
+  const world: CollisionWorld = { boundary: base.boundary, polygons: base.polygons, circles: base.circles.slice() }
+
+  const store: LifeStore = {
+    fleet,
+    exit: null,
+    driving: null,
+    people: [],
+    personAhead(body) {
+      const spec = VEHICLE_SPECS[body.kind]
+      const [fx, fz] = [Math.sin(body.heading), -Math.cos(body.heading)]
+      // Stopping distance at full braking, plus a little room.
+      const clear = 0.5 + (body.speed * body.speed) / (2 * spec.brake * 0.6)
+      const front = spec.lengthM / 2 + (body.speed >= 0 ? clear : 0.3)
+      const back = spec.lengthM / 2 + (body.speed < 0 ? clear : 0.3)
+      return store.people.some((person) => {
+        const [dx, dz] = [person.x - body.x, person.z - body.z]
+        const along = dx * fx + dz * fz
+        const across = Math.abs(dx * -fz + dz * fx)
+        return across < spec.widthM / 2 + 0.3 && along < front && along > -back
+      })
+    },
+    find: (id) => fleet.find((vehicle) => vehicle.id === id),
+    worldWithVehicles(except) {
+      world.circles.length = base.circles.length
+      for (const vehicle of fleet) if (vehicle.id !== except) world.circles.push(...vehicleCircles(vehicle))
+      return world
+    },
+    summon(kind, point) {
+      const id = `own-${kind}`
+      const others = store.worldWithVehicles(id)
+      const pose: VehiclePose =
+        nearestRoadPose(life, point, 'campus', (candidate) => vehicleFits(others, kind, candidate)) ??
+        nearestRoadPose(life, point) ?? { x: point[0], z: point[1], heading: 0 }
+      let vehicle = store.find(id)
+      if (!vehicle) {
+        vehicle = { id, kind, colour: PAINTS[kind][0], speed: 0, steer: 0, braking: false, ...pose }
+        fleet.push(vehicle)
+      }
+      Object.assign(vehicle, pose, { speed: 0, steer: 0 })
+      return vehicle
+    },
+    near([x, z]) {
+      let best: FleetVehicle | null = null
+      let reach = Infinity
+      for (const vehicle of fleet) {
+        const spec = VEHICLE_SPECS[vehicle.kind]
+        // Distance to the body's centre line, so long vehicles can be boarded anywhere along them.
+        const half = Math.max(0, (spec.lengthM - spec.widthM) / 2)
+        const [fx, fz] = [Math.sin(vehicle.heading), -Math.cos(vehicle.heading)]
+        const along = Math.max(-half, Math.min(half, (x - vehicle.x) * fx + (z - vehicle.z) * fz))
+        const gap = Math.hypot(x - vehicle.x - fx * along, z - vehicle.z - fz * along) - spec.widthM / 2
+        if (gap < 1.8 && gap < reach) {
+          best = vehicle
+          reach = gap
+        }
+      }
+      return best
+    },
+  }
+  return store
+}

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { ViewMode, WalkStatus } from '../contracts'
+import type { DriveStatus, ViewMode, WalkStatus } from '../contracts'
 
 /** Shared, read-only diagnostics for QA; never used to drive scene behaviour. */
 export const runtimeState = {
@@ -8,4 +8,5 @@ export const runtimeState = {
   offset: [0, 0] as [number, number],
   mode: 'orbit' as ViewMode,
   walk: null as WalkStatus | null,
+  drive: null as DriveStatus | null,
 }

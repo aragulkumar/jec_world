@@ -1,13 +1,15 @@
 import { useEffect } from 'react'
 import { useThree } from '@react-three/fiber'
 import type * as THREE from 'three'
-import type { ViewMode, WalkStatus } from '../contracts'
+import type { DriveStatus, ViewMode, WalkStatus } from '../contracts'
 import { runtimeState } from './debug'
 
 export interface WorldSnapshot {
   mode: ViewMode
   /** null outside walk mode */
   walk: WalkStatus | null
+  /** null outside drive mode */
+  drive: DriveStatus | null
   camera: { position: [number, number, number]; target: [number, number, number]; near: number; far: number; fov: number; offset: [number, number] }
   render: { calls: number; triangles: number; points: number; lines: number }
   memory: { geometries: number; textures: number }
@@ -66,6 +68,7 @@ export function DebugBridge() {
         return {
           mode: runtimeState.mode,
           walk: runtimeState.walk,
+          drive: runtimeState.drive,
           camera: {
             position: camera.position.toArray() as [number, number, number],
             target: runtimeState.target.toArray() as [number, number, number],
