@@ -33,7 +33,14 @@ export function lookErrors(item, building) {
   const wall = facingWall(building.polygons, arcade.front)
   if (!wall) return [...errors, `no wall faces ${arcade.front}`]
   const bays = arcade.runs.reduce((sum, run) => sum + run.bays, 0)
-  const bay = wall.length / bays
+  const step = arcade.stepAfter
+  if (step !== undefined) {
+    let count = 0
+    if (!arcade.runs.slice(0, -1).some((run) => (count += run.bays) === step)) errors.push('arcade: stepAfter must fall between two runs')
+    if (arcade.porch || arcade.sheds) errors.push('arcade: a stepped front takes no porch or sheds')
+  }
+  // On a stepped front the longest wall is the stretch right of the step.
+  const bay = wall.length / (bays - (step ?? 0))
   if (!(bay >= BAY_M[0] && bay <= BAY_M[1])) errors.push(`arcade: ${bays} bays of ${bay.toFixed(2)} m`)
   if (!(arcade.baseM >= 0 && arcade.baseM <= 1.5)) errors.push('arcade: baseM out of range')
   for (const run of arcade.runs) {
@@ -47,6 +54,11 @@ export function lookErrors(item, building) {
   }
   const paints = { left: arcade.left?.wall, right: arcade.right?.wall, ...(arcade.back && { back: arcade.back.wall, 'back pilaster': arcade.back.pilaster }) }
   for (const [name, paint] of Object.entries(paints)) if (!COLOR.test(paint)) errors.push(`arcade.${name}: not a hex colour`)
+  for (const shed of arcade.sheds ?? []) {
+    if (!(shed.from >= 0 && shed.to <= 1 && shed.to > shed.from && shed.riseM > 1 && shed.riseM < 6)) errors.push('arcade: shed out of range')
+  }
+  const inks = [arcade.left?.stripes, arcade.right?.stripes, arcade.porch?.board?.ground, ...(arcade.porch?.board?.ink ?? [])]
+  for (const ink of inks) if (ink !== undefined && !COLOR.test(ink)) errors.push(`arcade: ${ink} is not a hex colour`)
   const { porch } = arcade
   if (porch) {
     if (!(porch.bays < bays && porch.depthM > 1.5 && porch.depthM < 12)) errors.push('arcade: porch does not fit')

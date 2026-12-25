@@ -153,6 +153,8 @@ export interface ArcadeEnd {
   arches: boolean
   /** 0 clean to 0.9 heavily stained */
   wear?: number
+  /** second colour of broad upright stripes over the whole wall */
+  stripes?: string
 }
 /** The pattern shared by most teaching blocks: paired round arches between pilasters, with taller towers. */
 export interface ArcadeLook {
@@ -170,7 +172,11 @@ export interface ArcadeLook {
   /** colours of the back where they differ from the style; its windows then have deep pale shades */
   back?: { wall: string; pilaster: string }
   /** one-storey porch in the middle of the front; `columns` are bays from its left end */
-  porch?: { bays: number; depthM: number; columns: number[]; round?: boolean; sign?: string }
+  porch?: { bays: number; depthM: number; columns: number[]; round?: boolean; sign?: string; board?: { ground: string; ink: string[] } }
+  /** white rooms on the back half of the main roof, by the share of the front they span */
+  sheds?: { from: number; to: number; riseM: number }[]
+  /** bays left of a step in the mapped front, which is then drawn as two blocks side by side */
+  stepAfter?: number
 }
 export type BuildingModel = 'blue' | 'university' | 'shops' | 'annex'
 export interface BuildingAppearance {

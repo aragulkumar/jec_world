@@ -8,6 +8,9 @@ Keyed by OSM id, separate from `data/buildings.json` (which stays the single fil
 | --- | --- | --- |
 | 13 CSE | `campus`, north portico with department sign | **photo** (`block4-cse`): white walls, yellow pilasters, arched windows, finials, portico |
 | 20 University Building | `university`, east portico | **photo** (`main-block-front`, `main-block-side`): white walls, arched windows, white porch, turrets |
+| 3, 4, 6, 7 | `pink`, `rose`, `arcade` | **video**: pink blocks with three gabled towers. Seen from above only, so ground floors, doors and backs are a guess |
+| 2 | `pink`, `arcade` | **estimated**: drawn like its neighbours |
+| 12, 16 | `white`, `milk`, `arcade` | **video**: white blocks, towers at both ends, round-columned porch, roof rooms; board on 12, striped east end on 16. Backs are a guess |
 | 9 EC Department | `cream`, `arcade` | **video** (seconds in `seenAt`): cream arcade, flat west tower, gabled centre and east towers, porch on the plaza side |
 | 2–7, 12, 14–16 | `campus` | estimated, same family as block 4 |
 | 1 Hostel | `hostel` | estimated |

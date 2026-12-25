@@ -43,6 +43,9 @@ test('the validator rejects looks that do not fit the video or the wall', () => 
   assert.match(broken((item) => (item.arcade.runs[1].stair = true)).join(), /only towers/)
   assert.match(broken((item) => (item.arcade.finials = true)).join(), /unknown finials/)
   assert.match(broken((item) => (item.arcade.porch.columns = [0, 9])).join(), /columns outside/)
+  assert.match(broken((item) => (item.arcade.stepAfter = 4)).join(), /stepAfter must fall/)
+  assert.match(broken((item) => (item.arcade.sheds = [{ from: 0.5, to: 0.4, riseM: 3 }])).join(), /shed out of range/)
+  assert.match(broken((item) => (item.arcade.left.stripes = 'blue')).join(), /not a hex colour/)
 })
 
 /** Low-detail budget for all buildings together is 55,000; the arcade blocks may use this much each. */
@@ -155,7 +158,7 @@ test('the ground south of the avenue is wild green', () => {
 
 test('no tree, bush, lamp or parked vehicle stands in a porch', () => {
   const porches = porchAreas(read('data/generated/campus.json'), read('data/appearance.json'))
-  assert.equal(porches.length, 5)
+  assert.equal(porches.length, 7)
   const life = read('data/generated/life.json')
   const placed = [...details.trees, ...details.shrubs, ...details.lamps, ...life.parking]
   for (const porch of porches) {

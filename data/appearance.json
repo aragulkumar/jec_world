@@ -16,14 +16,89 @@
       "wall": "#dccca5", "trim": "#f0ece0", "roof": "#948479", "glass": "#2c3338", "bayM": 3.3, "arched": true, "pilasters": true, "finials": true,
       "pilaster": "#fbf9f4", "side": "#eef0ee"
     },
+    "pink": { "wall": "#f0cbc7", "trim": "#efe6df", "roof": "#8f837b", "glass": "#2c3338", "bayM": 3.7, "arched": true, "pilasters": true, "finials": true, "pilaster": "#8f5a55", "side": "#eff0f0", "rear": "#dcbab5" },
+    "rose": { "wall": "#f1cdc9", "trim": "#f1e9e3", "roof": "#8f837b", "glass": "#2c3338", "bayM": 3.7, "arched": true, "pilasters": true, "finials": true, "pilaster": "#f3eae4", "side": "#eff0f0", "rear": "#dcbab5" },
+    "white": { "wall": "#f1f0ef", "trim": "#f4f3f1", "roof": "#8f837b", "glass": "#2c3338", "bayM": 3.7, "arched": true, "pilasters": true, "finials": true, "pilaster": "#f5f4f3", "side": "#f3f4f4", "rear": "#dedcd7" },
+    "milk": { "wall": "#f1ece3", "trim": "#f4f2ee", "roof": "#8f837b", "glass": "#2c3338", "bayM": 3.7, "arched": true, "pilasters": true, "finials": true, "pilaster": "#f5f2ec", "side": "#f1f2f2", "rear": "#dedad2" },
     "panel": { "wall": "#c6cdd0", "trim": "#eef0ef", "roof": "#96938d", "glass": "#31435a", "bayM": 4, "arched": false, "pilasters": false, "finials": false },
     "plain": { "wall": "#eeebe3", "trim": "#c9a45c", "roof": "#a9a59b", "glass": "#3d4950", "bayM": 4.2, "arched": false, "pilasters": false, "finials": false }
   },
   "buildings": {
     "relation/14231040": { "style": "hostel", "evidence": "estimated", "photos": [] },
-    "way/1067904821": { "style": "campus", "evidence": "estimated", "photos": [] },
-    "way/1067904823": { "style": "campus", "evidence": "estimated", "photos": [] },
-    "way/1067904820": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904821": {
+      "style": "pink",
+      "evidence": "estimated",
+      "photos": [],
+      "levels": 3,
+      "levelM": 4.1,
+      "topM": 18.6,
+      "arcade": {
+        "front": "N",
+        "runs": [
+          { "bays": 2, "tower": "gable", "door": 1, "room": { "riseM": 1.8, "open": true } },
+          { "bays": 9 },
+          { "bays": 3, "tower": "gable", "room": { "riseM": 1.8, "open": true } },
+          { "bays": 9 },
+          { "bays": 2, "tower": "gable", "door": 0, "room": { "riseM": 1.8, "open": true } }
+        ],
+        "baseM": 0.3,
+        "arches": "round",
+        "finials": "front",
+        "left": { "wall": "#dfd6cf", "arches": true, "wear": 0.3 },
+        "right": { "wall": "#eff0f0", "arches": true },
+        "towerSides": "door"
+      }
+    },
+    "way/1067904823": {
+      "style": "pink",
+      "evidence": "video",
+      "photos": [],
+      "seenAt": [20.5, 21.8, 37.4, 61.6],
+      "levels": 3,
+      "levelM": 4.1,
+      "topM": 18.6,
+      "arcade": {
+        "front": "S",
+        "runs": [
+          { "bays": 2, "tower": "gable", "door": 1, "room": { "riseM": 1.8, "open": true } },
+          { "bays": 9 },
+          { "bays": 3, "tower": "gable", "room": { "riseM": 1.8, "open": true } },
+          { "bays": 9 },
+          { "bays": 2, "tower": "gable", "door": 0, "room": { "riseM": 1.8, "open": true } }
+        ],
+        "baseM": 0.3,
+        "arches": "round",
+        "finials": "front",
+        "left": { "wall": "#dfd6cf", "arches": true, "wear": 0.3 },
+        "right": { "wall": "#eff0f0", "arches": true },
+        "towerSides": "door"
+      }
+    },
+    "way/1067904820": {
+      "style": "rose",
+      "evidence": "video",
+      "photos": [],
+      "seenAt": [61.6, 65.2],
+      "levels": 3,
+      "levelM": 4.1,
+      "topM": 18.6,
+      "arcade": {
+        "front": "S",
+        "runs": [
+          { "bays": 2, "tower": "gable", "door": 1, "room": { "riseM": 1.8, "open": true } },
+          { "bays": 9 },
+          { "bays": 3, "tower": "gable", "room": { "riseM": 1.8, "open": true } },
+          { "bays": 7 },
+          { "bays": 2, "tower": "gable", "door": 0, "room": { "riseM": 1.8, "open": true } }
+        ],
+        "baseM": 0.3,
+        "arches": "round",
+        "finials": "front",
+        "left": { "wall": "#dfd6cf", "arches": true, "wear": 0.3 },
+        "right": { "wall": "#eff0f0", "arches": true },
+        "towerSides": "door"
+      }
+    },
     "way/1067904822": {
       "style": "cream",
       "evidence": "video",
@@ -50,8 +125,57 @@
         "porch": { "bays": 5.6, "depthM": 7.4, "columns": [0.1, 1.05, 4.55, 5.5] }
       }
     },
-    "way/1067566326": { "style": "campus", "evidence": "estimated", "photos": [] },
-    "way/1067566322": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067566326": {
+      "style": "pink",
+      "evidence": "video",
+      "photos": [],
+      "seenAt": [1.8, 21.8, 52.8, 61.6],
+      "levels": 3,
+      "levelM": 4.1,
+      "topM": 18.6,
+      "arcade": {
+        "front": "S",
+        "runs": [
+          { "bays": 2, "tower": "gable", "door": 1, "room": { "riseM": 1.8, "open": true } },
+          { "bays": 8 },
+          { "bays": 3, "tower": "gable", "room": { "riseM": 1.8, "open": true } },
+          { "bays": 10 },
+          { "bays": 2, "tower": "gable", "door": 0, "room": { "riseM": 1.8, "open": true } }
+        ],
+        "baseM": 0.3,
+        "arches": "round",
+        "finials": "front",
+        "left": { "wall": "#eff0f0", "arches": true },
+        "right": { "wall": "#ece2bc", "arches": true },
+        "towerSides": "door",
+        "stepAfter": 10
+      }
+    },
+    "way/1067566322": {
+      "style": "pink",
+      "evidence": "video",
+      "photos": [],
+      "seenAt": [1.8, 52.8, 61.6],
+      "levels": 3,
+      "levelM": 4.1,
+      "topM": 18.6,
+      "arcade": {
+        "front": "N",
+        "runs": [
+          { "bays": 2, "tower": "gable", "door": 1, "room": { "riseM": 1.8, "open": true } },
+          { "bays": 9 },
+          { "bays": 3, "tower": "gable", "room": { "riseM": 1.8, "open": true } },
+          { "bays": 9 },
+          { "bays": 2, "tower": "gable", "door": 0, "room": { "riseM": 1.8, "open": true } }
+        ],
+        "baseM": 0.3,
+        "arches": "round",
+        "finials": "front",
+        "left": { "wall": "#ece2bc", "arches": true },
+        "right": { "wall": "#dfd6cf", "arches": true, "wear": 0.3 },
+        "towerSides": "door"
+      }
+    },
     "way/1067904819": { "style": "blue", "evidence": "video", "photos": [], "seenAt": [12.5, 14, 16.8, 34.3, 61.6, 67.4, 69.5], "levels": 4, "levelM": 4.1, "topM": 22.4, "model": "blue" },
     "way/1067904824": {
       "style": "cream",
@@ -79,7 +203,47 @@
         "porch": { "bays": 5.6, "depthM": 7.4, "columns": [0.1, 1.05, 4.55, 5.5] }
       }
     },
-    "way/1067904813": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904813": {
+      "style": "white",
+      "evidence": "video",
+      "photos": [],
+      "seenAt": [30.5, 32.6, 36.4, 37.4],
+      "levels": 3,
+      "levelM": 4.1,
+      "topM": 18.6,
+      "arcade": {
+        "front": "S",
+        "runs": [
+          { "bays": 2, "tower": "gable", "door": 1, "room": { "riseM": 1.8, "open": true } },
+          { "bays": 21 },
+          { "bays": 2, "tower": "gable", "door": 0, "room": { "riseM": 1.8, "open": true } }
+        ],
+        "baseM": 0.3,
+        "arches": "round",
+        "finials": "none",
+        "left": { "wall": "#e9e9e7", "arches": true, "wear": 0.2 },
+        "right": { "wall": "#eff0f0", "arches": true },
+        "towerSides": "door",
+        "porch": {
+          "bays": 5.6,
+          "depthM": 7.4,
+          "columns": [0.2, 1.3, 4.3, 5.4],
+          "round": true,
+          "sign": "Jeppiaar University\nSchool of Engineering & Technology",
+          "board": {
+            "ground": "#27277f",
+            "ink": [
+              "#f0a24a",
+              "#f4f4f4"
+            ]
+          }
+        },
+        "sheds": [
+          { "from": 0.44, "to": 0.56, "riseM": 3.8 },
+          { "from": 0.79, "to": 0.89, "riseM": 3.8 }
+        ]
+      }
+    },
     "way/1067904814": {
       "style": "ivory",
       "evidence": "photo",
@@ -160,7 +324,39 @@
         "porch": { "bays": 5.6, "depthM": 3.5, "columns": [0.15, 2.2, 4.4, 5.5] }
       }
     },
-    "way/1067904815": { "style": "campus", "evidence": "estimated", "photos": [] },
+    "way/1067904815": {
+      "style": "milk",
+      "evidence": "video",
+      "photos": [],
+      "seenAt": [36.4, 37.4, 52.8, 55],
+      "levels": 3,
+      "levelM": 4.1,
+      "topM": 18.6,
+      "arcade": {
+        "front": "S",
+        "runs": [
+          { "bays": 2, "tower": "gable", "door": 1, "room": { "riseM": 1.8, "open": true } },
+          { "bays": 20 },
+          { "bays": 2, "tower": "gable", "door": 0, "room": { "riseM": 1.8, "open": true } }
+        ],
+        "baseM": 0.3,
+        "arches": "round",
+        "finials": "none",
+        "left": { "wall": "#e3e3e2", "arches": true, "wear": 0.25 },
+        "right": { "wall": "#eef1f2", "arches": false, "stripes": "#a9bccb" },
+        "towerSides": "door",
+        "porch": {
+          "bays": 5.6,
+          "depthM": 7.4,
+          "columns": [0.2, 1.3, 4.3, 5.4],
+          "round": true
+        },
+        "sheds": [
+          { "from": 0.24, "to": 0.36, "riseM": 3.8 },
+          { "from": 0.7, "to": 0.82, "riseM": 3.8 }
+        ]
+      }
+    },
     "way/1067904811": { "style": "plain", "evidence": "estimated", "photos": [] },
     "way/1067904810": { "style": "plain", "evidence": "estimated", "photos": [] },
     "relation/14231039": {
