@@ -24,7 +24,7 @@ export const PAINTS: Record<VehicleKind, string[]> = {
   car: ['#c8352e', '#2e6fb5', '#e8e6df', '#8f969c', '#2f8f78', '#e09a1f'],
   bicycle: ['#1f6fae', '#b3372f', '#33805a'],
   motorbike: ['#b3261e', '#1f1f24', '#1d4f91', '#6b6f75'],
-  rickshaw: ['#f2b705'],
+  rickshaw: ['#f4aa12'],
   bus: ['#f7a816'],
 }
 

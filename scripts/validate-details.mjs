@@ -21,7 +21,7 @@ export function validateAppearance(appearance, campus) {
   for (const [id, item] of Object.entries(appearance.buildings)) {
     if (!ids.has(id)) errors.push(`appearance: unknown building ${id}`)
     if (!appearance.styles[item.style]) errors.push(`${id}: unknown style ${item.style}`)
-    if (!['photo', 'estimated'].includes(item.evidence)) errors.push(`${id}: bad evidence`)
+    if (!['photo', 'video', 'estimated'].includes(item.evidence)) errors.push(`${id}: bad evidence`)
     if (!Array.isArray(item.photos) || (item.evidence === 'photo') !== item.photos.length > 0) {
       errors.push(`${id}: photos must be listed for photo evidence and empty otherwise`)
     }
@@ -31,12 +31,16 @@ export function validateAppearance(appearance, campus) {
   return errors
 }
 
-export function validateDetails(details, campus, appearance) {
+export function validateDetails(details, campus, appearance, planters = read('data/landmarks.json').planting.planters) {
   const errors = []
   const forecourts = porticoForecourts(campus, appearance)
+  // The video shows planter rows across the porticoes: they only leave the way to the door clear.
+  const planted = new Set(planters.map(([x, z]) => `${x},${z}`))
+  const doorways = forecourts.map((court) => ({ ...court, width: 18 }))
   for (const [label, list] of [['tree', details.trees], ['shrub', details.shrubs], ['lamp', details.lamps]]) {
     list.forEach((item, index) => {
-      const court = forecourts.find((entry) => inForecourt([item.x, item.z], entry))
+      const areas = label === 'tree' && planted.has(`${item.x},${item.z}`) ? doorways : forecourts
+      const court = areas.find((entry) => inForecourt([item.x, item.z], entry))
       if (court) errors.push(`${label}[${index}] stands in the forecourt of ${court.id}`)
     })
   }

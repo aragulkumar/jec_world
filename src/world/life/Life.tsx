@@ -15,6 +15,9 @@ export function Life({ store, lighting, quality }: { store: LifeStore; lighting:
   useEffect(() => () => vehicles.dispose(), [vehicles])
   const people = useMemo(() => createPeople(64, 'coarse'), [])
   useEffect(() => () => people.dispose(), [people])
+  // The player is seen from just behind, so gets the rounder figure.
+  const player = useMemo(() => createPeople(1, 'fine'), [])
+  useEffect(() => () => player.dispose(), [player])
   const last = useRef(0)
   useEffect(() => invalidate(), [invalidate, lighting, quality])
 
@@ -23,21 +26,23 @@ export function Life({ store, lighting, quality }: { store: LifeStore; lighting:
     const dt = last.current ? Math.min(1, (now - last.current) / 1000) : 0
     last.current = now
     people.reset()
+    player.reset()
     vehicles.update(store.fleet, {
       viewer: camera.position,
       detailM: DETAIL_M[quality],
       dark: lighting !== 'day',
       dt,
-      riderOf: (vehicle) => (vehicle === store.driving ? STUDENT_LOOK : null),
-      riders: people,
+      riderOf: (vehicle) => (vehicle === store.driving ? { look: STUDENT_LOOK, crowd: player } : null),
     })
     people.commit()
+    player.commit()
   }, FRAME_ORDER.life)
 
   return (
     <>
       <primitive object={vehicles.group} dispose={null} />
       <primitive object={people.mesh} dispose={null} />
+      <primitive object={player.mesh} dispose={null} />
     </>
   )
 }
