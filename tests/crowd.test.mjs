@@ -1,0 +1,87 @@
+import './ts-resolve.mjs'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import test from 'node:test'
+import { inMultiPolygon, pointInRing } from '../scripts/site-geometry.mjs'
+
+const { createCrowd } = await import('../src/sim/crowd.ts')
+const { createTraffic } = await import('../src/sim/traffic.ts')
+const { VEHICLE_SPECS, vehicleCircles } = await import('../src/sim/vehicle.ts')
+
+const read = (path) => JSON.parse(readFileSync(resolve(import.meta.dirname, '..', path), 'utf8'))
+const campus = read('data/generated/campus.json')
+const details = read('data/generated/site-details.json')
+const life = read('data/generated/life.json')
+const world = {
+  boundary: campus.boundary,
+  polygons: campus.buildings.flatMap((building) => building.polygons),
+  circles: [
+    ...details.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
+    ...details.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
+    ...life.parking.flatMap(vehicleCircles),
+  ],
+}
+const offBuildings = (p) => pointInRing([p.x, p.z], campus.boundary) && !inMultiPolygon([p.x, p.z], world.polygons)
+const closest = (people) => {
+  let best = Infinity
+  for (let i = 0; i < people.length; i += 1) {
+    for (let j = i + 1; j < people.length; j += 1) best = Math.min(best, Math.hypot(people[i].x - people[j].x, people[i].z - people[j].z))
+  }
+  return best
+}
+
+test('ten simulated minutes with traffic: nobody in a building, in a vehicle or on top of another', () => {
+  const crowd = createCrowd(life, world, { seed: 2 })
+  const traffic = createTraffic(life, { seed: 2 })
+  const walkers = crowd.people.slice(0, 40)
+  assert.equal(walkers.filter((p) => p.pose === 'walk').length, 40)
+  assert.ok(crowd.people.length > 55)
+  const travelled = walkers.map(() => 0)
+  let overlapsNow = 0
+  for (let step = 0; step < 600 * 30; step += 1) {
+    const before = walkers.map((p) => [p.x, p.z])
+    traffic.step(1 / 30, { people: crowd.people })
+    crowd.step(1 / 30, { vehicles: traffic.vehicles })
+    walkers.forEach((p, i) => (travelled[i] += Math.hypot(p.x - before[i][0], p.z - before[i][1])))
+    if (step % 30) continue
+    assert.ok(crowd.people.every(offBuildings), `step ${step}`)
+    assert.ok(closest(crowd.people) > 0.35, `step ${step}: ${closest(crowd.people)}`)
+    for (const vehicle of traffic.vehicles) {
+      for (const circle of vehicleCircles(vehicle)) {
+        for (const p of crowd.people) if (Math.hypot(p.x - circle.x, p.z - circle.z) < circle.r - 0.05) overlapsNow += 1
+      }
+    }
+  }
+  assert.equal(overlapsNow, 0)
+  const stuck = travelled.filter((distance) => distance < 300).length
+  assert.ok(stuck <= 2, `${stuck} walkers covered under 300 m`)
+  assert.ok(traffic.relocations < 30, `${traffic.relocations}`)
+  assert.ok(traffic.vehicles.every((v) => VEHICLE_SPECS[v.kind]))
+})
+
+test('people step aside for the player and a vehicle, and gatherings re-form', () => {
+  const crowd = createCrowd(life, world, { walkers: 0 })
+  const person = crowd.people[0]
+  const home = { x: person.x, z: person.z, pose: person.pose }
+  const player = [person.x + 0.3, person.z]
+  for (let i = 0; i < 60; i += 1) crowd.step(1 / 30, { player })
+  assert.ok(Math.hypot(person.x - player[0], person.z - player[1]) > 1)
+  const car = { kind: 'car', x: home.x, z: home.z, heading: 0, speed: 0 }
+  crowd.step(1 / 30, { vehicles: [car] })
+  assert.ok(Math.abs(person.x - car.x) >= 1.1 || Math.abs(person.z - car.z) > 2.25)
+  for (let i = 0; i < 20 * 30; i += 1) crowd.step(1 / 30)
+  assert.ok(Math.hypot(person.x - home.x, person.z - home.z) < 0.4)
+  assert.equal(person.pose, home.pose)
+})
+
+test('same seed, same crowd, at any frame rate', () => {
+  const run = (frame) => {
+    const crowd = createCrowd(life, world, { seed: 5 })
+    for (let i = 0; i < Math.round(20 / frame); i += 1) crowd.step(frame)
+    return crowd.people.map((p) => [p.x, p.z])
+  }
+  assert.deepEqual(run(1 / 30), run(1 / 30))
+  const slow = run(1 / 5)
+  run(1 / 60).forEach(([x, z], i) => assert.ok(Math.hypot(x - slow[i][0], z - slow[i][1]) < 1))
+})
