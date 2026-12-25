@@ -12,8 +12,15 @@ const read = (path) => JSON.parse(readFileSync(resolve(ROOT, path), 'utf8'))
 const SURFACE_KINDS = new Set(['turf', 'path', 'concrete', 'clay', 'gravel', 'earth', 'cricket', 'sports-turf'])
 const STRUCTURE_KINDS = new Set(['gate', 'letters', 'platform', 'flagpole', 'obelisk', 'pavilion', 'channel', 'shed', 'net', 'goal'])
 const LINE_KINDS = new Set(['net-fence', 'mesh-fence', 'white-wall', 'post-wall', 'palm-median'])
-/** What may stand inside the campus: the owner's rule of 2026-12-26. */
-const PARKED_KINDS = new Set(['car', 'bus'])
+/** What may be parked, by the owner's rule of 2026-12-26: cars and buses inside the gate, students' bikes outside it. */
+const PARKED_INSIDE = new Set(['car', 'bus'])
+/** How far from the gate still counts as the ground in front of it. */
+const GATE_FRONT_M = 30
+
+export function outsideGate({ x, z }, gate) {
+  const [dx, dz] = [x - gate.x, z - gate.z]
+  return dx * Math.sin(gate.heading) - dz * Math.cos(gate.heading) > gate.depthM / 2 && Math.hypot(dx, dz) < GATE_FRONT_M
+}
 /** The hand-drawn OSM boundary and the video agree only to a few metres. */
 export const BOUNDARY_SLACK_M = 4
 /** Width of a campus service road, as the life generator drives it. */
@@ -66,7 +73,7 @@ function checkGate(gate, campus, errors) {
 }
 
 /** The walks, parked vehicles and groups read from the video, used by the life generator. */
-function checkLife(life, campus, checkGround, errors) {
+function checkLife(life, gate, campus, checkGround, errors) {
   const footways = new Set(campus.roads.filter((road) => road.kind === 'footway').map((road) => road.id))
   for (const id of life.replacedFootways) if (!footways.has(id)) errors.push(`${id}: not a mapped campus footway`)
   life.walks.forEach((walk, index) => {
@@ -74,8 +81,9 @@ function checkLife(life, campus, checkGround, errors) {
     else checkGround(`walk ${index}`, samples(walk, false), 0)
   })
   life.parking.forEach((spot, index) => {
-    if (!PARKED_KINDS.has(spot.kind) || ![spot.x, spot.z, spot.heading].every(Number.isFinite)) {
-      errors.push(`parking ${index}: only a car or a bus may be parked inside, with x, z and heading`)
+    const allowed = PARKED_INSIDE.has(spot.kind) || (spot.kind === 'motorbike' && gate && outsideGate(spot, gate))
+    if (!allowed || ![spot.x, spot.z, spot.heading].every(Number.isFinite)) {
+      errors.push(`parking ${index}: only a car or a bus may be parked inside, motorbikes outside the gate, with x, z and heading`)
     } else checkGround(`parking ${index}`, [[spot.x, spot.z]], 0)
   })
   life.gatherings.forEach((group, index) => {
@@ -151,7 +159,7 @@ export function validateLandmarks(file, campus) {
     if (item.kind === 'palm-median' && !within(item.spacingM, 3, 20)) errors.push(`${item.id}: palm spacing must be 3 to 20 m`)
     checkGround(item.id, samples(item.points, false), 0)
   }
-  if (file.life) checkLife(file.life, campus, checkGround, errors)
+  if (file.life) checkLife(file.life, structures.find((item) => item.kind === 'gate'), campus, checkGround, errors)
   return errors
 }
 

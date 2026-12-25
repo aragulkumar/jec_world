@@ -51,6 +51,11 @@ test('the validator rejects broken landmark data', () => {
   for (const kind of ['tractor', 'motorbike', 'bicycle', 'rickshaw']) {
     assert.match(broken((file) => (file.life.parking[0].kind = kind)), /only a car or a bus/)
   }
+  // A motorbike may stand in front of the gate but not behind it, nor anywhere else.
+  const bike = landmarks.life.parking.findIndex((spot) => spot.kind === 'motorbike')
+  for (const place of [{ x: 318, z: 30 }, { x: 2, z: 26 }, { x: 364, z: -60 }]) {
+    assert.match(broken((file) => Object.assign(file.life.parking[bike], place)), /motorbikes outside the gate/)
+  }
   assert.match(broken((file) => file.life.replacedFootways.push('way/1')), /not a mapped campus footway/)
 })
 

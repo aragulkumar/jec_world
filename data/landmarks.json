@@ -116,7 +116,15 @@
       {"kind": "bus", "x": 295.0, "z": 14.9, "heading": -2.958},
       {"kind": "bus", "x": 299.5, "z": 14.5, "heading": -2.958},
       {"kind": "car", "x": 133.4, "z": 6.5, "heading": -2.944},
-      {"kind": "car", "x": -98.1, "z": -21.9, "heading": 0.198}
+      {"kind": "car", "x": -98.1, "z": -21.9, "heading": 0.198},
+      {"kind": "motorbike", "x": 335.0, "z": 26.8, "heading": 3.365},
+      {"kind": "motorbike", "x": 336.5, "z": 27.1, "heading": 3.365},
+      {"kind": "motorbike", "x": 337.9, "z": 27.5, "heading": 3.365},
+      {"kind": "motorbike", "x": 339.4, "z": 27.8, "heading": 3.365},
+      {"kind": "motorbike", "x": 340.9, "z": 28.1, "heading": 3.365},
+      {"kind": "motorbike", "x": 342.3, "z": 28.5, "heading": 3.365},
+      {"kind": "motorbike", "x": 343.8, "z": 28.8, "heading": 3.365},
+      {"kind": "motorbike", "x": 345.2, "z": 29.1, "heading": 3.365}
     ],
     "gatherings": [
       {"x": 2.5, "z": 25.9, "count": 4, "pose": "stand"},

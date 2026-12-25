@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import test from 'node:test'
 import { buildLife } from '../scripts/generate-life.mjs'
 import { inMultiPolygon, pointInRing, segmentDistance } from '../scripts/site-geometry.mjs'
+import { outsideGate } from '../scripts/validate-landmarks.mjs'
 import { nearestRoadPose, vehicleCircles, vehicleFits } from '../src/sim/vehicle.ts'
 
 const { landmarks, landmarkSolids } = await import('../src/data/landmarks.ts')
@@ -54,10 +55,15 @@ test('the vehicle road graph is one connected network that crosses the boundary'
   assert.ok(life.edges.some((edge) => edge.use === 'foot'))
 })
 
-test('only the college buses and two cars are parked inside', () => {
-  // The owner's rule goes before the video: no motorbike, bicycle or auto-rickshaw stands on the campus.
+test('only the college buses and two cars are parked inside, and eight student bikes outside the gate', () => {
+  // The owner's rule goes before the video: no motorbike, bicycle or auto-rickshaw is parked inside.
+  const gate = structure('main-gate')
   for (const parking of [landmarks.life.parking, life.parking]) {
-    assert.deepEqual([...new Set(parking.map((spot) => spot.kind))].sort(), ['bus', 'car'])
+    assert.deepEqual([...new Set(parking.map((spot) => spot.kind))].sort(), ['bus', 'car', 'motorbike'])
+    const outside = parking.filter((spot) => outsideGate(spot, gate))
+    assert.equal(outside.length, 8)
+    assert.ok(outside.every((spot) => spot.kind === 'motorbike'))
+    assert.equal(parking.filter((spot) => spot.kind === 'motorbike').length, 8)
     assert.equal(parking.filter((spot) => spot.kind === 'bus').length, 8)
     assert.equal(parking.filter((spot) => spot.kind === 'car').length, 2)
   }
@@ -147,7 +153,8 @@ test('vehicles stand where the video shows them', () => {
   const flag = structure('blue-flag-2')
   assert.equal(of('car').filter((spot) => Math.hypot(spot.x - flag.x, spot.z - flag.z) < 30).length, 1)
   const gate = structure('main-gate')
-  assert.ok(life.parking.every((spot) => Math.hypot(spot.x - gate.x, spot.z - gate.z) > 25), 'a vehicle stands by the gate')
+  const inside = life.parking.filter((spot) => spot.kind !== 'motorbike')
+  assert.ok(inside.every((spot) => Math.hypot(spot.x - gate.x, spot.z - gate.z) > 25), 'a vehicle stands by the gate')
 })
 
 test('groups gather round the obelisk and along the avenue; the courtyard paths are gone', () => {
