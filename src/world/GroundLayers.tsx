@@ -13,6 +13,7 @@ import {
 } from './config'
 import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
 import { addGrain, landTexture, landUv } from './ground'
+import { isCricketGround, remaining } from './landmarks/replaced'
 import { useDisposable } from './resources'
 import { asphaltDetail, grassDetail } from './textures'
 
@@ -50,7 +51,10 @@ export function GroundLayers({ campus }: GroundLayersProps) {
   const areaGeometries = useMemo(
     () =>
       (['grass', 'park', 'track'] as const).flatMap((kind) => {
-        const polygons = campus.areas.filter((area) => area.kind === kind).flatMap((area) => area.polygons)
+        const polygons = campus.areas
+          .filter((area) => area.kind === kind)
+          .flatMap((area) => area.polygons)
+          .filter(([ring]) => !isCricketGround([ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length]))
         return polygons.length ? [{ id: kind, kind, geometry: flatGeometry(polygons, AREA_LAYER_Y[kind]) }] : []
       }),
     [campus.areas],
@@ -60,7 +64,7 @@ export function GroundLayers({ campus }: GroundLayersProps) {
     const groups = new Map<string, Vec2[][]>()
     for (const road of campus.roads) {
       const lines = groups.get(road.kind) ?? []
-      lines.push(road.points)
+      lines.push(...remaining(road.points))
       groups.set(road.kind, lines)
     }
     return [...groups.entries()].map(([kind, lines]) => ({

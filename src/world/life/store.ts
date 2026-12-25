@@ -7,10 +7,14 @@ import type { BuildingView, CampusData, Vec2 } from '../../data/campus'
 import { life } from '../../data/life'
 import { landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
+import { createCrowd, type CrowdPerson } from '../../sim/crowd'
+import { createTraffic } from '../../sim/traffic'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
+import { ROAD_LAYER_Y } from '../config'
 import { facadeFor } from '../facade'
 import { campusTrees } from '../foliage'
 import { furnitureObstacles } from '../furniture'
+import { surfaceY } from './surface'
 
 export interface FleetVehicle extends VehicleBody {
   id: string
@@ -24,8 +28,29 @@ export const PAINTS: Record<VehicleKind, string[]> = {
   car: ['#c8352e', '#2e6fb5', '#e8e6df', '#8f969c', '#2f8f78', '#e09a1f'],
   bicycle: ['#1f6fae', '#b3372f', '#33805a'],
   motorbike: ['#b3261e', '#1f1f24', '#1d4f91', '#6b6f75'],
-  rickshaw: ['#f2b705'],
+  rickshaw: ['#f4aa12'],
   bus: ['#f7a816'],
+}
+
+/** What drives round by itself (invented). */
+const TRAFFIC: VehicleKind[] = ['car', 'motorbike', 'rickshaw', 'car', 'bicycle', 'bus', 'motorbike', 'rickshaw', 'bicycle', 'motorbike']
+
+const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value))
+
+/** Copies a simulated vehicle onto the one that is drawn, adding what only shows. */
+function follow(shown: FleetVehicle, body: VehicleBody, dt: number) {
+  const spec = VEHICLE_SPECS[body.kind]
+  const turned = Math.atan2(Math.sin(body.heading - shown.heading), Math.cos(body.heading - shown.heading))
+  // A stuck vehicle is sometimes moved elsewhere; that is not steering.
+  const moved = Math.hypot(body.x - shown.x, body.z - shown.z) > 5
+  if (dt > 0) {
+    shown.steer = moved || body.speed < 0.5 ? 0 : clamp(Math.atan(((turned / dt) * spec.wheelbaseM) / body.speed), spec.maxSteer)
+    shown.braking = body.speed < 0.2 || body.speed < shown.speed - 0.4 * dt
+  }
+  shown.x = body.x
+  shown.z = body.z
+  shown.heading = body.heading
+  shown.speed = body.speed
 }
 
 /** Static obstacles: walls, landmarks, trunks, posts, furniture. */
@@ -48,6 +73,10 @@ function staticWorld(campus: CampusData, buildings: BuildingView[]): CollisionWo
 export interface LifeStore {
   /** every vehicle that is not traffic: parked, and whatever the player has brought or left */
   readonly fleet: FleetVehicle[]
+  /** vehicles driving by themselves */
+  readonly traffic: readonly FleetVehicle[]
+  /** set by the renderer: whether a place is on screen, where stuck traffic must not jump */
+  onScreen: (x: number, z: number) => boolean
   /** static obstacles plus every vehicle but `except`; the same object, refilled on each call */
   worldWithVehicles: (except?: string) => CollisionWorld
   /** a vehicle of this kind on the road nearest to `point`, reusing the one brought before */
@@ -58,22 +87,61 @@ export interface LifeStore {
   /** where the walker stands after getting out; set when driving ends */
   exit: { position: Vec2; heading: number } | null
   driving: FleetVehicle | null
-  /** people on foot that vehicles must not drive into */
-  people: readonly { x: number; z: number }[]
+  /** where the walking student is, so people step round them */
+  player: Vec2 | null
+  /** students on foot (invented), who vehicles must not drive into */
+  people: readonly CrowdPerson[]
+  /** moves everyone who moves by themselves */
+  step: (dt: number) => void
   /** true when a person is inside the vehicle or just ahead of the way it is moving */
   personAhead: (body: VehicleBody) => boolean
 }
 
 export function createLifeStore(campus: CampusData, buildings: BuildingView[]): LifeStore {
   const base = staticWorld(campus, buildings)
-  const fleet: FleetVehicle[] = []
+  // The parking spots are invented (estimated); every vehicle on one can be driven.
+  const fleet: FleetVehicle[] = life.parking.map((spot, index) => ({
+    id: spot.id,
+    kind: spot.kind,
+    colour: PAINTS[spot.kind][index % PAINTS[spot.kind].length],
+    x: spot.x,
+    z: spot.z,
+    heading: spot.heading,
+    speed: 0,
+    steer: 0,
+    braking: false,
+  }))
   const world: CollisionWorld = { boundary: base.boundary, polygons: base.polygons, circles: base.circles.slice() }
+  // Vehicles move, so the crowd learns of them as it goes and is only walled in by what stands still.
+  const crowd = createCrowd(life, base, { seed: 7 })
+  const sim = createTraffic(life, {
+    seed: 11,
+    kinds: TRAFFIC,
+    canRelocate: (from, to) => !store.onScreen(from.x, from.z) && !store.onScreen(to.x, to.z),
+  })
+  const traffic: FleetVehicle[] = sim.vehicles.map((body, index) => ({
+    ...body,
+    colour: PAINTS[body.kind][(index + 1) % PAINTS[body.kind].length],
+    steer: 0,
+    braking: false,
+  }))
 
   const store: LifeStore = {
     fleet,
+    traffic,
+    onScreen: () => false,
     exit: null,
     driving: null,
-    people: [],
+    player: null,
+    people: crowd.people,
+    step(dt) {
+      const player = store.player ?? undefined
+      // Traffic heeds the player's vehicle, any vehicle left on a road, and people.
+      const onRoad = fleet.filter((vehicle) => vehicle === store.driving || surfaceY(vehicle.x, vehicle.z) >= ROAD_LAYER_Y.service)
+      sim.step(dt, { player, vehicles: onRoad, people: crowd.people })
+      sim.vehicles.forEach((body, index) => follow(traffic[index], body, dt))
+      crowd.step(dt, { player, vehicles: [...fleet, ...traffic] })
+    },
     personAhead(body) {
       const spec = VEHICLE_SPECS[body.kind]
       const [fx, fz] = [Math.sin(body.heading), -Math.cos(body.heading)]
@@ -92,6 +160,7 @@ export function createLifeStore(campus: CampusData, buildings: BuildingView[]): 
     worldWithVehicles(except) {
       world.circles.length = base.circles.length
       for (const vehicle of fleet) if (vehicle.id !== except) world.circles.push(...vehicleCircles(vehicle))
+      for (const vehicle of traffic) world.circles.push(...vehicleCircles(vehicle))
       return world
     },
     summon(kind, point) {
@@ -126,5 +195,7 @@ export function createLifeStore(campus: CampusData, buildings: BuildingView[]): 
       return best
     },
   }
+  // One stride, so that nobody starts out facing the same way.
+  store.step(0.25)
   return store
 }

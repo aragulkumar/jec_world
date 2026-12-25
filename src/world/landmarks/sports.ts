@@ -1,0 +1,225 @@
+/**
+ * The sports grounds north and east of the University block: striped football turf, clay courts,
+ * practice nets, shelters and bare ground, with their fences. Outlines, fences and shelters come
+ * from data/landmarks.json.
+ */
+import type { LandmarkStructure, LandmarkSurface } from '../../contracts'
+import type { Vec2 } from '../../data/campus'
+import { landmarks } from '../../data/landmarks'
+import { plot, type Plot } from './ground-frame'
+import type { Mesher, Point } from './mesher'
+
+const LINE = '#f1f2ec'
+const STEEL = '#55595e'
+const WHITE_STEEL = '#eef0ee'
+const ROOF = '#d5d9da'
+const ROOF_EDGE = '#a9aeb1'
+const PANEL = '#e9eae4'
+
+/** Height of each kind of surface; small steps keep overlapping patches from flickering. */
+const SURFACE: Record<string, { y: number; color: string }> = {
+  earth: { y: 0.116, color: '#b09873' },
+  concrete: { y: 0.122, color: '#c6c3ba' },
+  gravel: { y: 0.125, color: '#a5a29c' },
+  clay: { y: 0.128, color: '#c05a35' },
+  cricket: { y: 0.127, color: '#8b7b3d' },
+  turf: { y: 0.129, color: '#2f7750' },
+  'sports-turf': { y: 0.13, color: '#2f7a3f' },
+}
+const MARK_Y = 0.142
+
+/** A painted line on the ground from a to b. */
+export function paint(ground: Mesher, a: Vec2, b: Vec2, width = 0.14, color = LINE, y = MARK_Y) {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+  const [nx, nz] = [(-(b[1] - a[1]) / length) * (width / 2), ((b[0] - a[0]) / length) * (width / 2)]
+  ground.face([a[0] + nx, y, a[1] + nz], [b[0] + nx, y, b[1] + nz], [b[0] - nx, y, b[1] - nz], [a[0] - nx, y, a[1] - nz], [0, 1, 0], color)
+}
+
+export function outline(ground: Mesher, area: Plot, halfWide: number, halfTall: number, east = 0, north = 0) {
+  const corners = [
+    area.at(east - halfWide, north - halfTall),
+    area.at(east + halfWide, north - halfTall),
+    area.at(east + halfWide, north + halfTall),
+    area.at(east - halfWide, north + halfTall),
+  ]
+  corners.forEach((corner, i) => paint(ground, corner, corners[(i + 1) % 4]))
+}
+
+function football(ground: Mesher) {
+  const pitch = plot('football-turf')
+  if (!pitch) return
+  const half = pitch.wide / 2
+  const side = pitch.tall / 2
+  // Mown bands across the pitch.
+  const bands = 24
+  for (let band = 0; band < bands; band += 2) {
+    const [a, b] = [-half + (band * pitch.wide) / bands, -half + ((band + 1) * pitch.wide) / bands]
+    const corners = [pitch.at(a, -side), pitch.at(b, -side), pitch.at(b, side), pitch.at(a, side)].map(([x, z]): Point => [x, 0.136, z])
+    ground.face(corners[0], corners[1], corners[2], corners[3], [0, 1, 0], '#59a03a')
+  }
+  const inset = 1
+  outline(ground, pitch, half - inset, side - inset)
+  paint(ground, pitch.at(0, -side + inset), pitch.at(0, side - inset))
+  const circle = (step: number) => pitch.at(Math.cos((step / 24) * Math.PI * 2) * 5.8, Math.sin((step / 24) * Math.PI * 2) * 5.8)
+  for (let step = 0; step < 24; step += 1) paint(ground, circle(step), circle(step + 1))
+  paint(ground, pitch.at(-0.2, 0), pitch.at(0.2, 0), 0.4)
+  for (const end of [-1, 1]) {
+    outline(ground, pitch, 5, 10.3, end * (half - inset - 5))
+    const spot = end * (half - inset - 7)
+    paint(ground, pitch.at(spot - 0.2, 0), pitch.at(spot + 0.2, 0), 0.4)
+  }
+}
+
+/** White lines on the clay, and the volleyball net on the southern court. */
+function courts(solid: Mesher, ground: Mesher, net: Mesher) {
+  const plots = landmarks.surfaces.filter((surface) => surface.kind === 'clay').flatMap((surface) => plot(surface.id) ?? [])
+  for (const court of plots) outline(ground, court, court.wide / 2 - 1.4, court.tall / 2 - 1.4)
+  const south = plots.sort((a, b) => b.centre[1] - a.centre[1])[0]
+  if (!south) return
+  outline(ground, south, 4.5, 9)
+  const [from, to] = [south.at(-4.9, 0), south.at(4.9, 0)]
+  for (const [x, z] of [from, to]) solid.cylinder(x, z, 0, 2.55, 0.07, 0.06, 6, STEEL)
+  netting(net, from, to, 1.45, 2.4, 0.16, '#e8e8e2')
+  solid.bar([from[0], 2.43, from[1]], [to[0], 2.43, to[1]], 0.07, LINE)
+}
+
+/** One upright net panel from a to b; `cell` is the mesh size the texture repeats at. */
+export function netting(net: Mesher, a: Vec2, b: Vec2, low: number, high: number, cell: number, color: string) {
+  const u = Math.hypot(b[0] - a[0], b[1] - a[1]) / cell
+  net.quad([a[0], low, a[1]], [b[0], low, b[1]], [b[0], high, b[1]], [a[0], high, a[1]], color, [
+    [0, low / cell],
+    [u, low / cell],
+    [u, high / cell],
+    [0, high / cell],
+  ])
+}
+
+/** A walled and roofed cage of netting, open towards the front. */
+function cage(item: LandmarkStructure, solid: Mesher, net: Mesher, color: string) {
+  const half = item.widthM / 2
+  const end = item.depthM / 2
+  const high = item.heightM
+  solid.at(item.x, item.z, item.heading, () => {
+    for (const x of [-half, 0, half]) {
+      for (const z of [-end, 0, end]) {
+        if (x === 0 && z === 0) continue
+        solid.bar([x, 0, z], [x, high, z], 0.11, STEEL)
+      }
+    }
+    for (const x of [-half, 0, half]) solid.bar([x, high, -end], [x, high, end], 0.09, STEEL)
+    for (const z of [-end, end]) solid.bar([-half, high, z], [half, high, z], 0.09, STEEL)
+  })
+  net.at(item.x, item.z, item.heading, () => {
+    const cell = 0.3
+    netting(net, [-half, -end], [half, -end], 0, high, cell, color)
+    for (const x of [-half, 0, half]) netting(net, [x, -end], [x, end], 0, high, cell, color)
+    const [u, v] = [item.widthM / cell, item.depthM / cell]
+    net.quad([-half, high, end], [half, high, end], [half, high, -end], [-half, high, -end], color, [
+      [0, 0],
+      [u, 0],
+      [u, v],
+      [0, v],
+    ])
+  })
+}
+
+/** A metal roof on posts, a little higher at the front. */
+function shelter(item: LandmarkStructure, solid: Mesher) {
+  const half = item.widthM / 2
+  const end = item.depthM / 2
+  const high = item.heightM
+  solid.at(item.x, item.z, item.heading, () => {
+    const posts = Math.max(1, Math.round(item.widthM / 4.5))
+    for (let post = 0; post <= posts; post += 1) {
+      const x = -half + 0.15 + (post * (item.widthM - 0.3)) / posts
+      solid.bar([x, 0, end - 0.15], [x, high, end - 0.15], 0.12, STEEL)
+      solid.bar([x, 0, -end + 0.15], [x, high - 0.35, -end + 0.15], 0.12, STEEL)
+    }
+    const roof: Point[] = [
+      [-half - 0.2, high + 0.04, end + 0.3],
+      [half + 0.2, high + 0.04, end + 0.3],
+      [half + 0.2, high - 0.34, -end - 0.2],
+      [-half - 0.2, high - 0.34, -end - 0.2],
+    ]
+    solid.face(roof[0], roof[1], roof[2], roof[3], [0, 1, 0], ROOF)
+    const under = roof.map(([x, y, z]): Point => [x, y - 0.1, z])
+    solid.face(under[0], under[1], under[2], under[3], [0, -1, 0], ROOF_EDGE)
+    roof.forEach((corner, i) => {
+      const next = roof[(i + 1) % 4]
+      const out: Point = [corner[0] + next[0], 0, corner[2] + next[2]]
+      solid.face(under[i], under[(i + 1) % 4], next, corner, out, ROOF_EDGE)
+    })
+  })
+}
+
+/** A goal whose mouth faces the middle of the pitch. */
+function goal(item: LandmarkStructure, solid: Mesher, net: Mesher) {
+  const centre = plot('football-turf')?.centre
+  const toward = centre ? (centre[0] - item.x) * Math.sin(item.heading) - (centre[1] - item.z) * Math.cos(item.heading) : 1
+  const heading = toward < 0 ? item.heading + Math.PI : item.heading
+  const half = item.widthM / 2
+  const end = item.depthM / 2
+  const high = item.heightM
+  solid.at(item.x, item.z, heading, () => {
+    for (const x of [-half, half]) {
+      solid.bar([x, 0, end], [x, high, end], 0.12, WHITE_STEEL)
+      solid.bar([x, high, end], [x, high * 0.85, -end], 0.07, WHITE_STEEL)
+      solid.bar([x, high * 0.85, -end], [x, 0, -end], 0.07, WHITE_STEEL)
+    }
+    solid.bar([-half - 0.06, high, end], [half + 0.06, high, end], 0.12, WHITE_STEEL)
+  })
+  net.at(item.x, item.z, heading, () => {
+    const cell = 0.18
+    netting(net, [-half, -end], [half, -end], 0, high * 0.85, cell, '#f4f4ee')
+    for (const x of [-half, half]) netting(net, [x, -end], [x, end], 0, high * 0.85, cell, '#f4f4ee')
+    const u = item.widthM / cell
+    net.quad([-half, high, end], [half, high, end], [half, high * 0.85, -end], [-half, high * 0.85, -end], '#f4f4ee', [
+      [0, 0],
+      [u, 0],
+      [u, item.depthM / cell],
+      [0, item.depthM / cell],
+    ])
+  })
+}
+
+/** Net fences, mesh fences and the white screen wall, along the surveyed lines. */
+function fences(solid: Mesher, net: Mesher, detail: boolean) {
+  for (const line of landmarks.lines) {
+    if (line.kind !== 'net-fence' && line.kind !== 'mesh-fence' && line.kind !== 'white-wall') continue
+    const tall = line.heightM
+    const spacing = line.kind === 'white-wall' ? 3.5 : detail ? 3.5 : 6
+    line.points.slice(1).forEach((b, i) => {
+      const a = line.points[i]
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+      const posts = Math.max(1, Math.round(length / spacing))
+      for (let post = i ? 1 : 0; post <= posts; post += 1) {
+        const [x, z] = [a[0] + ((b[0] - a[0]) * post) / posts, a[1] + ((b[1] - a[1]) * post) / posts]
+        solid.bar([x, 0, z], [x, tall + 0.1, z], line.kind === 'net-fence' ? 0.16 : 0.09, STEEL)
+      }
+      if (line.kind === 'white-wall') {
+        const [nx, nz] = [(-(b[1] - a[1]) / length) * 0.12, ((b[0] - a[0]) / length) * 0.12]
+        solid.prism([[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]], 0, tall, PANEL)
+        return
+      }
+      solid.bar([a[0], tall, a[1]], [b[0], tall, b[1]], 0.07, STEEL)
+      netting(net, a, b, 0.05, tall, line.kind === 'net-fence' ? 0.55 : 0.32, line.kind === 'net-fence' ? '#2d3330' : '#4a5054')
+    })
+  }
+}
+
+export function buildSports(solid: Mesher, ground: Mesher, net: Mesher, detail: boolean) {
+  const surfaces: LandmarkSurface[] = landmarks.surfaces.filter((surface) => !surface.id.startsWith('plaza-') && surface.id !== 'courtyard-cricket')
+  for (const surface of surfaces) {
+    const paintOf = SURFACE[surface.kind]
+    if (paintOf) ground.flat(surface.polygon, paintOf.y, paintOf.color)
+  }
+  football(ground)
+  courts(solid, ground, net)
+  fences(solid, net, detail)
+  let cages = 0
+  for (const item of landmarks.structures) {
+    if (item.kind === 'net') cage(item, solid, net, cages++ % 2 ? '#2b9a92' : '#2f72bd')
+    else if (item.kind === 'shed') shelter(item, solid)
+    else if (item.kind === 'goal') goal(item, solid, net)
+  }
+}
