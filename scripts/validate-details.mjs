@@ -15,19 +15,54 @@ export function validateAppearance(appearance, campus) {
   for (const id of ids) if (!appearance.buildings[id]) errors.push(`appearance: missing ${id}`)
   for (const [name, style] of Object.entries(appearance.styles)) {
     for (const key of ['wall', 'trim', 'roof', 'glass']) if (!COLOR.test(style[key])) errors.push(`style ${name}.${key}: not a hex colour`)
+    for (const key of ['pilaster', 'side', 'rear']) if (style[key] !== undefined && !COLOR.test(style[key])) errors.push(`style ${name}.${key}: not a hex colour`)
     if (!(style.bayM > 1 && style.bayM < 10)) errors.push(`style ${name}.bayM: out of range`)
     for (const key of ['arched', 'pilasters', 'finials']) if (typeof style[key] !== 'boolean') errors.push(`style ${name}.${key}: not boolean`)
   }
   for (const [id, item] of Object.entries(appearance.buildings)) {
     if (!ids.has(id)) errors.push(`appearance: unknown building ${id}`)
     if (!appearance.styles[item.style]) errors.push(`${id}: unknown style ${item.style}`)
-    if (!['photo', 'estimated'].includes(item.evidence)) errors.push(`${id}: bad evidence`)
+    if (!['photo', 'video', 'estimated'].includes(item.evidence)) errors.push(`${id}: bad evidence`)
     if (!Array.isArray(item.photos) || (item.evidence === 'photo') !== item.photos.length > 0) {
       errors.push(`${id}: photos must be listed for photo evidence and empty otherwise`)
     }
     const building = campus.buildings.find((entry) => entry.id === id)
     if (item.portico && building && !facingWall(building.polygons, item.portico.facing)) errors.push(`${id}: no wall faces ${item.portico.facing}`)
+    errors.push(...lookErrors(item, building).map((message) => `${id}: ${message}`))
   }
+  return errors
+}
+
+const VIDEO_SECONDS = 75
+/** Bay width that still reads as the arcade pattern, metres. */
+const BAY_M = [2.8, 4.6]
+
+/** Checks the drawing data read from the video: where it was seen, plausible heights and a front that fits its wall. */
+function lookErrors(item, building) {
+  const errors = []
+  const times = item.seenAt ?? []
+  if (times.some((time) => !(time >= 0 && time <= VIDEO_SECONDS))) errors.push('seenAt: outside the video')
+  if ((item.evidence === 'video') !== times.length > 0 && item.evidence !== 'photo') errors.push('seenAt must be given for video evidence only')
+  const { levels, levelM, topM, arcade } = item
+  if (levels !== undefined || arcade) {
+    if (!(Number.isInteger(levels) && levels >= 1 && levels <= 6)) errors.push('levels: out of range')
+    if (!(levelM >= 2.5 && levelM <= 8)) errors.push('levelM: out of range')
+    if (!(topM > levels * levelM && topM < levels * levelM + 15)) errors.push('topM: does not fit the levels')
+  }
+  if (!arcade || !building) return errors
+  const wall = facingWall(building.polygons, arcade.front)
+  if (!wall) return [...errors, `no wall faces ${arcade.front}`]
+  const bays = arcade.runs.reduce((sum, run) => sum + run.bays, 0)
+  const bay = wall.length / bays
+  if (!(bay >= BAY_M[0] && bay <= BAY_M[1])) errors.push(`arcade: ${bays} bays of ${bay.toFixed(2)} m`)
+  for (const run of arcade.runs) {
+    if (!(Number.isInteger(run.bays) && run.bays > 0)) errors.push('arcade: a run needs whole bays')
+    if (run.tower !== undefined && !['gable', 'flat'].includes(run.tower)) errors.push(`arcade: unknown tower ${run.tower}`)
+    if (run.door !== undefined && !(run.door >= 0 && run.door < run.bays)) errors.push('arcade: door outside its run')
+  }
+  for (const end of ['left', 'right']) if (!COLOR.test(arcade[end]?.wall)) errors.push(`arcade.${end}: not a hex colour`)
+  if (!['arches', 'door'].includes(arcade.towerSides)) errors.push('arcade: unknown towerSides')
+  if (arcade.porch && !(arcade.porch.bays < bays && arcade.porch.depthM > 1.5 && arcade.porch.depthM < 12)) errors.push('arcade: porch does not fit')
   return errors
 }
 

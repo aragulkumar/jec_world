@@ -1,6 +1,7 @@
 import generatedCampus from '../../data/generated/campus.json'
 import generatedBuildings from '../../data/buildings.json'
 import { FLOOR_HEIGHT_M, PARAPET_HEIGHT_M } from '../world/config'
+import { drawnTopM } from './appearance'
 
 export type Vec2 = [number, number]
 export type Ring = Vec2[]
@@ -113,6 +114,7 @@ export interface BuildingView {
   name: string
   floors: number
   floorsEstimated: boolean
+  /** top of the drawn model: labels float above it and the camera frames it */
   heightM: number
 }
 
@@ -141,7 +143,7 @@ export function buildBuildingViews(): BuildingView[] {
 
     const floorsConfirmed = typeof record.floors === 'number' && Number.isFinite(record.floors) && record.floors > 0
     const floors = floorsConfirmed ? (record.floors as number) : assumedFloors
-    const heightM = floors * FLOOR_HEIGHT_M + PARAPET_HEIGHT_M
+    const heightM = drawnTopM(geometry.id) ?? floors * FLOOR_HEIGHT_M + PARAPET_HEIGHT_M
 
     return [
       {

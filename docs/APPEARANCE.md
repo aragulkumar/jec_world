@@ -8,12 +8,19 @@ Keyed by OSM id, separate from `data/buildings.json` (which stays the single fil
 | --- | --- | --- |
 | 13 CSE | `campus`, north portico with department sign | **photo** (`block4-cse`): white walls, yellow pilasters, arched windows, finials, portico |
 | 20 University Building | `university`, east portico | **photo** (`main-block-front`, `main-block-side`): white walls, arched windows, white porch, turrets |
-| 2–7, 9, 12, 14–16 | `campus` | estimated, same family as block 4 |
+| 9 EC Department | `cream`, `arcade` | **video** (seconds in `seenAt`): cream arcade, flat west tower, gabled centre and east towers, porch on the plaza side |
+| 2–7, 12, 14–16 | `campus` | estimated, same family as block 4 |
 | 1 Hostel | `hostel` | estimated |
 | 8 Blue Building | `blue` | estimated from the supplied name only |
 | 18 Food Mess, 19, 21 | `plain` | estimated |
 
 The photos are private references in `references/private/` (git-ignored, never published). `photos` holds their ids, not paths.
+
+### Looks read from the video
+
+`evidence: "video"` needs `seenAt`, the seconds listed in [`VIDEO-SURVEY.md`](VIDEO-SURVEY.md). `levels`, `levelM` and `topM` are for drawing only and never replace `floors` in `data/buildings.json`. `arcade` describes a teaching block: `front` side, `runs` of bays from left to right as seen from outside (`tower`: `gable` or `flat`; `door`: bay with a ground doorway), `finials`, the `left` and `right` end walls, what opens in the tower side walls and the `porch`. `pnpm data:validate` checks that the bays fit the mapped wall.
+
+The porch is its own field on purpose: `portico` also clears a wide forecourt of trees in the generated site details, and in the video trees stand close to these porches.
 
 ### Assumptions to confirm with the owner
 
