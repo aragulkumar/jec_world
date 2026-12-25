@@ -34,8 +34,18 @@ export interface Post {
   r: number
 }
 
-/** Every trunk and lamp post. The fill trees are generated at runtime, so ask the app's own planting code where they are. */
-export async function loadPosts(): Promise<Post[]> {
+export interface Blockers {
+  /** trunks, posts, furniture, flag poles, palms and parked vehicles */
+  posts: Post[]
+  /** outlines of landmarks: gate, dome, channel, fences, walls, hedges */
+  rings: Ring[]
+}
+
+/**
+ * Everything besides buildings and the boundary that can stop a walker, so that a straight walk can be
+ * chosen clear of it. Much is placed at runtime, so ask the app's own code where it is.
+ */
+export async function loadBlockers(): Promise<Blockers> {
   const server = await createServer({
     root: fileURLToPath(new URL('../..', import.meta.url)),
     server: { middlewareMode: true, hmr: false, watch: null },
@@ -47,11 +57,24 @@ export async function loadPosts(): Promise<Post[]> {
     const foliage = await server.ssrLoadModule('/src/world/foliage.ts')
     const data = await server.ssrLoadModule('/src/data/campus.ts')
     const planted: { x: number; z: number; scale: number }[] = foliage.campusTrees(data.campus, data.buildBuildingViews())
-    return [
-      ...site.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
-      ...planted.map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
-      ...site.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
-    ]
+    const furniture = await server.ssrLoadModule('/src/world/furniture.ts')
+    const facade = await server.ssrLoadModule('/src/world/facade.ts')
+    const landmarks = await server.ssrLoadModule('/src/data/landmarks.ts')
+    const views = data.buildBuildingViews()
+    const solids = landmarks.landmarkSolids() as { polygons: Ring[][]; circles: Post[] }
+    const parking = read('data/generated/life.json').parking as { x: number; z: number; kind: string }[]
+    return {
+      posts: [
+        ...site.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
+        ...planted.map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
+        ...site.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
+        ...(furniture.furnitureObstacles(data.campus, views) as Post[]),
+        ...views.flatMap((building: unknown) => facade.facadeFor(building).obstacles as Post[]),
+        ...solids.circles,
+        ...parking.map((spot) => ({ x: spot.x, z: spot.z, r: spot.kind === 'bus' ? 5.2 : 2.2 })),
+      ],
+      rings: solids.polygons.flat(),
+    }
   } finally {
     await server.close()
   }
@@ -95,10 +118,10 @@ export const distanceToBoundary = (point: Point) => ringDistance(point, campus.b
 
 /**
  * The nearest wall of the given rings that can be walked to from the start in a straight line, meeting it
- * reasonably squarely and clear of other walls, trees and lamps. Returns the point on the wall.
+ * reasonably squarely and clear of other walls, landmarks, trunks and parked vehicles. Returns the point on the wall.
  */
-export function straightTarget(rings: Ring[], start: Point, posts: Post[]): { point: Point; yaw: number; distance: number } {
-  const allRings = [...buildingRings, campus.boundary]
+export function straightTarget(rings: Ring[], start: Point, { posts, rings: blocks }: Blockers): { point: Point; yaw: number; distance: number } {
+  const allRings = [...buildingRings, campus.boundary, ...blocks]
   const candidates: { point: Point; yaw: number; distance: number }[] = []
   for (const ring of rings) {
     ring.forEach((a, index) => {
@@ -117,6 +140,7 @@ export function straightTarget(rings: Ring[], start: Point, posts: Post[]): { po
           const p: Point = [start[0] + (dx / distance) * along, start[1] + (dz / distance) * along]
           clear =
             !inBuilding(p) &&
+            !blocks.some((ring) => inRing(p, ring)) &&
             allRings.every((other) => ringDistance(p, other) > 0.6) &&
             posts.every((post) => Math.hypot(p[0] - post.x, p[1] - post.z) > post.r + 0.55)
         }

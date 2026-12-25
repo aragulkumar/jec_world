@@ -4,7 +4,7 @@ import {
   withContext,
 } from './helpers'
 import {
-  campus, distanceToBoundary, distanceToBuildings, inBuilding, inRing, loadPosts, openWallRings, straightTarget, type Point,
+  campus, distanceToBoundary, distanceToBuildings, inBuilding, inRing, loadBlockers, openWallRings, straightTarget, type Point,
 } from './geo'
 import { enterWalk, frames, waitForRest, walker } from './walk'
 
@@ -147,8 +147,10 @@ test('walk mode moves with the keys, runs with Shift, and exit restores the orbi
 
 /** Turns to face a target, then runs at it for longer than it takes to arrive, sampling all the way. */
 async function runAt(page: Page, rings: Parameters<typeof straightTarget>[0]) {
+  // A passing vehicle or person must not be what stops the walker.
+  await page.evaluate(() => window.__JEC_WORLD__!.quiet(true))
   const start = await walker(page)
-  const target = straightTarget(rings, start.position, await loadPosts())
+  const target = straightTarget(rings, start.position, await loadBlockers())
   const turn = Math.atan2(Math.sin(target.yaw - start.heading), Math.cos(target.yaw - start.heading))
   const drag = turn / 0.0055 // the walk controller turns 0.0055 rad per dragged pixel
   await page.mouse.move(720 - drag / 2, 500)
@@ -201,11 +203,48 @@ test('the walker cannot enter a building', async ({ page }) => {
   expect(problems).toEqual([])
 })
 
+/** A spot a short way inside the boundary with a clear straight walk out to it. */
+async function besideBoundary(): Promise<Point> {
+  const blockers = await loadBlockers()
+  for (const [index, a] of campus.boundary.entries()) {
+    const b = campus.boundary[(index + 1) % campus.boundary.length]
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+    for (let along = 5; along < length - 5; along += 10) {
+      for (const inward of [-18, 18]) {
+        const start: Point = [
+          a[0] + ((b[0] - a[0]) * along - (b[1] - a[1]) * inward) / length,
+          a[1] + ((b[1] - a[1]) * along + (b[0] - a[0]) * inward) / length,
+        ]
+        if (!inRing(start, campus.boundary) || inBuilding(start) || distanceToBuildings(start) < 4) continue
+        if (blockers.posts.some((post) => Math.hypot(start[0] - post.x, start[1] - post.z) < post.r + 2)) continue
+        try {
+          // This stretch of the wall only: searching all of it from every spot takes too long.
+          if (straightTarget([[a, b]], start, blockers).distance < 30) return start
+        } catch {
+          // Nothing reaches the wall from here.
+        }
+      }
+    }
+  }
+  throw new Error('no clear spot beside the boundary')
+}
+
 test('the walker cannot leave the campus boundary', async ({ page }) => {
   test.setTimeout(240_000)
   const problems = collectProblems(page)
   await openCampus(page)
+  // Walking starts where the camera looks, so look at a spot with nothing between it and the wall:
+  // from the middle of the campus the landmarks are in the way.
+  const [x, z] = await besideBoundary()
+  await page.evaluate((pose) => window.__JEC_WORLD__!.view(pose), {
+    position: [x, 120, z + 90] as [number, number, number],
+    target: [x, 0, z] as [number, number, number],
+  })
+  await frames(page, 4)
   await enterWalk(page)
+  await page.evaluate(() => window.__JEC_WORLD__!.view(null))
+  await waitForRest(page)
+  expect(distance((await walker(page)).position, [x, z]), 'started at the chosen spot').toBeLessThan(1)
   const { samples, target } = await runAt(page, [campus.boundary])
   expectLegal(samples)
   // The boundary may be met at an angle, so the walker can slide along it after arriving.
