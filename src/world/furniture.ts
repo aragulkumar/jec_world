@@ -167,7 +167,24 @@ export interface WallRun {
   gate: boolean
 }
 
-/** Splits the boundary into solid wall and gate openings, where a road crosses or reaches it. */
+/** True where a building's own wall stands on the boundary, so that it closes the campus by itself. */
+function onBuildingWall(campus: CampusData, x: number, z: number): boolean {
+  return campus.buildings.some((building) =>
+    building.polygons.some(([ring]) =>
+      ring.some(([ax, az], index) => {
+        const [bx, bz] = ring[(index + 1) % ring.length]
+        const [dx, dz] = [bx - ax, bz - az]
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
+        return Math.hypot(x - ax - dx * t, z - az - dz * t) < 0.3
+      }),
+    ),
+  )
+}
+
+/**
+ * Splits the boundary into solid wall and gate openings, where a road crosses or reaches it. Where a
+ * building stands on the boundary there is neither, or the compound wall would cover its doors and windows.
+ */
 export function wallRuns(campus: CampusData): WallRun[] {
   const runs: WallRun[] = []
   const ring = campus.boundary
@@ -179,19 +196,20 @@ export function wallRuns(campus: CampusData): WallRun[] {
       start[0] + ((end[0] - start[0]) * piece) / pieces,
       start[1] + ((end[1] - start[1]) * piece) / pieces,
     ]
+    const kind = (piece: number) => {
+      const [x, z] = point(piece + 0.5)
+      if (onBuildingWall(campus, x, z)) return 'building'
+      const gate = roadClearance(campus, x, z) < 1.3 || siteDetails.gates.some((node) => Math.hypot(node.x - x, node.z - z) < 4.5)
+      return gate ? 'gate' : 'wall'
+    }
     let from = 0
-    let open = false
-    for (let piece = 0; piece <= pieces; piece += 1) {
-      const [x, z] = point(Math.min(pieces, piece + 0.5))
-      const gate =
-        piece < pieces &&
-        (roadClearance(campus, x, z) < 1.3 || siteDetails.gates.some((node) => Math.hypot(node.x - x, node.z - z) < 4.5))
-      if (piece === 0) open = gate
-      else if (gate !== open || piece === pieces) {
-        runs.push({ a: point(from), b: point(piece), gate: open })
-        from = piece
-        open = gate
-      }
+    let current = kind(0)
+    for (let piece = 1; piece <= pieces; piece += 1) {
+      const next = piece < pieces ? kind(piece) : null
+      if (next === current) continue
+      if (current !== 'building') runs.push({ a: point(from), b: point(piece), gate: current === 'gate' })
+      from = piece
+      current = next ?? current
     }
   })
   return runs
