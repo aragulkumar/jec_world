@@ -5,18 +5,20 @@ import { useLabelLayout } from './useLabelLayout'
 
 interface BuildingLabelsProps {
   buildings: BuildingView[]
+  /** faded away and out of reach, during the tour */
+  hidden?: boolean
   selectedId: string | null
   labelElements: RefObject<Map<string, HTMLButtonElement>>
   onSelect: (id: string, trigger?: HTMLElement | null) => void
 }
 
-export function BuildingLabels({ buildings, selectedId, labelElements, onSelect }: BuildingLabelsProps) {
+export function BuildingLabels({ buildings, hidden, selectedId, labelElements, onSelect }: BuildingLabelsProps) {
   const layer = useRef<HTMLDivElement>(null)
   const gestures = useLabelGestures(layer)
   useLabelLayout(layer, selectedId)
 
   return (
-    <div className="label-layer" ref={layer} onWheel={gestures.onWheel}>
+    <div className="label-layer" inert={hidden} ref={layer} onWheel={gestures.onWheel}>
       {/* Unnamed buildings get no label; they are selected on the model itself or from the list. */}
       {buildings.filter((building) => building.name).map((building) => {
         const selected = building.id === selectedId

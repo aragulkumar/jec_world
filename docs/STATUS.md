@@ -9,7 +9,7 @@ Updated: 2026-12-25
 - `way/1067904812` is excluded by owner decision.
 - The layout defects found at first deploy are fixed. Full run on 2026-12-25: 33/33 data tests and 37/37 browser tests passed.
 - Known limitation: on phones "Walk here" is hidden while building details are open.
-- Open: floors for Block 4 (photo shows G+3, data says 3); 8 buildings have no name; no landmarks supplied; written permission for the college logo not recorded.
+- Open: floors for Block 4 (photo shows G+3, data says 3); 7 buildings have no name (Building 12 was named by the owner on 2026-12-25); no landmarks supplied; written permission for the college logo not recorded.
 - Not tested: a real phone, and the photo gallery (no photos published).
 
 ## In progress: moving campus and campus video (local commits only, nothing pushed since `1f64f19`)
@@ -25,14 +25,14 @@ The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built 
 | Main gate with sign and guard house | Merged |
 | Plaza: turf, dome, channel, globe tower, letters, flags | Merged; small corrections open |
 | Planting as in the video | Merged |
-| Building 9 (EC Department) as in the video | Merged; its back is not visible in the video and stays a guess |
+| Buildings 5, 8 (Blue Building), 9, 13, 14, 15 as in the video | Merged; sides not visible in the video stay a guess |
 | Daylight like the video, sky with clouds, stars at night, far skyline, reeds in the wetland | Merged |
-| Traffic: ten vehicles that keep left, stay out of buildings and stop for people | Merged. Watched for 16 s in a browser; stopping is covered by data tests only so far. |
+| Traffic: ten vehicles that keep left, stay out of buildings and stop for people | Merged. Watched for 16 s in a browser; stopping for the walker and the car is tested in `tests/e2e/life.spec.ts`. |
 | Football turf, clay courts, nets, cricket ground, palm avenue | Merged; colour corrections open |
 | Waving flags and fountain jets | Merged |
 | Opening flight and "Fly over" tour of the video's shots | Merged; the interface will be hidden during the tour |
-| Pale concrete roads and gate forecourt | Being built |
-| Other building fronts, Blue Building, University Building | Being built |
+| Pale concrete roads and gate forecourt | Merged; seven trees on the forecourt still to be removed |
+| University Building, pink blocks and the other fronts | Being built |
 | Pigeons, bus convoys | Planned |
 
 Not checked yet: a real phone, and the full browser suite on the merged result.
@@ -87,5 +87,5 @@ Known upstream warning: React Three Fiber logs `THREE.Clock` deprecation once; i
 
 - Owner-approved inventory: **18 numbered buildings**. The three unnumbered footprints are removed from the data, geometry and viewer.
 - Building numbers 10, 11 and 17 are intentionally unused and excluded.
-- Of the 18 numbered entries, 8 have blank names and 7 have `null` floors, so 7 use the marked 3-floor display default until owner confirmation.
+- Of the 18 numbered entries, 7 have blank names and 7 have `null` floors, so 7 use the marked 3-floor display default until owner confirmation.
 - Real building names/floors and photographs are awaited from the owner; no placeholders will be invented.

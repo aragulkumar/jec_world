@@ -97,28 +97,56 @@ function piece(source: THREE.BufferGeometry, part: number, slot: number): THREE.
   return geometry
 }
 
+/** Leaves out the triangles that lathes and spheres fold to a line at their poles. */
+function trimmed(source: THREE.BufferGeometry, skip: (corner: number) => boolean = () => false): THREE.BufferGeometry {
+  const geometry = source.index ? source.toNonIndexed() : source
+  if (geometry !== source) source.dispose()
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  const positions = geometry.getAttribute('position')
+  const keep: number[] = []
+  for (let corner = 0; corner < positions.count; corner += 3) {
+    a.fromBufferAttribute(positions, corner)
+    b.fromBufferAttribute(positions, corner + 1)
+    c.fromBufferAttribute(positions, corner + 2)
+    if (!skip(corner) && new THREE.Triangle(a, b, c).getArea() > 1e-7) keep.push(corner, corner + 1, corner + 2)
+  }
+  for (const name of Object.keys(geometry.attributes)) {
+    const { array, itemSize } = geometry.getAttribute(name)
+    const data = new Float32Array(keep.length * itemSize)
+    keep.forEach((from, to) => {
+      for (let i = 0; i < itemSize; i += 1) data[to * itemSize + i] = array[from * itemSize + i]
+    })
+    geometry.setAttribute(name, new THREE.BufferAttribute(data, itemSize))
+  }
+  return geometry
+}
+
 const lathe = (profile: [number, number][], segments: number, depth: number) =>
-  new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments).scale(1, 1, depth)
+  trimmed(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments).scale(1, 1, depth))
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
 
+/** A box without its front face, which lies against the body. */
+const onBack = (w: number, h: number, d: number, y: number, z: number) =>
+  trimmed(box(w, h, d, 0, y, z), (corner) => corner >= 24 && corner < 30)
+
 /** A limb piece standing between two heights: a capsule up close, a plain tube further off. */
-function limb(top: number, bottom: number, x: number, radius: number, fine: boolean): THREE.BufferGeometry {
+function limb(top: number, bottom: number, x: number, radius: number, fine: boolean, sides = 5): THREE.BufferGeometry {
   const middle = (top + bottom) / 2
   const length = top - bottom
   const geometry = fine
     ? new THREE.CapsuleGeometry(radius, Math.max(0.02, length - radius), 2, 7)
-    : new THREE.CylinderGeometry(radius * 1.05, radius * 0.85, length, 5, 1, true)
+    : new THREE.CylinderGeometry(radius * 1.05, radius * 0.85, length, sides, 1, true)
   return geometry.translate(x, middle, 0)
 }
 
 function figure(detail: 'fine' | 'coarse'): THREE.BufferGeometry[] {
   const fine = detail === 'fine'
   const around = fine ? 12 : 6
-  const head = new THREE.SphereGeometry(0.168, fine ? 14 : 7, fine ? 10 : 5).scale(0.95, 1.06, 0.95)
-  const cap = new THREE.SphereGeometry(0.182, fine ? 14 : 7, fine ? 6 : 3, 0, Math.PI * 2, 0, Math.PI * 0.55)
-    .rotateX(-0.42)
-    .translate(0, 1.585, -0.012)
+  const head = trimmed(new THREE.SphereGeometry(0.138, fine ? 14 : 7, fine ? 10 : 5).scale(0.98, 1.03, 0.98))
+  const cap = trimmed(
+    new THREE.SphereGeometry(0.149, fine ? 14 : 7, fine ? 6 : 3, 0, Math.PI * 2, 0, Math.PI * 0.56).rotateX(-0.45),
+  ).translate(0, 1.582, -0.01)
   const parts = [
     piece(lathe([[0, 0.7], [0.17, 0.76], [0.17, 0.87]], around, 0.72), PART.body, SLOT.trousers),
     piece(
@@ -136,8 +164,8 @@ function figure(detail: 'fine' | 'coarse'): THREE.BufferGeometry[] {
     piece(cap, PART.body, SLOT.hair),
     piece(
       fine
-        ? new THREE.CapsuleGeometry(0.1, 0.24, 2, 8).scale(1.25, 1, 0.62).translate(0, 1.39, -0.125)
-        : box(0.26, 0.34, 0.09, 0, 1.4, -0.13),
+        ? new THREE.CapsuleGeometry(0.084, 0.22, 2, 8).scale(1.25, 1, 0.6).translate(0, 1.43, -0.1)
+        : onBack(0.21, 0.3, 0.08, 1.44, -0.105),
       PART.longHair,
       SLOT.hair,
     ),
@@ -149,15 +177,15 @@ function figure(detail: 'fine' | 'coarse'): THREE.BufferGeometry[] {
     piece(
       fine
         ? new THREE.CapsuleGeometry(0.12, 0.16, 2, 8).scale(1.3, 1, 0.7).translate(0, 1.1, -0.21)
-        : box(0.31, 0.38, 0.15, 0, 1.1, -0.21),
+        : onBack(0.31, 0.38, 0.15, 1.1, -0.21),
       PART.bag,
       SLOT.bag,
     ),
   ]
   if (fine) {
     parts.push(piece(new THREE.CylinderGeometry(0.055, 0.06, 0.1, 8, 1, true).translate(0, 1.43, 0), PART.body, SLOT.skin))
-    for (const x of [-0.056, 0.056]) {
-      parts.push(piece(new THREE.SphereGeometry(0.021, 6, 4).translate(x, 1.585, 0.154), PART.body, SLOT.dark))
+    for (const x of [-0.046, 0.046]) {
+      parts.push(piece(new THREE.SphereGeometry(0.017, 6, 4).translate(x, 1.585, 0.127), PART.body, SLOT.dark))
     }
   }
   for (const side of [-1, 1]) {
@@ -175,11 +203,11 @@ function figure(detail: 'fine' | 'coarse'): THREE.BufferGeometry[] {
         SLOT.dark,
       ),
       piece(limb(SHOULDER_Y + 0.05, SHOULDER_Y - 0.24, shoulder, 0.064, fine), PART.arm + right, SLOT.shirt),
-      piece(limb(SHOULDER_Y - 0.22, SHOULDER_Y - 0.55, shoulder, 0.048, fine), PART.arm + right, SLOT.skin),
+      piece(limb(SHOULDER_Y - 0.22, SHOULDER_Y - 0.55, shoulder, 0.048, fine, 4), PART.arm + right, SLOT.skin),
     )
-    if (fine) {
-      parts.push(piece(new THREE.SphereGeometry(0.058, 6, 5).translate(shoulder, SHOULDER_Y - 0.58, 0), PART.arm + right, SLOT.skin))
-    }
+    // A flat palm: wider front to back than side to side, as a hanging hand is.
+    const hand = fine ? new THREE.SphereGeometry(0.05, 6, 5) : new THREE.OctahedronGeometry(0.052)
+    parts.push(piece(hand.scale(0.6, 1.25, 0.95).translate(shoulder, SHOULDER_Y - 0.59, 0), PART.arm + right, SLOT.skin))
   }
   return parts
 }
@@ -190,7 +218,7 @@ function silhouette(): THREE.BufferGeometry[] {
     piece(box(0.13, HIP_Y, 0.16, -HIP_X, HIP_Y / 2, 0), PART.thigh, SLOT.trousers),
     piece(box(0.13, HIP_Y, 0.16, HIP_X, HIP_Y / 2, 0), PART.thigh + 1, SLOT.trousers),
     piece(box(0.4, 0.62, 0.23, 0, 1.11, 0), PART.body, SLOT.shirt),
-    piece(new THREE.OctahedronGeometry(0.18).translate(0, 1.58, 0), PART.body, SLOT.skin),
+    piece(new THREE.OctahedronGeometry(0.15).translate(0, 1.58, 0), PART.body, SLOT.skin),
   ]
 }
 

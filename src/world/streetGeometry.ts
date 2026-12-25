@@ -1,14 +1,8 @@
-/** Kerbs, road markings, the compound wall and street furniture as small merged meshes. */
+/** The compound wall and street furniture as small merged meshes. */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { CampusData, Vec2 } from '../data/campus'
-import { ROAD_LAYER_Y } from './config'
-import { roadClearance, roadWidth, wallRuns } from './furniture'
-
-const KERB_WIDTH_M = 0.28
-const KERB_TOP_Y = ROAD_LAYER_Y.service + 0.16
-/** Length of one painted kerb block. */
-const BLOCK_M = 1.2
+import { wallRuns } from './furniture'
 
 function geometryFrom(positions: number[], colors: number[]): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry()
@@ -26,105 +20,6 @@ function quad(positions: number[], a: number[], b: number[], c: number[], d: num
   const facing = (aby * acz - abz * acy) * out[0] + (abz * acx - abx * acz) * out[1] + (abx * acy - aby * acx) * out[2]
   const corners = facing >= 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]
   for (const corner of corners) positions.push(...corner)
-}
-
-/** Raised kerbs along both edges of the vehicle roads, broken where another road joins. */
-export function kerbGeometry(campus: CampusData): THREE.BufferGeometry {
-  const positions: number[] = []
-  const distances: number[] = []
-  for (const road of campus.roads) {
-    if (road.kind !== 'service') continue
-    const half = roadWidth(road.kind) / 2
-    for (const side of [1, -1]) {
-      let travelled = 0
-      for (let index = 1; index < road.points.length; index += 1) {
-        const [ax, az] = road.points[index - 1]
-        const [bx, bz] = road.points[index]
-        const length = Math.hypot(bx - ax, bz - az)
-        if (length < 0.1) continue
-        const [ux, uz] = [(bx - ax) / length, (bz - az) / length]
-        const [nx, nz] = [-uz * side, ux * side]
-        const point = (u: number, out: number, y: number) => [ax + ux * u + nx * out, y, az + uz * u + nz * out]
-        const emit = (u0: number, u1: number) => {
-          const before = positions.length / 3
-          quad(positions, point(u0, half, KERB_TOP_Y), point(u1, half, KERB_TOP_Y), point(u1, half + KERB_WIDTH_M, KERB_TOP_Y), point(u0, half + KERB_WIDTH_M, KERB_TOP_Y), [0, 1, 0])
-          quad(positions, point(u0, half, 0), point(u1, half, 0), point(u1, half, KERB_TOP_Y), point(u0, half, KERB_TOP_Y), [-nx, 0, -nz])
-          for (let vertex = before; vertex < positions.length / 3; vertex += 1) {
-            const u = (positions[vertex * 3] - ax) * ux + (positions[vertex * 3 + 2] - az) * uz
-            distances.push(travelled + u)
-          }
-        }
-        let start: number | null = null
-        const steps = Math.max(1, Math.ceil(length / 0.8))
-        for (let step = 0; step <= steps; step += 1) {
-          const u = (step / steps) * length
-          const [x, , z] = point(u, half + 0.1, 0)
-          const kept = roadClearance(campus, x, z, road.id) > 0.05
-          if (kept && start === null) start = u
-          if (start !== null && (!kept || step === steps)) {
-            const end = kept ? u : u - length / steps
-            if (end > start) emit(start, end)
-            start = null
-          }
-        }
-        travelled += length
-      }
-    }
-  }
-  const geometry = geometryFrom(positions, [])
-  geometry.setAttribute('along', new THREE.Float32BufferAttribute(distances, 1))
-  return geometry
-}
-
-/** Yellow and black blocks painted by distance along the kerb, so no extra triangles are needed. */
-export function kerbMaterial(): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 })
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float along;\nvarying float vAlong;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlong = along;')
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vAlong;')
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        float block = fract(vAlong / ${(BLOCK_M * 2).toFixed(2)});
-        // Blend to the average far away, where the blocks would shimmer.
-        float fade = clamp(fwidth(vAlong) / ${BLOCK_M.toFixed(2)} - 0.3, 0.0, 1.0);
-        vec3 yellow = vec3(0.82, 0.55, 0.03);
-        vec3 black = vec3(0.028, 0.028, 0.03);
-        diffuseColor.rgb = mix(block < 0.5 ? yellow : black, mix(yellow, black, 0.5), fade);`,
-      )
-  }
-  material.customProgramCacheKey = () => 'kerb'
-  return material
-}
-
-/** A dashed white centre line on the vehicle roads. */
-export function dashGeometry(campus: CampusData): THREE.BufferGeometry {
-  const positions: number[] = []
-  const y = ROAD_LAYER_Y.service + 0.012
-  for (const road of campus.roads) {
-    if (road.kind !== 'service') continue
-    let phase = 1.5
-    for (let index = 1; index < road.points.length; index += 1) {
-      const [ax, az] = road.points[index - 1]
-      const [bx, bz] = road.points[index]
-      const length = Math.hypot(bx - ax, bz - az)
-      if (length < 0.1) continue
-      const [ux, uz] = [(bx - ax) / length, (bz - az) / length]
-      const point = (u: number, v: number) => [ax + ux * u - uz * v, y, az + uz * u + ux * v]
-      let u = phase
-      for (; u < length; u += 6) {
-        const end = Math.min(length, u + 2.6)
-        const [x, , z] = point((u + end) / 2, 0)
-        if (end - u < 0.6 || roadClearance(campus, x, z, road.id) < 0) continue
-        quad(positions, point(u, -0.09), point(end, -0.09), point(end, 0.09), point(u, 0.09), [0, 1, 0])
-      }
-      phase = u - length
-    }
-  }
-  return geometryFrom(positions, [])
 }
 
 class Painted {

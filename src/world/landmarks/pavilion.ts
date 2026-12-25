@@ -54,13 +54,17 @@ export function buildPavilion(item: LandmarkStructure, mesher: Mesher, detail: b
     disc(mesher, centre, domeFoot - 0.15, radius + 0.3, sides, false, STONE)
     disc(mesher, centre, domeFoot, radius + 0.3, sides, true, STONE)
     const rise = item.heightM - 0.3 - domeFoot
-    const curve = detail ? [0, 0.22, 0.45, 0.65, 0.82, 0.94, 1] : [0, 0.35, 0.65, 0.9, 1]
-    mesher.lathe(
-      0,
-      centre,
-      curve.map((share) => [radius * Math.cos((share * Math.PI) / 2) * 0.98, domeFoot + rise * Math.sin((share * Math.PI) / 2)]),
-      sides,
-      '#f3f1ec',
+    // Many segments and smooth normals, so that it reads as a round dome and not a faceted one.
+    const rings = detail ? 10 : 6
+    const curve = Array.from({ length: rings + 1 }, (_, ring) => (ring / rings) * (Math.PI / 2))
+    mesher.dome([0, domeFoot, centre], radius * 0.98, rise, () =>
+      mesher.lathe(
+        0,
+        centre,
+        curve.map((angle) => [radius * 0.98 * Math.cos(angle), domeFoot + rise * Math.sin(angle)]),
+        detail ? 32 : 18,
+        '#f3f1ec',
+      ),
     )
     mesher.lathe(0, centre, [[0.3, item.heightM - 0.32], [0.14, item.heightM - 0.18], [0.04, item.heightM]], 6, BASE)
 

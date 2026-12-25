@@ -81,11 +81,14 @@ float towers(float turn, float up, float columns, float seed) {
   float pick = fract(sin((id + seed) * 12.9898) * 43758.5453);
   float across = abs(fract(place) - 0.5);
   float blur = max(fwidth(place), 0.02);
+  // Uneven widths and missing ones, so that they read as buildings and not as a fence.
+  float half_ = 0.22 + 0.3 * fract(pick * 13.7);
+  float keep = step(0.45, fract(pick * 7.31));
   // They stand in groups with open country between.
   float group = smoothstep(0.5, 0.58, texture2D(noise, vec2(turn * 2.0, seed * 0.013)).r);
   float height = (0.004 + pick * pick * 0.017) * group;
   float rise = max(fwidth(up), 0.0004);
-  return (1.0 - smoothstep(0.38 - blur, 0.38 + blur, across)) * (1.0 - smoothstep(height - rise, height + rise, up)) * step(0.0005, height);
+  return (1.0 - smoothstep(half_ - blur, half_ + blur, across)) * (1.0 - smoothstep(height - rise, height + rise, up)) * step(0.0005, height) * keep;
 }
 
 void main() {
@@ -102,7 +105,7 @@ void main() {
   // Their feet dissolve in the haze, which hides where the map ends.
   if (abs(direction.y) < 0.035) {
     float turn = atan(direction.x, -direction.z) / 6.2831853 + 0.5;
-    float far = max(towers(turn, up, 620.0, 5.0) * 0.55, towers(turn, up, 430.0, 41.0) * 0.8);
+    float far = max(towers(turn, up, 520.0, 5.0) * 0.55, towers(turn, up, 290.0, 41.0) * 0.8);
     color = mix(color, skyline, far * 0.7 * smoothstep(-0.032, 0.004, direction.y));
   }
   if (stars > 0.0) {

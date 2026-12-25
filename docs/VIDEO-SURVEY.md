@@ -42,4 +42,4 @@ Tower and level counts are used for drawing only. `floors` in `data/buildings.js
 
 - Faces, the statue's likeness, portraits on posters and buses.
 - The white building with sports courts at 38–42 s: the University Building is visible behind it, so it lies east of the campus boundary and stays plain surroundings.
-- The two-storey glass building north of the avenue (1.8, 4.0, 52.8): it matches the excluded footprints `way/1067904831` and `way/1067904832`. It stays out until the owner decides.
+- The two-storey glass building north of the avenue (1.8, 4.0, 52.8): it matches the excluded footprints `way/1067904831` and `way/1067904832`. The owner approved adding it on 2026-12-25 (no number, no name). Before that: it stays out until the owner decides.

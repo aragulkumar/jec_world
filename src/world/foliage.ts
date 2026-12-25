@@ -122,7 +122,7 @@ export function campusTrees(campus: CampusData, buildings: BuildingView[]): Tree
     ...siteDetails.wetlands.flatMap((wetland) => wetland.polygons.map((polygon) => area(polygon[0], 3))),
     ...lines([...campus.boundary, campus.boundary[0]], 4),
   ]
-  // Entrance views and the chequered forecourt stay open.
+  // Entrance views and the university forecourt stay open.
   for (const building of buildings) {
     const entrance = entranceFrame(building)
     if (!entrance) continue

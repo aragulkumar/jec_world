@@ -5,6 +5,7 @@ import { Dock } from './Dock'
 import { VehiclePicker } from './drive/VehiclePicker'
 import { InfoIcon, PreviousIcon, SearchIcon, SoundOffIcon, SoundOnIcon } from './icons'
 import { ShareButton } from './ShareButton'
+import { TourCaption } from './TourCaption'
 
 interface HudProps {
   buildings: BuildingView[]
@@ -167,6 +168,8 @@ export function Hud(props: HudProps) {
           <span className="hint__touch">Joystick to walk · Drag the view to look</span>
         </div>
       )}
+
+      <TourCaption />
 
       {props.children}
 

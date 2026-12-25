@@ -97,7 +97,7 @@ pnpm test:data        # data tests and validator unit tests
 `pnpm dev`, `pnpm build` and `pnpm test` run `data:validate` automatically. A valid file prints a summary such as:
 
 ```text
-Validated data/buildings.json: 18 buildings (18 numbered, 8 blank names, 7 unknown floors, 0 photos)
+Validated data/buildings.json: 18 buildings (18 numbered, 7 blank names, 7 unknown floors, 0 photos)
 ```
 
 Validation checks include: root shape, allowed/unique numbers, forbidden 10/11/17, every generated footprint matched, excluded footprints absent, name/floor rules, photo metadata completeness, local path safety, file existence and duplicate photo paths.

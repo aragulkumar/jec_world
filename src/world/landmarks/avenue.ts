@@ -1,15 +1,15 @@
 /**
  * The avenue inside the main gate: two pale concrete carriageways, a raised grass median with
- * royal palms and striped kerbs, a low white wall with dark posts on the north and a fence before
- * the hedge on the south. The shorter palm median in front of the University block is built the
+ * royal palms and striped kerbs, a low white wall with dark posts on the north and a kerb with
+ * wild bushes on the south. The shorter palm median in front of the University block is built the
  * same way. Lines come from data/landmarks.json.
  */
 import type { LandmarkLine } from '../../contracts'
 import type { Vec2 } from '../../data/campus'
 import { landmarks, medianPalms } from '../../data/landmarks'
+import { noise } from '../foliage'
 import type { Mesher, Point } from './mesher'
 
-const CONCRETE = '#cbc8be'
 const GRASS = '#57853a'
 const TRUNK = '#b6ae9c'
 const SHAFT = '#739a44'
@@ -18,10 +18,9 @@ const FRONDS = ['#4b7a2c', '#5d8f35', '#6d9c3c']
 const UNDERSIDE = '#a9cf62'
 const WALL = '#e8e6de'
 const POST = '#34373b'
-const FENCE = '#33472e'
-// The screen's road side faces north, out of the sun, so it is painted lighter than it looks.
-const SCREEN = '#679455'
-const HEDGE_M = 1.7
+const VERGE_KERB = '#b4b1a9'
+const WILD = ['#4f7a30', '#618a34', '#3f6a2a', '#759a3c']
+const VERGE_KERB_M = 0.22
 
 const KERB_M = 0.26
 /** Stripe blocks in one repeat of the kerb texture are this long together. */
@@ -39,7 +38,7 @@ function axes([[ax, az], [bx, bz]]: Vec2[]) {
   return { length, along, aside: [-along[1], along[0]] as Vec2 }
 }
 
-/** The hedge fence stands on the road side of the hedge, far enough from the outer lane for a bus. */
+/** The hedge's kerb runs on the road side of the hedge, far enough from the outer lane for a bus. */
 function fenceLine(): Vec2[] {
   if (!main) return []
   const { aside } = axes(main.points)
@@ -142,7 +141,6 @@ function posts(points: Vec2[], spacing: number, post: (x: number, z: number) => 
 }
 
 export function buildAvenue(solid: Mesher, ground: Mesher, kerbs: Mesher, detail: boolean) {
-  for (const strip of carriageways()) ground.flat(strip, 0.2, CONCRETE)
   for (const line of medians) median(line, solid, ground, kerbs, detail)
 
   if (northWall) {
@@ -154,14 +152,21 @@ export function buildAvenue(solid: Mesher, ground: Mesher, kerbs: Mesher, detail
       (a, b) => solid.prism(wallRing(a, b, 0.24), 0, tall, WALL),
     )
   }
-  // The hedge fence: a dark green screen between posts, taller than the planting behind it.
-  posts(
-    fenceLine(),
-    detail ? 3 : 6,
-    (x, z) => solid.bar([x, 0, z], [x, HEDGE_M + 0.1, z], 0.12, FENCE),
-    (a, b) => {
-      solid.prism(wallRing(a, b, 0.08), 0.12, HEDGE_M, SCREEN)
-      solid.bar([a[0], HEDGE_M, a[1]], [b[0], HEDGE_M, b[1]], 0.07, FENCE)
-    },
-  )
+  // South of the avenue: a low kerb, and loose wild bushes of uneven size behind it.
+  const edge = fenceLine()
+  let bush = 0
+  edge.slice(1).forEach((b, i) => {
+    const a = edge[i]
+    solid.prism(wallRing(a, b, 0.22), 0, VERGE_KERB_M, VERGE_KERB)
+    const { length, along, aside } = axes([a, b])
+    for (let u = 0.6; u < length; u += detail ? 1.5 : 2.8) {
+      const [size, out] = [0.55 + noise(bush, 1, 71) * 0.8, 0.5 + noise(bush, 2, 71) * 1.3]
+      const [x, z] = [a[0] + along[0] * u + aside[0] * out, a[1] + along[1] * u + aside[1] * out]
+      const profile: Vec2[] = [[0.55, 0], [0.85, 0.55], [0.5, 1.15], [0, 1.4]]
+      solid.dome([x, 0.5 * size, z], 0.85 * size, 0.9 * size, () =>
+        solid.lathe(x, z, profile.map(([r, y]): Vec2 => [r * size, y * size]), detail ? 6 : 4, WILD[bush % WILD.length]),
+      )
+      bush += 1
+    }
+  })
 }

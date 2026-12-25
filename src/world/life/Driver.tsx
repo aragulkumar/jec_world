@@ -257,10 +257,24 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
     const over = [memory.pitch, 0.55, 0.8].find((pitch) => pitch >= memory.pitch && clearFraction(buses, head, aimFrom(pitch)) === 1) ?? 1.1
     memory.over += (over - memory.over) * (reduced ? 1 : 1 - Math.exp(-4 * elapsed))
     aimFrom(memory.over)
-    const free = Math.max(1.5, clearFraction(walls, head, eye) * boom - 0.6)
-    memory.boom = free < memory.boom ? free : memory.boom + (free - memory.boom) * Math.min(1, dt * 5)
-    camera.position.copy(head).lerp(eye, Math.min(1, memory.boom / boom))
+    // A building wall behind brings the camera closer to the vehicle's centre.
+    const share = (boom - 0.6) / boom
+    const flat = Math.cos(memory.over) * boom
+    const open = clearFraction(walls, head, eye)
+    const room = Math.max(0.3, Math.min(flat * share, open < 1 ? open * flat - 0.6 : Infinity))
+    memory.boom = room < memory.boom ? room : memory.boom + (room - memory.boom) * Math.min(1, dt * 5)
+    // With no room left the camera climbs, so that the vehicle stays in view below it, never around it.
+    const level = chase.aim + (eye.y - chase.aim) * share
+    const reach = VEHICLE_SPECS[fleet.kind].lengthM / 2 + 2.8
+    const near = Math.sqrt(Math.max(0, reach ** 2 - (level - chase.aim) ** 2))
+    camera.position.set(
+      state.x - Math.sin(yaw) * memory.boom,
+      memory.boom < near ? chase.aim + Math.sqrt(reach ** 2 - memory.boom ** 2) : level,
+      state.z + Math.cos(yaw) * memory.boom,
+    )
     camera.lookAt(head.x, head.y + 0.2, head.z)
+    // Tilted up a little when close, to keep the way ahead in the picture.
+    camera.rotateX(0.22 * Math.max(0, 1 - memory.boom / Math.max(near, 0.1)))
     camera.updateMatrixWorld()
     canopyView.active.value = 1
     canopyView.head.value.set(state.x, chase.aim, state.z)

@@ -3,6 +3,7 @@
  * mapped roads, and the openings in the compound wall. Shared by drawing and walk collision.
  */
 import type { BuildingView, CampusData, Vec2 } from '../data/campus'
+import { life } from '../data/life'
 import { siteDetails } from '../data/siteDetails'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M } from './config'
 import { noise } from './foliage'
@@ -20,6 +21,12 @@ export interface RoadFurniture {
   bins: Placement[]
   bushes: { x: number; z: number; scale: number; tint: number }[]
 }
+
+/** How near a parked vehicle of each kind nothing else may stand. */
+const PARKED_M: Record<string, number> = { bus: 6.5, car: 3.5, rickshaw: 2.5, motorbike: 1.8 }
+
+const parkedOn = (x: number, z: number) =>
+  life.parking.some((spot) => Math.hypot(spot.x - x, spot.z - z) < (PARKED_M[spot.kind] ?? 3.5))
 
 export function segmentDistance(x: number, z: number, [ax, az]: Vec2, [bx, bz]: Vec2): number {
   const [dx, dz] = [bx - ax, bz - az]
@@ -81,6 +88,7 @@ export function roadFurniture(campus: CampusData, buildings: BuildingView[]): Ro
   const posts = [...siteDetails.trees, ...siteDetails.lamps, ...siteDetails.gates, siteDetails.spawn]
   const free = (x: number, z: number, gap: number) =>
     openGround(campus, buildings, x, z, 2) &&
+    !parkedOn(x, z) &&
     roadClearance(campus, x, z) > 0.9 &&
     !posts.some((post) => Math.hypot(post.x - x, post.z - z) < gap) &&
     !benches.some((bench) => Math.hypot(bench.x - x, bench.z - z) < gap)

@@ -9,7 +9,7 @@ import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { landmarkSolids } from '../src/data/landmarks.ts'
 import { vehicleCircles, vehicleFits, VEHICLE_SPECS } from '../src/sim/vehicle.ts'
-import { inForecourt, inMultiPolygon, pointInRing, porticoForecourts, ringDistance, segmentDistance } from './site-geometry.mjs'
+import { inForecourt, inMultiPolygon, pointInRing, porchAreas, porticoForecourts, ringDistance, segmentDistance } from './site-geometry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT_PATH = resolve(ROOT, 'data/generated/life.json')
@@ -234,6 +234,8 @@ export function buildLife() {
   const next = random(SEED)
 
   const forecourts = porticoForecourts(campus, appearance)
+  const porches = porchAreas(campus, appearance)
+  const inPorch = (spot) => footprint(spot).some((p) => porches.some((porch) => inForecourt(p, porch)))
   const openAreas = [...campus.areas.filter((area) => area.kind === 'track'), ...details.wetlands]
   const world = {
     boundary: campus.boundary,
@@ -293,7 +295,7 @@ export function buildLife() {
   for (const spot of marks.life.parking) {
     const others = parking.flatMap(vehicleCircles)
     const clear = vehicleFits({ ...world, circles: [...world.circles, ...others] }, spot.kind, spot)
-    if (!clear || !footprint(spot).every((p) => offRoads(p, 0.15))) {
+    if (!clear || inPorch(spot) || !footprint(spot).every((p) => offRoads(p, 0.15))) {
       throw new Error(`The listed ${spot.kind} at ${spot.x}, ${spot.z} does not fit there`)
     }
     park(spot)
@@ -311,6 +313,7 @@ export function buildLife() {
         const samples = footprint(spot)
         // Stays near the road: scenery the viewer adds itself starts 6 m out.
         if (offset + spec.widthM / 2 > 5.8) break
+        if (inPorch(spot)) continue
         if (!samples.every((p) => offRoads(p, 0.15) && !nearBuilding(p, 1) && !forecourts.some((court) => inForecourt(p, court)))) continue
         if (samples.some((p) => reserved.some((ring) => pointInRing(p, ring)))) continue
         if (details.gates.some((gate) => Math.hypot(gate.x - spot.x, gate.z - spot.z) < 8 + spec.lengthM / 2)) continue

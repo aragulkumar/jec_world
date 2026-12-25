@@ -12,6 +12,19 @@ export function localX({ x, z, heading }: { x: number; z: number; heading: numbe
   return -(px - x) * Math.cos(heading) - (pz - z) * Math.sin(heading)
 }
 
+/** The gate's open concrete, in its own frame: metres beyond each end of it, behind and in front. */
+export const FORECOURT = { south: 4, north: 16, behind: 7, front: 42 }
+
+export function forecourtCorners(gate: { x: number; z: number; heading: number; widthM: number }): Vec2[] {
+  const [left, right] = [-gate.widthM / 2 - FORECOURT.south, gate.widthM / 2 + FORECOURT.north]
+  return [
+    toWorld(gate, left, -FORECOURT.behind),
+    toWorld(gate, right, -FORECOURT.behind),
+    toWorld(gate, right, FORECOURT.front),
+    toWorld(gate, left, FORECOURT.front),
+  ]
+}
+
 /** How far the iron leaves stand open: enough for a bus, still visible from outside. */
 const LEAF_OPEN = (75 * Math.PI) / 180
 
