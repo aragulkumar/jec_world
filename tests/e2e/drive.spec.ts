@@ -190,6 +190,7 @@ test('the vehicle picker offers five vehicles, before and during a drive', async
   await menu.click()
   await expect(menu).toHaveAttribute('aria-expanded', 'true')
   for (const kind of KINDS) await expect(page.getByTestId(`vehicle-${kind}`)).toBeVisible()
+  await expect(page.locator('.picker__list button')).toHaveCount(KINDS.length)
   await page.screenshot({ path: `${REPORT_DIR}/picker-desktop.jpg`, quality: 80 })
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('vehicle-car')).toHaveCount(0)
