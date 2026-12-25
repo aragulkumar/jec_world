@@ -7,7 +7,7 @@ import type { BuildingView, CampusData, Vec2 } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
 import { surroundings } from '../data/surroundings'
 import { entranceFrame, wallPoint } from './facade'
-import { onLandmark } from './landmarks/keepout'
+import { inClearing, onLandmark } from './landmarks/keepout'
 
 export interface Tree {
   x: number
@@ -155,6 +155,7 @@ export function campusTrees(campus: CampusData, buildings: BuildingView[]): Tree
       inRing(x, z, campus.boundary) &&
       !blocked(keepOut, x, z) &&
       !onLandmark(x, z, 4) &&
+      !inClearing(x, z) &&
       !posts.some(([px, pz, r]) => Math.abs(px - x) < r && Math.abs(pz - z) < r),
   )
   return campusCache
