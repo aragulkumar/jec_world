@@ -88,7 +88,7 @@ export function GroundLayers({ campus }: GroundLayersProps) {
   const materials = useMemo(
     () => ({
       grass: addGrain(standardMaterial(COLORS.grass), 0.45, grass),
-      park: addGrain(standardMaterial(COLORS.park), 0.45, grass),
+      park: addGrain(standardMaterial(COLORS.park, 0.9), 0.14, asphalt),
       track: addGrain(standardMaterial(COLORS.track, 0.9), 0.2, asphalt),
       service: addGrain(standardMaterial(COLORS.serviceRoad, 0.92), 0.22, asphalt),
       footway: addGrain(standardMaterial(COLORS.footway, 0.95), 0.2, asphalt),

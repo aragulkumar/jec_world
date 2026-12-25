@@ -8,6 +8,7 @@ import { appearance } from '../data/appearance'
 import { entranceFrame, wallPoint } from './facade'
 import { flatGeometry } from './geometry'
 import { Instances } from './Instances'
+import { isPlazaLamp } from './landmarks/plaza'
 import { useDisposable, type InstanceSetup } from './resources'
 import { Streets } from './Streets'
 import { Vegetation } from './Vegetation'
@@ -28,7 +29,7 @@ function glowTexture(): THREE.CanvasTexture {
 }
 
 /** Lamps glow with sprites and ground pools after dark; there are no per-lamp lights. */
-function Lamps({ lighting }: { lighting: Lighting }) {
+function Lamps({ campus, lighting }: { campus: CampusData; lighting: Lighting }) {
   const resources = useDisposable(
     useMemo(() => {
       const map = glowTexture()
@@ -57,9 +58,11 @@ function Lamps({ lighting }: { lighting: Lighting }) {
   const items = useMemo(
     () => ({
       posts: siteDetails.lamps.map((lamp): InstanceSetup => ({ position: [lamp.x, 0, lamp.z] })),
+      // Beside the plaza the landmarks draw two-arm heads instead.
+      heads: siteDetails.lamps.filter((lamp) => !isPlazaLamp(campus, lamp)).map((lamp): InstanceSetup => ({ position: [lamp.x, 0, lamp.z] })),
       pools: siteDetails.lamps.map((lamp): InstanceSetup => ({ position: [lamp.x, 0.34, lamp.z] })),
     }),
-    [],
+    [campus],
   )
   const glowing = lighting !== 'day'
   resources.lens.emissive.set(glowing ? '#ffcf7a' : '#000000')
@@ -69,7 +72,7 @@ function Lamps({ lighting }: { lighting: Lighting }) {
   return (
     <group name="lamps">
       <Instances name="lamp-posts" items={items.posts} geometry={resources.post} material={resources.metal} />
-      <Instances name="lamp-heads" items={items.posts} geometry={resources.head} material={resources.lens} />
+      <Instances name="lamp-heads" items={items.heads} geometry={resources.head} material={resources.lens} />
       {glowing && items.pools.length > 0 && (
         <>
           <Instances name="lamp-pools" items={items.pools} geometry={resources.pool} material={resources.light} />
@@ -182,7 +185,7 @@ export function Scenery({ campus, buildings, lighting, quality }: SceneryProps) 
       <Forecourt campus={campus} buildings={buildings} />
       <Vegetation campus={campus} buildings={buildings} quality={quality} />
       <Streets campus={campus} buildings={buildings} quality={quality} />
-      <Lamps lighting={lighting} />
+      <Lamps campus={campus} lighting={lighting} />
     </>
   )
 }
