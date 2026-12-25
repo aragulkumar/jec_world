@@ -51,7 +51,8 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
   origin.current = from
   const car = useRef<{ fleet: FleetVehicle; state: VehicleState } | null>(null)
   const keys = useRef(new Set<string>())
-  const view = useRef({ yaw: 0, look: 0, pitch: 0.24, boom: 0, last: 0, looked: 0, speed: 0 })
+  // `over` is the pitch in use, raised above `pitch` while a bus is in the way.
+  const view = useRef({ yaw: 0, look: 0, pitch: 0.24, over: 0.24, boom: 0, last: 0, looked: 0, speed: 0 })
   // Set while a brake pedal that stopped a forward-moving vehicle is still held down.
   const holding = useRef(false)
   const pool = useRef<THREE.Mesh>(null)
@@ -67,7 +68,7 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
     store.driving = fleet
     store.exit = null
     holding.current = false
-    Object.assign(view.current, { yaw: fleet.heading, look: 0, pitch: 0.24, boom: CHASE[fleet.kind].boom, speed: 0 })
+    Object.assign(view.current, { yaw: fleet.heading, look: 0, pitch: 0.24, over: 0.24, boom: CHASE[fleet.kind].boom, speed: 0 })
     invalidate()
   }, [drive.request, invalidate, store])
 
@@ -247,8 +248,15 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
     const yaw = memory.yaw + memory.look
     const { head, eye } = scratch
     head.set(state.x, chase.aim, state.z)
-    const flat = Math.cos(memory.pitch) * boom
-    eye.set(state.x - Math.sin(yaw) * flat, chase.aim + 0.4 + Math.sin(memory.pitch) * boom, state.z + Math.cos(yaw) * flat)
+    const aimFrom = (pitch: number) => {
+      const flat = Math.cos(pitch) * boom
+      return eye.set(state.x - Math.sin(yaw) * flat, chase.aim + 0.4 + Math.sin(pitch) * boom, state.z + Math.cos(yaw) * flat)
+    }
+    // A bus behind would swallow the camera: climb until it can be seen over.
+    const buses = store.busWalls()
+    const over = [memory.pitch, 0.55, 0.8].find((pitch) => pitch >= memory.pitch && clearFraction(buses, head, aimFrom(pitch)) === 1) ?? 1.1
+    memory.over += (over - memory.over) * (reduced ? 1 : 1 - Math.exp(-4 * elapsed))
+    aimFrom(memory.over)
     const free = Math.max(1.5, clearFraction(walls, head, eye) * boom - 0.6)
     memory.boom = free < memory.boom ? free : memory.boom + (free - memory.boom) * Math.min(1, dt * 5)
     camera.position.copy(head).lerp(eye, Math.min(1, memory.boom / boom))

@@ -316,7 +316,8 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     head.set(x, HEAD_M, z)
     const flat = Math.cos(walk.pitch) * BOOM_M
     eye.set(x - Math.sin(walk.yaw) * flat, HEAD_M + Math.sin(walk.pitch) * BOOM_M, z + Math.cos(walk.yaw) * flat)
-    const free = Math.max(0.8, clearFraction(walls, head, eye) * BOOM_M - 0.5)
+    const open = Math.min(clearFraction(walls, head, eye), clearFraction(life.busWalls(), head, eye))
+    const free = Math.max(0.8, open * BOOM_M - 0.5)
     walk.boom = free < walk.boom ? free : walk.boom + (free - walk.boom) * Math.min(1, dt * 5)
     camera.position.copy(head).lerp(eye, walk.boom / BOOM_M)
     camera.position.y = Math.max(0.7, camera.position.y)

@@ -12,6 +12,7 @@ import { createTraffic } from '../../sim/traffic'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
 import { ROAD_LAYER_Y } from '../config'
 import { facadeFor } from '../facade'
+import type { Wall } from '../walkCamera'
 import { campusTrees } from '../foliage'
 import { furnitureObstacles } from '../furniture'
 import { surfaceY } from './surface'
@@ -93,6 +94,10 @@ export interface LifeStore {
   people: readonly CrowdPerson[]
   /** moves everyone who moves by themselves */
   step: (dt: number) => void
+  /** the sides of the buses, which the cameras must see over or stay in front of */
+  busWalls: () => Wall[]
+  /** true once a test has taken traffic and people away */
+  quiet: boolean
   /** true when a person is inside the vehicle or just ahead of the way it is moving */
   personAhead: (body: VehicleBody) => boolean
 }
@@ -134,7 +139,29 @@ export function createLifeStore(campus: CampusData, buildings: BuildingView[]): 
     driving: null,
     player: null,
     people: crowd.people,
+    quiet: false,
+    busWalls() {
+      const walls: Wall[] = []
+      for (const bus of [...fleet, ...(store.quiet ? [] : traffic)]) {
+        if (bus.kind !== 'bus' || bus === store.driving) continue
+        const { lengthM, widthM, heightM } = VEHICLE_SPECS.bus
+        const [fx, fz] = [Math.sin(bus.heading) * (lengthM / 2), -Math.cos(bus.heading) * (lengthM / 2)]
+        const [sx, sz] = [Math.cos(bus.heading) * (widthM / 2), Math.sin(bus.heading) * (widthM / 2)]
+        const corners = [
+          [bus.x + fx + sx, bus.z + fz + sz],
+          [bus.x + fx - sx, bus.z + fz - sz],
+          [bus.x - fx - sx, bus.z - fz - sz],
+          [bus.x - fx + sx, bus.z - fz + sz],
+        ]
+        corners.forEach(([ax, az], index) => {
+          const [bx, bz] = corners[(index + 1) % 4]
+          walls.push({ ax, az, bx, bz, height: heightM })
+        })
+      }
+      return walls
+    },
     step(dt) {
+      if (store.quiet) return
       const player = store.player ?? undefined
       // Traffic heeds the player's vehicle, any vehicle left on a road, and people.
       const onRoad = fleet.filter((vehicle) => vehicle === store.driving || surfaceY(vehicle.x, vehicle.z) >= ROAD_LAYER_Y.service)
@@ -149,7 +176,7 @@ export function createLifeStore(campus: CampusData, buildings: BuildingView[]): 
       const clear = 0.5 + (body.speed * body.speed) / (2 * spec.brake * 0.6)
       const front = spec.lengthM / 2 + (body.speed >= 0 ? clear : 0.3)
       const back = spec.lengthM / 2 + (body.speed < 0 ? clear : 0.3)
-      return store.people.some((person) => {
+      return !store.quiet && store.people.some((person) => {
         const [dx, dz] = [person.x - body.x, person.z - body.z]
         const along = dx * fx + dz * fz
         const across = Math.abs(dx * -fz + dz * fx)
@@ -160,7 +187,7 @@ export function createLifeStore(campus: CampusData, buildings: BuildingView[]): 
     worldWithVehicles(except) {
       world.circles.length = base.circles.length
       for (const vehicle of fleet) if (vehicle.id !== except) world.circles.push(...vehicleCircles(vehicle))
-      for (const vehicle of traffic) world.circles.push(...vehicleCircles(vehicle))
+      if (!store.quiet) for (const vehicle of traffic) world.circles.push(...vehicleCircles(vehicle))
       return world
     },
     summon(kind, point) {
