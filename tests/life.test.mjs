@@ -129,7 +129,7 @@ test('campus traffic lanes are clear of the landmarks, even for a bus', () => {
 
 test('vehicles stand where the video shows them', () => {
   const of = (kind) => life.parking.filter((spot) => spot.kind === kind)
-  const wall = landmarks.lines.find((line) => line.id === 'avenue-north-wall').points
+  const wall = landmarks.lines.find((line) => line.id === 'avenue-north-wall-east').points
   const wallZ = (x) => wall[0][1] + ((x - wall[0][0]) / (wall[1][0] - wall[0][0])) * (wall[1][1] - wall[0][1])
   const onGround = of('bus').filter((spot) => spot.x > 220 && spot.x < 310 && spot.z > -25 && spot.z < wallZ(spot.x))
   assert.equal(onGround.length, 8)

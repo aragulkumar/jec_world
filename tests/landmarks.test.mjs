@@ -71,7 +71,7 @@ test('the solid landmarks cannot be walked into', () => {
     const ahead = [Math.sin(item.heading), -Math.cos(item.heading)]
     assert.ok(!walks(add([item.x, item.z], ahead, item.depthM / 2 + 1.5), [item.x, item.z]), id)
   }
-  for (const id of ['sight-wall', 'avenue-north-wall']) {
+  for (const id of ['sight-wall', 'avenue-north-wall', 'avenue-north-wall-east']) {
     const [a, b] = landmarks.lines.find((line) => line.id === id).points
     const [from, to] = across([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [b[0] - a[0], b[1] - a[1]], 1.5)
     assert.ok(!walks(from, to), id)
