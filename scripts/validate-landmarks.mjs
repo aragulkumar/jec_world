@@ -12,7 +12,8 @@ const read = (path) => JSON.parse(readFileSync(resolve(ROOT, path), 'utf8'))
 const SURFACE_KINDS = new Set(['turf', 'path', 'concrete', 'clay', 'gravel', 'earth', 'cricket', 'sports-turf'])
 const STRUCTURE_KINDS = new Set(['gate', 'letters', 'platform', 'flagpole', 'obelisk', 'pavilion', 'channel', 'shed', 'net', 'goal'])
 const LINE_KINDS = new Set(['net-fence', 'mesh-fence', 'white-wall', 'post-wall', 'palm-median'])
-const VEHICLE_KINDS = new Set(['car', 'bicycle', 'motorbike', 'rickshaw', 'bus'])
+/** What may stand inside the campus: the owner's rule of 2026-12-26. */
+const PARKED_KINDS = new Set(['car', 'bus'])
 /** The hand-drawn OSM boundary and the video agree only to a few metres. */
 export const BOUNDARY_SLACK_M = 4
 /** Width of a campus service road, as the life generator drives it. */
@@ -73,8 +74,8 @@ function checkLife(life, campus, checkGround, errors) {
     else checkGround(`walk ${index}`, samples(walk, false), 0)
   })
   life.parking.forEach((spot, index) => {
-    if (!VEHICLE_KINDS.has(spot.kind) || ![spot.x, spot.z, spot.heading].every(Number.isFinite)) {
-      errors.push(`parking ${index}: needs a known vehicle kind, x, z and heading`)
+    if (!PARKED_KINDS.has(spot.kind) || ![spot.x, spot.z, spot.heading].every(Number.isFinite)) {
+      errors.push(`parking ${index}: only a car or a bus may be parked inside, with x, z and heading`)
     } else checkGround(`parking ${index}`, [[spot.x, spot.z]], 0)
   })
   life.gatherings.forEach((group, index) => {

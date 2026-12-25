@@ -48,7 +48,9 @@ test('the validator rejects broken landmark data', () => {
   assert.match(broken((file, byId) => Object.assign(byId['globe-obelisk'], { x, z })), /overlaps building/)
   assert.match(broken((file, byId) => (byId['globe-obelisk'].widthM = 400)), /width and depth/)
   assert.match(broken((file, byId) => (byId['main-gate'].openings[0][1] -= 4)), /not on a mapped entry road/)
-  assert.match(broken((file) => (file.life.parking[0].kind = 'tractor')), /known vehicle kind/)
+  for (const kind of ['tractor', 'motorbike', 'bicycle', 'rickshaw']) {
+    assert.match(broken((file) => (file.life.parking[0].kind = kind)), /only a car or a bus/)
+  }
   assert.match(broken((file) => file.life.replacedFootways.push('way/1')), /not a mapped campus footway/)
 })
 
