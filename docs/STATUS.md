@@ -31,7 +31,7 @@ The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built 
 | Football turf, clay courts, nets, cricket ground, palm avenue | Merged; colour corrections open |
 | Waving flags and fountain jets | Merged |
 | Opening flight and "Fly over" tour of the video's shots | Merged; the interface fades out during the tour and place names appear |
-| Pale concrete roads and gate forecourt | Merged; generated trees on the forecourt still to be removed |
+| Pale concrete roads, clear gate forecourt, bare earth under the bus parking | Merged |
 | University Building as in the video | Merged; sides not visible in the video stay a guess |
 | Two-storey glass building north of the entrance road (owner decision, no number or name) | Merged; hidden sides are a guess, and the avenue wall still crosses its doorway |
 | Pink blocks 3, 4, 6, 7 and white blocks 12, 16 as in the video | Merged; Building 2 is not visible in the video and is drawn like its neighbours, marked estimated |

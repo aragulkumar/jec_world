@@ -72,7 +72,8 @@
     {"id": "sight-wall", "kind": "white-wall", "points": [[-66.5, 156.8], [-31.3, 164.7]], "heightM": 4},
     {"id": "avenue-median", "kind": "palm-median", "points": [[190.5, 18.1], [318.5, 42.2]], "heightM": 0.25, "widthM": 5.5, "spacingM": 5},
     {"id": "approach-median", "kind": "palm-median", "points": [[-19.4, 299.3], [28.8, 310.5]], "heightM": 0.2, "widthM": 1.2, "spacingM": 9},
-    {"id": "avenue-north-wall", "kind": "post-wall", "points": [[186, 3.4], [322, 28.6]], "heightM": 0.9}
+    {"id": "avenue-north-wall", "kind": "post-wall", "points": [[186, 3.4], [206.9, 7.3]], "heightM": 0.9},
+    {"id": "avenue-north-wall-east", "kind": "post-wall", "points": [[211.5, 8.1], [322, 28.6]], "heightM": 0.9}
   ],
   "clearings": [
     [[315, 60.6], [326.2, 10.8], [374, 21.7], [362.7, 71.4]],

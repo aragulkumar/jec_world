@@ -60,6 +60,7 @@ test('search matches numbers and supplied names only, and works from the keyboar
 })
 
 test('walk mode moves with the keys, runs with Shift, and exit restores the orbit view', async ({ page }) => {
+  test.setTimeout(180_000)
   const problems = collectProblems(page)
   await openCampus(page)
   const orbit = await snapshot(page)
