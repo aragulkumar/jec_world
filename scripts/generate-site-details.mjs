@@ -10,7 +10,7 @@ import { XMLParser } from 'fast-xml-parser'
 import polygonClipping from 'polygon-clipping'
 import proj4 from 'proj4'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M, TRACK_LINE_WIDTH_M } from '../src/world/config.ts'
-import { CLEARANCE, inForecourt, obstruction, pointInRing, porticoForecourts, signedArea } from './site-geometry.mjs'
+import { CLEARANCE, inForecourt, lineDistance, obstruction, pointInRing, porticoForecourts, signedArea } from './site-geometry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT_PATH = resolve(ROOT, 'data/generated/site-details.json')
@@ -103,9 +103,17 @@ export function buildSiteDetails() {
   const inApproach = (point) =>
     porticos.some((item) => inForecourt(point, item) || inForecourt(point, { ...item, width: 18, depth: 60 }))
 
+  // Nothing grows where the video shows people walking, standing in groups or parking.
+  const { life } = JSON.parse(readFileSync(resolve(ROOT, 'data/landmarks.json'), 'utf8'))
+  const inUse = (point) =>
+    life.parking.some((spot) => Math.hypot(point[0] - spot.x, point[1] - spot.z) < (spot.kind === 'bus' ? 6.5 : 3)) ||
+    life.gatherings.some((group) => Math.hypot(point[0] - group.x, point[1] - group.z) < 2.6) ||
+    life.walks.some((walk) => lineDistance(point, walk) < 1.6)
+
   const clear = (point, kind) =>
     obstruction(campus, roadWidth, wetlands, point, CLEARANCE[kind]) === null &&
     !inApproach(point) &&
+    !inUse(point) &&
     !gates.some((gate) => Math.hypot(point[0] - gate.x, point[1] - gate.z) < 8)
   const spaced = (list, [x, z], gap) => list.every((item) => Math.hypot(item.x - x, item.z - z) >= gap)
 
