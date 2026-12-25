@@ -80,6 +80,13 @@ export const openWallRings = campus.buildings
 
 export const buildingRings = campus.buildings.flatMap((building) => building.polygons.flat())
 export const distanceToBuildings = (point: Point) => Math.min(...buildingRings.map((ring) => ringDistance(point, ring)))
+/** Distance to the walls of the building with this number. */
+export function distanceToBuilding(point: Point, number: number): number {
+  const records = read('data/buildings.json').buildings as { number: number; osm_id: string }[]
+  const id = records.find((record) => record.number === number)!.osm_id
+  const rings = campus.buildings.find((building) => building.id === id)!.polygons.flat()
+  return Math.min(...rings.map((ring) => ringDistance(point, ring)))
+}
 export const distanceToBoundary = (point: Point) => ringDistance(point, campus.boundary)
 
 /**

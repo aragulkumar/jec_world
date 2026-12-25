@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import type { EvidenceLevel } from '../contracts'
 import { appearance } from '../data/appearance'
 import { photoUrl, type BuildingView } from '../data/campus'
 import { CloseIcon } from './icons'
@@ -14,10 +15,12 @@ interface BuildingDetailsProps {
   children?: ReactNode
 }
 
+const EVIDENCE_LABEL: Record<EvidenceLevel, string> = { photo: 'Based on photo', video: 'Based on video', estimated: 'Estimated' }
+
 export function BuildingDetails({ building, onClose, onOpenPhoto, onWalk, children }: BuildingDetailsProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const photos = building.record.photos ?? []
-  const basedOnPhoto = appearance.buildings[building.id]?.evidence === 'photo'
+  const evidence = appearance.buildings[building.id]?.evidence ?? 'estimated'
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true })
@@ -60,7 +63,7 @@ export function BuildingDetails({ building, onClose, onOpenPhoto, onWalk, childr
           <div>
             <dt>Appearance</dt>
             <dd data-testid="details-appearance">
-              <span className={basedOnPhoto ? 'tag' : 'tag tag--estimated'}>{basedOnPhoto ? 'Based on photo' : 'Estimated'}</span>
+              <span className={evidence === 'estimated' ? 'tag tag--estimated' : 'tag'}>{EVIDENCE_LABEL[evidence]}</span>
             </dd>
           </div>
         </dl>

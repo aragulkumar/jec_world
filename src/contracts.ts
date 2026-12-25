@@ -116,6 +116,8 @@ export interface FlightRequest { kind: 'opening' | 'tour'; token: number }
 
 /* ---- data/appearance.json ---- */
 export type EvidenceLevel = 'photo' | 'video' | 'estimated'
+/** Compass side of a building; the campus grid is turned about 12 degrees from grid north. */
+export type Facing = 'N' | 'E' | 'S' | 'W'
 export interface FacadeStyle {
   wall: string
   trim: string
@@ -126,6 +128,36 @@ export interface FacadeStyle {
   arched: boolean
   pilasters: boolean
   finials: boolean
+  /** arcade blocks: pilasters, side walls of towers, and the back of the block */
+  pilaster?: string
+  side?: string
+  rear?: string
+}
+/** Equal bays of an arcade front. Runs are listed left to right as seen from outside. */
+export interface ArcadeRun {
+  bays: number
+  /** one level taller than the rest and as deep as the block */
+  tower?: 'gable' | 'flat'
+  /** bay with a doorway on the ground, counted from 0 at the left of the run */
+  door?: number
+}
+export interface ArcadeEnd {
+  wall: string
+  /** paired arches on every level beside the front corner */
+  arches: boolean
+}
+/** The pattern shared by most teaching blocks: paired round arches between pilasters, with taller towers. */
+export interface ArcadeLook {
+  front: Facing
+  runs: ArcadeRun[]
+  /** onion-shaped turrets on the parapet above each pilaster between the towers */
+  finials: boolean
+  left: ArcadeEnd
+  right: ArcadeEnd
+  /** what opens in the side walls of the towers, above the main roof */
+  towerSides: 'arches' | 'door'
+  /** one-storey porch in the middle of the front */
+  porch?: { bays: number; depthM: number; sign?: string }
 }
 export interface BuildingAppearance {
   style: string
@@ -133,7 +165,15 @@ export interface BuildingAppearance {
   /** private reference photo ids, empty when estimated */
   photos: string[]
   /** entrance portico with pediment on the longest wall facing this compass direction */
-  portico?: { facing: 'N' | 'E' | 'S' | 'W'; sign?: string }
+  portico?: { facing: Facing; sign?: string }
+  /** seconds in the owner's video where the look was read, see docs/VIDEO-SURVEY.md */
+  seenAt?: number[]
+  /** levels and floor-to-floor height used for drawing only; never a confirmed floor count */
+  levels?: number
+  levelM?: number
+  /** top of the highest drawn part above ground, for labels and camera framing */
+  topM?: number
+  arcade?: ArcadeLook
 }
 export interface AppearanceFile {
   styles: Record<string, FacadeStyle>

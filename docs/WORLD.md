@@ -22,7 +22,7 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 
 | Part | What it does |
 | --- | --- |
-| Facades | Procedural arched windows, concrete sunshades, pilasters, floor bands, plinths, parapets, finials, porticos, estimated doors and roof stair heads, driven by `data/appearance.json` (see [`APPEARANCE.md`](APPEARANCE.md)). |
+| Facades | Buildings seen in the owner's video have their own builders in `src/world/buildings/` (see [Buildings](#buildings)); the others share a generic look in `facade.ts`. Data: `data/appearance.json` ([`APPEARANCE.md`](APPEARANCE.md)). |
 | Scenery | Lamps, gates and wetland from `data/generated/site-details.json`, built by `scripts/generate-site-details.mjs`. |
 | Planting | `src/world/Vegetation.tsx`: site trees and shrubs, further trees from a fixed seed (`foliage.ts`), woods outside. Each has a cheap distant form; those near the walker or a close orbit view are swapped for trunks with limbs and leaf-card crowns, with flowering bushes and grass tufts. |
 | Streets | `src/world/Streets.tsx`: dashed centre line, raised yellow and black kerbs, a compound wall along the boundary with closed grille gates where roads meet it, benches and bins (`furniture.ts`, solid in walk mode). |
@@ -35,6 +35,17 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 | Parking, traffic and crowd | A drivable vehicle on every parking spot, ten self-driving vehicles (`src/sim/traffic.ts`) and about 80 students (`src/sim/crowd.ts`), all invented. Vehicles and people are drawn in full near the camera and simplified further off, within a triangle budget on low quality. A stuck traffic vehicle is only moved where nobody can see it. |
 | Camera | Orbit controls, fly-to the selected building, framing that stays clear of open panels. |
 | Diagnostics | `?debug` exposes camera, draw counts, mode, walk and drive status, and positions of vehicles, traffic and people with what that layer drew. |
+
+## Buildings
+
+`facadeFor(building, fine)` in `src/world/facade.ts` returns one mesh per building plus its finials, signs and walk-mode obstacles. `fine` is on for high detail and only adds roundness.
+
+- **Walls** are plain panels. `buildings/facadeMaterial.ts` draws the openings in the fragment shader from the library in `buildings/openings.ts`: it follows the view line through the wall, so arches and windows are real recesses with jambs, ledges, a corridor with doors behind, their own sun patches and lamp light after dark. An opening costs no triangles, and the pattern is filtered by pixel size, so distant walls do not flicker.
+- **`buildings/solid.ts`** collects panels, boxes, gables and columns. Each vertex carries its place on the wall, the bay width and the opening's number, plus how weathered the surface is.
+- **`buildings/arcade.ts`** builds the teaching blocks from `arcade` in the data: runs of bays listed left to right as seen from outside, towers one level taller and as deep as the block, gables, porch, end walls. The backs are drawn like the one back that the video shows (building 15, east side).
+- `topM` in the data is the top of the highest part. It places the label and frames the camera.
+
+To compare with a frame of the video, render the model from the same place and look at both side by side.
 
 ## Coordinates and layers
 
