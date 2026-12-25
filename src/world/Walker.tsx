@@ -19,6 +19,14 @@ const HEAD_M = 1.6
 const LOOK_YAW = 0.0055
 const LOOK_PITCH = 0.004
 const STATUS_MS = 200
+/** Longest stretch of held input applied in one frame, so a stalled tab cannot fling the walker. */
+const MAX_STEP_S = 1
+
+/** A movement key: `from` is when it went down (null once released), `owed` is time not yet walked. */
+interface Held {
+  from: number | null
+  owed: number
+}
 
 const KEYS: Record<string, [number, number]> = {
   KeyW: [0, 1],
@@ -76,7 +84,10 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     last: 0,
     moved: true,
   })
-  const keys = useRef(new Set<string>())
+  // Input is measured in time held, not sampled per frame: slow devices neither lose a short tap
+  // nor walk in slow motion.
+  const keys = useRef(new Map<string, Held>())
+  const stickSince = useRef<number | null>(null)
 
   useEffect(() => {
     const walk = state.current
@@ -111,13 +122,22 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     const keyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
       const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, dialog, [contenteditable], #building-directory')) return
+      if (target instanceof Element && target.closest('input, textarea, select, dialog, [contenteditable], #building-directory'))
+        return
       if (!(event.code in KEYS) && !event.code.startsWith('Shift')) return
       if (event.code.startsWith('Arrow')) event.preventDefault()
-      pressed.add(event.code)
+      const held = pressed.get(event.code)
+      if (!held) pressed.set(event.code, { from: event.timeStamp, owed: 0 })
+      else held.from ??= event.timeStamp
       invalidate()
     }
-    const keyUp = (event: KeyboardEvent) => pressed.delete(event.code)
+    const keyUp = (event: KeyboardEvent) => {
+      const held = pressed.get(event.code)
+      if (held?.from == null) return
+      held.owed += Math.max(0, event.timeStamp - Math.max(held.from, state.current.last))
+      held.from = null
+      invalidate()
+    }
     const blur = () => pressed.clear()
     const down = (event: PointerEvent) => {
       if (look) return
@@ -151,6 +171,8 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     const poll = (now: number) => {
       request = requestAnimationFrame(poll)
       const input = walkInput.current
+      if (input.moveX || input.moveY) stickSince.current ??= now
+      else stickSince.current = null
       if (pressed.size || input.moveX || input.moveY || input.lookDX || input.lookDY) invalidate()
       const walk = state.current
       if (walk.moved && now - reported >= STATUS_MS) {
@@ -184,7 +206,8 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     const walk = state.current
     const now = performance.now()
     // Own clock: the shared one reports the whole idle gap on the first frame after a pause.
-    const dt = Math.min(0.1, walk.last ? (now - walk.last) / 1000 : 0.016)
+    const previous = walk.last
+    const dt = Math.min(0.1, previous ? (now - previous) / 1000 : 0.016)
     walk.last = now
 
     const input = walkInput.current
@@ -193,13 +216,33 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     input.lookDX = 0
     input.lookDY = 0
 
-    let moveX = input.moveX
-    let moveY = input.moveY
-    for (const code of keys.current) {
-      moveX += KEYS[code]?.[0] ?? 0
-      moveY += KEYS[code]?.[1] ?? 0
+    /** Seconds of movement an input held since `from` contributes to this frame. */
+    const since = (from: number) => Math.max(0, now - Math.max(from, previous)) / 1000
+    let time = 0
+    let sumX = 0
+    let sumY = 0
+    let run = input.run
+    for (const [code, held] of keys.current) {
+      const seconds = Math.min(MAX_STEP_S, held.owed / 1000 + (held.from === null ? 0 : since(held.from)))
+      held.owed = 0
+      if (held.from === null) keys.current.delete(code)
+      const axis = KEYS[code]
+      if (!axis) {
+        run = true // Shift
+        continue
+      }
+      time = Math.max(time, seconds)
+      sumX += axis[0] * seconds
+      sumY += axis[1] * seconds
     }
-    const run = input.run || keys.current.has('ShiftLeft') || keys.current.has('ShiftRight')
+    if (input.moveX || input.moveY) {
+      const seconds = Math.min(MAX_STEP_S, stickSince.current === null ? dt : since(stickSince.current))
+      time = Math.max(time, seconds)
+      sumX += input.moveX * seconds
+      sumY += input.moveY * seconds
+    }
+    const moveX = time > 0 ? sumX / time : 0
+    const moveY = time > 0 ? sumY / time : 0
     const strength = Math.min(1, Math.hypot(moveX, moveY))
     let travelled = 0
 
@@ -209,7 +252,7 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
       const dx = sin * moveY + cos * moveX
       const dz = -cos * moveY + sin * moveX
       const length = Math.hypot(dx, dz) || 1
-      const step = (run ? RUN_SPEED : WALK_SPEED) * strength * dt
+      const step = (run ? RUN_SPEED : WALK_SPEED) * strength * time
       // Short sub-steps keep slow devices from skipping past thin posts and corners.
       const pieces = Math.max(1, Math.ceil(step / 0.3))
       let next = walk.position
@@ -220,6 +263,7 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
       walk.position = next
       walk.heading += turn(walk.heading, Math.atan2(dx, -dz)) * Math.min(1, dt * 12)
       walk.moved = true
+      runtimeState.walk = { position: [next[0], next[1]], heading: walk.heading }
     }
 
     walk.stride += travelled * (run ? 1.7 : 2.6)
