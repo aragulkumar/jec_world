@@ -717,7 +717,7 @@ button.map-label {
 .readout {
   position: absolute;
   z-index: 3;
-  top: var(--pad);
+  top: calc(var(--pad) + 64px);
   left: 50%;
   display: flex;
   align-items: center;
@@ -1181,7 +1181,11 @@ button.map-label {
   }
 
   .app[data-details] .walk-here,
-  .app[data-directory] .walk-here {
+  .app[data-directory] .walk-here,
+  .app[data-details] .joystick,
+  .app[data-directory] .joystick,
+  .app[data-details] .walk__buttons,
+  .app[data-directory] .walk__buttons {
     display: none;
   }
 }
@@ -1205,6 +1209,11 @@ button.map-label {
     padding-top: 4px;
   }
 
+  .app[data-details] .walk__buttons,
+  .app[data-directory] .walk__buttons {
+    display: none;
+  }
+
   .walk-here {
     right: auto;
     left: max(var(--pad), env(safe-area-inset-left));
@@ -1216,7 +1225,7 @@ button.map-label {
   }
 
   .readout {
-    top: calc(var(--pad) + 100px);
+    top: calc(var(--pad) + 60px);
     left: max(var(--pad), env(safe-area-inset-left));
     width: max-content;
     max-width: 380px;

@@ -3,6 +3,7 @@ import { Component, type ReactNode } from 'react'
 interface Props {
   fallback: ReactNode
   children: ReactNode
+  onFail?: () => void
 }
 
 export class ErrorBoundary extends Component<Props, { failed: boolean }> {
@@ -10,6 +11,10 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
 
   static getDerivedStateFromError() {
     return { failed: true }
+  }
+
+  componentDidCatch() {
+    this.props.onFail?.()
   }
 
   render() {

@@ -10,6 +10,8 @@ interface HudProps {
   selectedId: string | null
   onSelect: (id: string, trigger: HTMLElement) => void
   walking: boolean
+  /** false without a working 3D view */
+  canWalk: boolean
   onWalk: () => void
   onWholeCampus: () => void
   lighting: Lighting
@@ -113,7 +115,7 @@ export function Hud(props: HudProps) {
         </div>
       )}
 
-      {!walking && (
+      {!walking && props.canWalk && (
         <button type="button" className="walk-here" onClick={props.onWalk} data-testid="mode-walk">
           Walk here
         </button>

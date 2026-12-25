@@ -54,6 +54,9 @@ export function App() {
   const [webgl] = useState(hasWebGL)
   const [sceneReady, setSceneReady] = useState(false)
   const [contextLost, setContextLost] = useState(false)
+  const [sceneFailed, setSceneFailed] = useState(false)
+  // Walking needs a working 3D view.
+  const canWalk = webgl && !contextLost && !sceneFailed
   const [photoIndex, setPhotoIndex] = useState<number | null>(null)
   const labelElements = useRef<Map<string, HTMLButtonElement>>(new Map())
   const walkInput = useRef<WalkInput>({ moveX: 0, moveY: 0, run: false, lookDX: 0, lookDY: 0 })
@@ -118,6 +121,10 @@ export function App() {
   )
 
   useEffect(() => {
+    if (!canWalk) changeMode('orbit')
+  }, [canWalk, changeMode])
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       // Native modal dialogs handle their own keys.
       if (event.defaultPrevented || document.querySelector('dialog[open]')) return
@@ -144,7 +151,7 @@ export function App() {
     <main className="app" data-lighting={lighting} data-mode={mode} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
       <div className="stage">
         {webgl ? (
-          <ErrorBoundary fallback={NO_3D}>
+          <ErrorBoundary fallback={NO_3D} onFail={() => setSceneFailed(true)}>
             <Suspense fallback={null}>
               <SceneView
                 campus={campus}
@@ -176,6 +183,7 @@ export function App() {
         selectedId={selectedId}
         onSelect={select}
         walking={walking}
+        canWalk={canWalk}
         onWalk={() => changeMode('walk')}
         onWholeCampus={() => {
           changeMode('orbit')
