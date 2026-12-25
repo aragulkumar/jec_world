@@ -35,6 +35,14 @@ Owner decisions, 2026-12-25 (evening):
 - The Food Mess (18) has a ground floor only (`floors` is 1).
 - The two-storey glass building north of the entrance road (`way/1067904831` and `way/1067904832`) is added. This replaces its earlier exclusion. It gets no number, no name and no label, and the inventory stays at 18 numbered buildings. `way/1067904812` and `way/1067904818` stay excluded.
 
+Owner decisions, 2026-12-26 (vehicles inside the campus):
+
+- Only cars come inside the gate, and the college's own buses. Students park their bikes outside; guests come in by car for events.
+- No motorbike or bicycle is parked, driven by itself or offered to visitors anywhere in the model. No auto-rickshaw stands or drives by itself inside.
+- At most three cars are inside at a time: two parked and one moving. A car the visitor drives comes on top.
+- Visitors can still drive a car, an auto-rickshaw or a college bus. Everyone else walks.
+- These rules go before what the video shows. Commit locally; **no push until the owner says so**.
+
 ## Data truth
 
 - The supplied OSM extract is the only geographic source, except for features measured from the owner's video (`data/landmarks.json`). The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.
