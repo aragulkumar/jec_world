@@ -36,6 +36,8 @@ const PRESETS: Record<
   },
 }
 
+export const SKY: Record<Lighting, string> = { day: PRESETS.day.sky, dusk: PRESETS.dusk.sky, night: PRESETS.night.sky }
+
 export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality: Quality }) {
   const invalidate = useThree((state) => state.invalidate)
   const preset = PRESETS[lighting]
