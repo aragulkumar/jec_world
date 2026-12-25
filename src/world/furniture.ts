@@ -5,6 +5,8 @@
 import type { Structure, CampusData, Vec2 } from '../data/campus'
 import { life } from '../data/life'
 import { siteDetails } from '../data/siteDetails'
+import { inForecourt, porchAreas } from '../../scripts/site-geometry.mjs'
+import { appearance } from '../data/appearance'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M } from './config'
 import { noise } from './foliage'
 import { inClearing, onLandmark } from './landmarks/keepout'
@@ -86,7 +88,10 @@ export function roadFurniture(campus: CampusData, buildings: Structure[]): RoadF
   const bins: Placement[] = []
   const bushes: RoadFurniture['bushes'] = []
   const posts = [...siteDetails.trees, ...siteDetails.lamps, ...siteDetails.gates, siteDetails.spawn]
+  // The porch floors, a bush's width wider: the same areas the planted trees and lamps keep off.
+  const porches = porchAreas(campus, appearance).map((porch) => ({ ...porch, width: porch.width + 2, depth: porch.depth + 1 }))
   const free = (x: number, z: number, gap: number) =>
+    !porches.some((porch) => inForecourt([x, z], porch)) &&
     openGround(campus, buildings, x, z, 2) &&
     !parkedOn(x, z) &&
     roadClearance(campus, x, z) > 0.9 &&
