@@ -4,7 +4,7 @@
 
 - **© OpenStreetMap contributors** — map data licensed under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Attribution and licence: <https://www.openstreetmap.org/copyright>.
 - Source extract: the owner-supplied `map.osm` file, stored unchanged at `data/source/map.osm`. Campus boundary: [`way/1067904862`](https://www.openstreetmap.org/way/1067904862) (Jeppiaar Engineering College).
-- Derived geometry in `data/generated/campus.json` is a Produced Work / Derivative Database of the OpenStreetMap data and is likewise available under ODbL 1.0.
+- Derived geometry in `data/generated/campus.json`, `data/generated/surroundings.json` (context outside the boundary) and the mapped gates and wetland in `data/generated/site-details.json` is derived from OpenStreetMap data and is likewise available under ODbL 1.0.
 
 ## Owner-supplied data
 

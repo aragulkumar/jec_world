@@ -13,6 +13,8 @@ const OUT_PATH = resolve(ROOT, 'data/generated/campus.json')
 const BOUNDARY_ID = '1067904862'
 const EXCLUDED_BUILDING_IDS = ['way/1067904818', 'way/1067904831', 'way/1067904832']
 const EXCLUDED_BUILDING_SET = new Set(EXCLUDED_BUILDING_IDS)
+// Inside the boundary in the larger extract but not in the owner-approved inventory: withheld until the owner decides.
+export const UNAPPROVED_BUILDING_IDS = ['way/1067904812']
 const UTM = '+proj=utm +zone=44 +datum=WGS84 +units=m +no_defs +type=crs'
 const EPSILON = 1e-6
 
@@ -338,7 +340,7 @@ function buildCampus(osm) {
   for (const way of osm.ways.values()) {
     if (way.id === BOUNDARY_ID || !way.tags.building || !way.closed) continue
     const buildingId = `way/${way.id}`
-    if (EXCLUDED_BUILDING_SET.has(buildingId)) continue
+    if (EXCLUDED_BUILDING_SET.has(buildingId) || UNAPPROVED_BUILDING_IDS.includes(buildingId)) continue
     const polygons = clipPolygonToBoundary([[wayWorld(way)]], boundaryClip)
     if (!polygons.length) continue
     buildings.push({
@@ -536,4 +538,6 @@ function main() {
   )
 }
 
-main()
+export { assembleRings, readOsm, segmentBoundaryParameters }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()
