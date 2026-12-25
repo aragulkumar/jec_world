@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import type * as THREE from 'three'
 import type { DriveStatus, ViewMode, WalkStatus } from '../contracts'
 import { runtimeState } from './debug'
@@ -24,16 +24,41 @@ export interface WorldSnapshot {
   }>
 }
 
+export interface HeldView {
+  position: [number, number, number]
+  target: [number, number, number]
+  /** vertical, degrees */
+  fov?: number
+}
+
 declare global {
   interface Window {
     __JEC_WORLD__?: {
       snapshot: () => WorldSnapshot
+      /** holds the camera at a fixed pose, for comparing the scene with a photograph; null lets go */
+      view: (pose: HeldView | null) => void
     }
   }
 }
 
 export function DebugBridge() {
   const get = useThree((state) => state.get)
+  const held = useRef<HeldView | null>(null)
+  const before = useRef<{ position: THREE.Vector3; fov: number; near: number } | null>(null)
+
+  // Mounted last, so this runs after the camera's owner.
+  useFrame(({ camera: active }) => {
+    const pose = held.current
+    if (!pose) return
+    const camera = active as THREE.PerspectiveCamera
+    camera.position.fromArray(pose.position)
+    camera.lookAt(...pose.target)
+    camera.fov = pose.fov ?? 50
+    camera.near = 0.5
+    camera.clearViewOffset()
+    camera.updateMatrixWorld()
+    runtimeState.target.fromArray(pose.target)
+  })
 
   useEffect(() => {
     if (!new URLSearchParams(window.location.search).has('debug')) return
@@ -91,6 +116,19 @@ export function DebugBridge() {
           },
           lights,
         }
+      },
+      view: (pose) => {
+        const camera = get().camera as THREE.PerspectiveCamera
+        if (pose && !held.current) before.current = { position: camera.position.clone(), fov: camera.fov, near: camera.near }
+        if (!pose && before.current) {
+          camera.position.copy(before.current.position)
+          camera.fov = before.current.fov
+          camera.near = before.current.near
+          camera.updateProjectionMatrix()
+          before.current = null
+        }
+        held.current = pose
+        get().invalidate()
       },
     }
 

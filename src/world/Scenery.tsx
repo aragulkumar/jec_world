@@ -1,7 +1,6 @@
-/** Planting, streets, lamps, gates, wetland and forecourt paving. All placement is estimated. */
+/** Planting, streets, lamps, wetland and forecourt paving. All placement is estimated. */
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Lighting, Quality } from '../contracts'
 import type { BuildingView, CampusData, Vec2 } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
@@ -79,46 +78,6 @@ function Lamps({ lighting }: { lighting: Lighting }) {
       )}
     </group>
   )
-}
-
-/** Gate pillars and beam, turned to straddle the nearest mapped road. */
-function Gates({ campus }: { campus: CampusData }) {
-  const resources = useDisposable(
-    useMemo(() => {
-      const parts = [
-        new THREE.BoxGeometry(1.4, 6, 1.4).translate(-4.2, 3, 0),
-        new THREE.BoxGeometry(1.4, 6, 1.4).translate(4.2, 3, 0),
-        new THREE.BoxGeometry(9.8, 1.1, 0.8).translate(0, 6.3, 0),
-      ]
-      const gate = mergeGeometries(parts) as THREE.BufferGeometry
-      for (const part of parts) part.dispose()
-      return { gate, paint: new THREE.MeshStandardMaterial({ color: '#e6dcc0', roughness: 0.9 }) }
-    }, []),
-  )
-  const items = useMemo(
-    () =>
-      siteDetails.gates.map((gate): InstanceSetup => {
-        let nearest = Infinity
-        let yaw = 0
-        for (const road of campus.roads) {
-          for (let index = 1; index < road.points.length; index += 1) {
-            const [ax, az] = road.points[index - 1]
-            const [bx, bz] = road.points[index]
-            const length = Math.hypot(bx - ax, bz - az) || 1
-            const t = THREE.MathUtils.clamp(((gate.x - ax) * (bx - ax) + (gate.z - az) * (bz - az)) / length ** 2, 0, 1)
-            const distance = Math.hypot(ax + (bx - ax) * t - gate.x, az + (bz - az) * t - gate.z)
-            if (distance < nearest) {
-              nearest = distance
-              // The beam (local X) lies across the road direction.
-              yaw = Math.atan2(bx - ax, bz - az)
-            }
-          }
-        }
-        return { position: [gate.x, 0, gate.z], yaw }
-      }),
-    [campus.roads],
-  )
-  return <Instances name="gates" items={items} geometry={resources.gate} material={resources.paint} castShadow />
 }
 
 function insideRing([x, z]: Vec2, ring: Vec2[]): boolean {
@@ -224,7 +183,6 @@ export function Scenery({ campus, buildings, lighting, quality }: SceneryProps) 
       <Vegetation campus={campus} buildings={buildings} quality={quality} />
       <Streets campus={campus} buildings={buildings} quality={quality} />
       <Lamps lighting={lighting} />
-      <Gates campus={campus} />
     </>
   )
 }

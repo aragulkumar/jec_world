@@ -8,6 +8,7 @@ import { CameraRig } from './CameraRig'
 import { DebugBridge } from './DebugBridge'
 import { GroundLayers } from './GroundLayers'
 import { LabelProjector } from './LabelProjector'
+import { Landmarks } from './landmarks/Landmarks'
 import { Driver } from './life/Driver'
 import { Life } from './life/Life'
 import { createLifeStore } from './life/store'
@@ -36,6 +37,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
       <Atmosphere lighting={lighting} quality={quality} />
       <Surroundings boundary={campus.boundary} lighting={lighting} />
       <GroundLayers campus={campus} />
+      <Landmarks lighting={lighting} quality={quality} />
       <BuildingMassing buildings={buildings} selectedId={selectedId} lighting={lighting} quality={quality} />
       <Scenery campus={campus} buildings={buildings} lighting={lighting} quality={quality} />
       <Picker onSelect={onSelect} />
