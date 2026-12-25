@@ -154,8 +154,9 @@ test('editable building data joins to every footprint with required gaps intact'
     assert.ok(!entries.some((entry) => entry.osm_id === excluded), `${excluded} must not have an entry`)
   }
   assert.equal(entries.filter((entry) => entry.name === '').length, 7)
-  assert.equal(entries.filter((entry) => entry.floors === null).length, 7)
+  assert.equal(entries.filter((entry) => entry.floors === null).length, 6)
   assert.equal(entries.filter((entry) => entry.floors === 3).length, 11)
+  assert.equal(entries.find((entry) => entry.name === 'Food Mess')?.floors, 1)
   for (const entry of entries) {
     assert.equal(entry.remove, false)
     assert.ok(Array.isArray(entry.photos))

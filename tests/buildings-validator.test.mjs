@@ -37,7 +37,7 @@ test('current buildings file and generated campus pass validation', () => {
     entries: 18,
     numbered: 18,
     blankNames: 7,
-    unknownFloors: 7,
+    unknownFloors: 6,
     photoCount: 0,
     removedCount: 0,
   })

@@ -57,8 +57,8 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 
 - The owner-approved inventory is **18 buildings**. Building numbers **10, 11 and 17 are intentionally unused** and must never be assigned.
 - `way/1067904818` is explicitly excluded by owner decision, as is [`way/1067904812`](https://www.openstreetmap.org/way/1067904812) (`building=university`, inside the boundary, added by the larger extract; decided 2026-12-25, no number). Both are omitted from the campus and from the surroundings. They have no entries in `data/buildings.json` and do not appear in the generated world.
-- Of the 18 numbered entries, 7 have blank names and 7 have `floors: null`. Names and floors remain unknown until the owner supplies them.
-- All 11 supplied floor values are 3. The owner-approved default for `floors: null` is 3 floors; the viewer marks these heights as estimated. No confirmed floor count is inferred from imagery or assumptions.
+- Of the 18 numbered entries, 7 have blank names and 6 have `floors: null`. Names and floors remain unknown until the owner supplies them.
+- Of the 12 supplied floor values, 11 are 3 and the Food Mess (18) is 1, ground floor only (owner, 2026-12-25). The owner-approved default for `floors: null` is 3 floors; the viewer marks these heights as estimated. No confirmed floor count is inferred from imagery or assumptions.
 
 ## Measured versus estimated
 

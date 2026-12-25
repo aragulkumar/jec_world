@@ -9,7 +9,7 @@ Updated: 2026-12-25
 - `way/1067904812` is excluded by owner decision.
 - The layout defects found at first deploy are fixed. Full run on 2026-12-25: 33/33 data tests and 37/37 browser tests passed.
 - Known limitation: on phones "Walk here" is hidden while building details are open.
-- Open: floors for Block 4 (photo shows G+3, data says 3); floors for the Food Mess (18), drawn with one storey as in the video while the data has none; 7 buildings have no name (Building 12 was named by the owner on 2026-12-25); no landmarks supplied; written permission for the college logo not recorded.
+- Open: floors for Block 4 (photo shows G+3, data says 3); 7 buildings have no name (Building 12 was named by the owner on 2026-12-25); no landmarks supplied; written permission for the college logo not recorded.
 - Not tested: a real phone, and the photo gallery (no photos published).
 
 ## In progress: moving campus and campus video (local commits only, nothing pushed since `1f64f19`)

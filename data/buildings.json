@@ -120,7 +120,7 @@
       "remove": false,
       "name": "Food Mess",
       "osm_id": "way/1067904811",
-      "floors": null,
+      "floors": 1,
       "photos": []
     },
     {

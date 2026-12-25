@@ -32,6 +32,7 @@ Owner update, 2026-12-25 (campus video): the owner supplied a video of the whole
 Owner decisions, 2026-12-25 (evening):
 
 - Building 12 is named "School of Engineering & Technology".
+- The Food Mess (18) has a ground floor only (`floors` is 1).
 - The two-storey glass building north of the entrance road (`way/1067904831` and `way/1067904832`) is added. This replaces its earlier exclusion. It gets no number, no name and no label, and the inventory stays at 18 numbered buildings. `way/1067904812` and `way/1067904818` stay excluded.
 
 ## Data truth
