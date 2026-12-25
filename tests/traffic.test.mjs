@@ -1,0 +1,112 @@
+import './ts-resolve.mjs'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import test from 'node:test'
+import { segmentDistance, inMultiPolygon } from '../scripts/site-geometry.mjs'
+
+const { createTraffic } = await import('../src/sim/traffic.ts')
+const { VEHICLE_SPECS, vehicleCircles } = await import('../src/sim/vehicle.ts')
+
+const read = (path) => JSON.parse(readFileSync(resolve(import.meta.dirname, '..', path), 'utf8'))
+const campus = read('data/generated/campus.json')
+const life = read('data/generated/life.json')
+
+const overlaps = (vehicles) => {
+  const found = []
+  for (let i = 0; i < vehicles.length; i += 1) {
+    for (let j = i + 1; j < vehicles.length; j += 1) {
+      for (const a of vehicleCircles(vehicles[i])) {
+        for (const b of vehicleCircles(vehicles[j])) {
+          if (Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r - 0.05) found.push(`${vehicles[i].id}/${vehicles[j].id}`)
+        }
+      }
+    }
+  }
+  return found
+}
+/** A single straight road running north, long enough not to turn round during a test. */
+const straight = {
+  nodes: [{ x: 0, z: 200, edges: [0] }, { x: 0, z: -200, edges: [0] }],
+  edges: [{ a: 0, b: 1, points: [[0, 200], [0, -200]], lengthM: 400, widthM: 4.6, use: 'vehicle', area: 'campus' }],
+}
+
+test('ten simulated minutes: no overlaps, everyone keeps moving, nobody enters a building', () => {
+  for (const seed of [1, 2, 3]) {
+    const traffic = createTraffic(life, { seed })
+    assert.equal(traffic.vehicles.length, 6)
+    const travelled = traffic.vehicles.map(() => 0)
+    const still = traffic.vehicles.map(() => 0)
+    let longest = 0
+    for (let step = 0; step < 600 * 30; step += 1) {
+      const before = traffic.vehicles.map((v) => [v.x, v.z])
+      traffic.step(1 / 30)
+      traffic.vehicles.forEach((v, i) => {
+        const moved = Math.hypot(v.x - before[i][0], v.z - before[i][1])
+        if (moved < 2) travelled[i] += moved
+        still[i] = moved < 1e-4 ? still[i] + 1 / 30 : 0
+        longest = Math.max(longest, still[i])
+      })
+      if (step % 15 === 0) {
+        assert.deepEqual(overlaps(traffic.vehicles), [], `seed ${seed} step ${step}`)
+        for (const v of traffic.vehicles) {
+          assert.ok(!campus.buildings.some((b) => inMultiPolygon([v.x, v.z], b.polygons)), `${v.id} in a building`)
+        }
+      }
+    }
+    travelled.forEach((distance, i) => assert.ok(distance > 1000, `seed ${seed} ${traffic.vehicles[i].kind} only ${distance}`))
+    assert.ok(longest < 25, `seed ${seed} stood still ${longest}s`)
+    assert.ok(traffic.relocations < 20, `seed ${seed} relocated ${traffic.relocations}`)
+  }
+})
+
+test('same seed, same result; frame rate does not matter', () => {
+  const run = (frame) => {
+    const traffic = createTraffic(life, { seed: 7 })
+    for (let i = 0; i < Math.round(30 / frame); i += 1) traffic.step(frame)
+    return traffic.vehicles.map((v) => [Math.round(v.x), Math.round(v.z)])
+  }
+  assert.deepEqual(run(1 / 30), run(1 / 30))
+  run(1 / 5).forEach(([x, z], i) => assert.ok(Math.hypot(x - run(1 / 60)[i][0], z - run(1 / 60)[i][1]) < 2))
+})
+
+test('vehicles keep to the left of the centreline', () => {
+  const traffic = createTraffic(straight, { seed: 4, kinds: ['car'] })
+  const car = traffic.vehicles[0]
+  for (let i = 0; i < 90; i += 1) {
+    traffic.step(1 / 30)
+    const northbound = Math.cos(car.heading) > 0
+    assert.ok(northbound ? car.x < -1 : car.x > 1, `${car.x} heading ${car.heading}`)
+  }
+})
+
+test('traffic stops short of a person, the player on foot and the player vehicle, then goes on', () => {
+  for (const kind of ['car', 'bus', 'bicycle']) {
+    for (const what of ['person', 'player', 'vehicle']) {
+      const traffic = createTraffic(straight, { seed: 4, kinds: [kind] })
+      const car = traffic.vehicles[0]
+      traffic.step(0.2)
+      for (let i = 0; i < 90; i += 1) traffic.step(1 / 30)
+      const ahead = Math.cos(car.heading) > 0 ? -1 : 1
+      const spot = { x: car.x, z: car.z + ahead * 25 }
+      const actors =
+        what === 'person' ? { people: [spot] }
+        : what === 'player' ? { player: [spot.x, spot.z] }
+        : { vehicles: [{ ...spot, kind: 'car', heading: car.heading, speed: 0 }] }
+      for (let i = 0; i < 15 * 30; i += 1) traffic.step(1 / 30, actors)
+      const clear = Math.abs(car.z - spot.z) - VEHICLE_SPECS[kind].lengthM / 2
+      assert.ok(car.speed === 0 && clear > 0.5 && clear < 7, `${kind} ${what} ${clear} at ${car.speed}`)
+      for (let i = 0; i < 5 * 30; i += 1) traffic.step(1 / 30)
+      assert.ok(car.speed > 2)
+    }
+  }
+})
+
+test('a road blocked for good does not hold traffic for ever', () => {
+  const traffic = createTraffic(life, { seed: 1, kinds: ['car'] })
+  const car = traffic.vehicles[0]
+  const block = { people: [{ x: car.x + Math.sin(car.heading) * 6, z: car.z - Math.cos(car.heading) * 6 }] }
+  for (let i = 0; i < 45 * 30; i += 1) traffic.step(1 / 30, block)
+  assert.equal(traffic.relocations, 1)
+  assert.ok(!campus.roads.every((road) => road.points.every((p, i) => i === 0 || segmentDistance([car.x, car.z], road.points[i - 1], p) > 3)))
+})
