@@ -12,10 +12,12 @@ Keyed by OSM id, separate from `data/buildings.json` (which stays the single fil
 | 2 | `pink`, `arcade` | **estimated**: drawn like its neighbours |
 | 12, 16 | `white`, `milk`, `arcade` | **video**: white blocks, towers at both ends, round-columned porch, roof rooms; board on 12, striped east end on 16. Backs are a guess |
 | 9 EC Department | `cream`, `arcade` | **video** (seconds in `seenAt`): cream arcade, flat west tower, gabled centre and east towers, porch on the plaza side |
-| 2–7, 12, 14–16 | `campus` | estimated, same family as block 4 |
-| 1 Hostel | `hostel` | estimated |
-| 8 Blue Building | `blue` | estimated from the supplied name only |
-| 18 Food Mess, 19, 21 | `plain` | estimated |
+| 5, 14, 15 | `cream`, `ivory`, `ochre`, `arcade` | **video**: same family as 9 and 13 |
+| 1 Hostel | `hostel`, model `hostel` | **video**, from afar: beige south end, white rest, three low storeys, portico on the east. North, west and courtyard sides are a guess |
+| 8 Blue Building | `blue`, model `blue` | **video**: glass front with round tower; the other three sides are a guess |
+| 18 Food Mess | `hall`, model `hall` | **video**: one storey under round arches, bare columns on the roof. North and west sides are a guess |
+| 19 | `weathered`, model `block` | **estimated**: only its roof is seen |
+| 21 | `house`, model `kiosk` | **video**: one storey, stair, railing and domed kiosk on the roof; west side a guess. The low wall beside its stair and the object under the dome are left out |
 
 The photos are private references in `references/private/` (git-ignored, never published). `photos` holds their ids, not paths.
 

@@ -22,7 +22,7 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 
 | Part | What it does |
 | --- | --- |
-| Facades | Buildings seen in the owner's video have their own builders in `src/world/buildings/` (see [Buildings](#buildings)); the others share a generic look in `facade.ts`. Data: `data/appearance.json` ([`APPEARANCE.md`](APPEARANCE.md)). |
+| Facades | Buildings seen in the owner's video have their own builders in `src/world/buildings/` (see [Buildings](#buildings)); `facade.ts` keeps a generic look for any footprint without one. Data: `data/appearance.json` ([`APPEARANCE.md`](APPEARANCE.md)). |
 | Scenery | Lamps, gates and wetland from `data/generated/site-details.json`, built by `scripts/generate-site-details.mjs`. |
 | Planting | `src/world/Vegetation.tsx`: site trees and shrubs, further trees from a fixed seed (`foliage.ts`), woods outside. Each has a cheap distant form; those near the walker or a close orbit view are swapped for trunks with limbs and leaf-card crowns, with flowering bushes and grass tufts. |
 | Streets | `src/world/Streets.tsx`: dashed centre line, raised yellow and black kerbs, a compound wall along the boundary with closed grille gates where roads meet it, benches and bins (`furniture.ts`, solid in walk mode). |
@@ -42,6 +42,7 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 
 - **Walls** are plain panels. `buildings/facadeMaterial.ts` draws the openings in the fragment shader from the library in `buildings/openings.ts`: it follows the view line through the wall, so arches and windows are real recesses with jambs, ledges, a corridor with doors behind, their own sun patches and lamp light after dark. An opening costs no triangles, and the pattern is filtered by pixel size, so distant walls do not flicker.
 - **`buildings/solid.ts`** collects panels, boxes, gables and columns. Each vertex carries its place on the wall, the bay width and the opening's number, plus how weathered the surface is.
+- **`buildings/plain.ts`** builds the hostel (1), the arched hall (18), the block behind the University Building (19) and the small house with the domed kiosk (21). `facade.ts` keeps its generic look only for a footprint without a look of its own.
 - **`buildings/arcade.ts`** builds the teaching blocks from `arcade` in the data: runs of bays listed left to right as seen from outside, towers one level taller and as deep as the block, gables, porch, end walls. The backs are drawn like the one back that the video shows (building 15, east side). `stepAfter` splits a front with a step in it into two blocks (building 6), `sheds` are the white rooms on the roofs of 12 and 16, `porch.board` colours a sign board, and `stripes` paints an end wall in upright bands.
 - **`buildings/blue.ts`** builds the Blue Building (8), measured in the frame at 69.5 s: glass wall, arched end frames, round tower, open ground floor. Its other three sides are not seen in the video and are a guess. `model` in the data picks such a builder.
 - **`buildings/university.ts`** builds the University Building (20): the east front measured at 24.6 s, the courtyard as seen at 26.6 s. Its outer south and west sides are not seen and repeat the north side.
