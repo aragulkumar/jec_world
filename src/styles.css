@@ -1165,7 +1165,7 @@ kbd {
   display: none;
 }
 
-.button[aria-pressed='true'] {
+.button[aria-pressed='true']:not([data-testid='toggle-sound']) {
   background: var(--ink);
   color: #fffdf7;
 }
@@ -1734,6 +1734,23 @@ kbd {
     top: calc(max(var(--pad), env(safe-area-inset-top)) + 60px);
     left: calc(max(var(--pad), env(safe-area-inset-left)) + 130px);
     max-width: 330px;
+  }
+}
+
+/* Four tools and the brand on the narrowest phones. */
+@media (max-width: 400px) {
+  .hud__actions {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 350px) {
+  .brand__mark {
+    display: none;
+  }
+
+  .brand {
+    padding-left: 10px;
   }
 }
 

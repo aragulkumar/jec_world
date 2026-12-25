@@ -3,7 +3,7 @@ import type { Lighting, Quality, VehicleKind, ViewMode } from '../contracts'
 import type { BuildingView } from '../data/campus'
 import { Dock } from './Dock'
 import { VehiclePicker } from './drive/VehiclePicker'
-import { InfoIcon, PreviousIcon, SearchIcon } from './icons'
+import { InfoIcon, PreviousIcon, SearchIcon, SoundOffIcon, SoundOnIcon } from './icons'
 import { ShareButton } from './ShareButton'
 
 interface HudProps {
@@ -21,6 +21,8 @@ interface HudProps {
   onLighting: (lighting: Lighting) => void
   quality: Quality
   onToggleQuality: () => void
+  soundOn: boolean
+  onToggleSound: () => void
   directoryOpen: boolean
   directoryButton: RefObject<HTMLButtonElement | null>
   onToggleDirectory: () => void
@@ -102,6 +104,17 @@ export function Hud(props: HudProps) {
             data-quality={quality}
           >
             {quality === 'high' ? 'HD' : 'SD'}
+          </button>
+          <button
+            type="button"
+            className="button card button--square"
+            onClick={props.onToggleSound}
+            aria-pressed={props.soundOn}
+            aria-label="Sound"
+            title={`Sound: ${props.soundOn ? 'on' : 'off'}`}
+            data-testid="toggle-sound"
+          >
+            {props.soundOn ? <SoundOnIcon /> : <SoundOffIcon />}
           </button>
           <button
             type="button"

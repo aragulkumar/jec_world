@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSound } from './audio/useSound'
 import { buildBuildingViews, campus } from './data/campus'
 import { BuildingDetails } from './ui/BuildingDetails'
 import { BuildingDirectory } from './ui/BuildingDirectory'
@@ -76,6 +77,7 @@ export function App() {
     () => ({ input: driveInput, request: driveRequest, onStatus: driveStore.set, onNear: setNear }),
     [driveRequest, driveStore],
   )
+  const [soundOn, toggleSound] = useSound({ mode, lighting, walk: walkStore, drive: driveStore, driveInput })
   const smallScreen = useMedia(PHONE_QUERY)
   const touch = useMedia('(pointer: coarse)')
   const [quality, toggleQuality] = useQuality()
@@ -272,6 +274,8 @@ export function App() {
         onLighting={setLighting}
         quality={quality}
         onToggleQuality={toggleQuality}
+        soundOn={soundOn}
+        onToggleSound={toggleSound}
         directoryOpen={directoryOpen}
         directoryButton={directoryButton}
         onToggleDirectory={() => (directoryOpen ? setDirectoryOpen(false) : openDirectory(false))}
