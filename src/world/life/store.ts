@@ -5,6 +5,7 @@
 import type { CollisionWorld, VehicleKind } from '../../contracts'
 import type { BuildingView, CampusData, Vec2 } from '../../data/campus'
 import { life } from '../../data/life'
+import { landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
 import { facadeFor } from '../facade'
@@ -23,16 +24,18 @@ export const PAINTS: Record<VehicleKind, string[]> = {
   car: ['#c8352e', '#2e6fb5', '#e8e6df', '#8f969c', '#2f8f78', '#e09a1f'],
   bicycle: ['#1f6fae', '#b3372f', '#33805a'],
   motorbike: ['#b3261e', '#1f1f24', '#1d4f91', '#6b6f75'],
-  rickshaw: ['#f2b705'],
-  bus: ['#f0b323'],
+  rickshaw: ['#f4aa12'],
+  bus: ['#f7a816'],
 }
 
-/** Static obstacles: walls, trunks, posts, furniture. */
+/** Static obstacles: walls, landmarks, trunks, posts, furniture. */
 function staticWorld(campus: CampusData, buildings: BuildingView[]): CollisionWorld {
+  const solids = landmarkSolids()
   return {
     boundary: campus.boundary,
-    polygons: buildings.flatMap((building) => building.geometry.polygons),
+    polygons: [...buildings.flatMap((building) => building.geometry.polygons), ...solids.polygons],
     circles: [
+      ...solids.circles,
       ...siteDetails.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
       ...campusTrees(campus, buildings).map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
       ...siteDetails.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
@@ -63,7 +66,18 @@ export interface LifeStore {
 
 export function createLifeStore(campus: CampusData, buildings: BuildingView[]): LifeStore {
   const base = staticWorld(campus, buildings)
-  const fleet: FleetVehicle[] = []
+  // The parking spots are invented (estimated); every vehicle on one can be driven.
+  const fleet: FleetVehicle[] = life.parking.map((spot, index) => ({
+    id: spot.id,
+    kind: spot.kind,
+    colour: PAINTS[spot.kind][index % PAINTS[spot.kind].length],
+    x: spot.x,
+    z: spot.z,
+    heading: spot.heading,
+    speed: 0,
+    steer: 0,
+    braking: false,
+  }))
   const world: CollisionWorld = { boundary: base.boundary, polygons: base.polygons, circles: base.circles.slice() }
 
   const store: LifeStore = {

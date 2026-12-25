@@ -4,9 +4,11 @@
  */
 import { appearance } from '../data/appearance'
 import type { BuildingView, CampusData, Vec2 } from '../data/campus'
+import { life } from '../data/life'
 import { siteDetails } from '../data/siteDetails'
 import { surroundings } from '../data/surroundings'
 import { entranceFrame, wallPoint } from './facade'
+import { onLandmark } from './landmarks/keepout'
 
 export interface Tree {
   x: number
@@ -108,12 +110,13 @@ function scatter(
 
 let campusCache: Tree[] | undefined
 
-/** Fill planting on open campus ground, clear of everything mapped and of entrance forecourts. */
+/** Fill planting on open campus ground, clear of everything mapped, the landmarks and entrance forecourts. */
 export function campusTrees(campus: CampusData, buildings: BuildingView[]): Tree[] {
   if (campusCache) return campusCache
   const keepOut: Region[] = [
     ...buildings.flatMap((building) => building.geometry.polygons.map((polygon) => area(polygon[0], 8))),
-    ...campus.areas.flatMap((mapped) => mapped.polygons.map((polygon) => area(polygon[0], 2))),
+    // The plaza gets a wider margin, so that no crown hangs through its kerb walls.
+    ...campus.areas.flatMap((mapped) => mapped.polygons.map((polygon) => area(polygon[0], mapped.kind === 'park' ? 4 : 2))),
     ...campus.roads.flatMap((road) => lines(road.points, 6)),
     ...campus.trackLines.flatMap((line) => lines(line.points, 6)),
     ...siteDetails.wetlands.flatMap((wetland) => wetland.polygons.map((polygon) => area(polygon[0], 3))),
@@ -144,6 +147,9 @@ export function campusTrees(campus: CampusData, buildings: BuildingView[]): Tree
     ...siteDetails.gates.map((gate): [number, number, number] => [gate.x, gate.z, 14]),
     [siteDetails.spawn.x, siteDetails.spawn.z, 14],
     [0, 0, 14],
+    // Parked vehicles and groups of people need the ground they stand on.
+    ...life.parking.map((spot): [number, number, number] => [spot.x, spot.z, spot.kind === 'bus' ? 7 : 3.5]),
+    ...life.gatherings.map((group): [number, number, number] => [group.x, group.z, 3]),
   ]
   campusCache = scatter(
     campus.meta.extent,
@@ -152,6 +158,7 @@ export function campusTrees(campus: CampusData, buildings: BuildingView[]): Tree
     (x, z) =>
       inRing(x, z, campus.boundary) &&
       !blocked(keepOut, x, z) &&
+      !onLandmark(x, z, 4) &&
       !posts.some(([px, pz, r]) => Math.abs(px - x) < r && Math.abs(pz - z) < r),
   )
   return campusCache

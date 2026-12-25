@@ -1,10 +1,9 @@
 /**
- * Rounded little people, drawn as one instanced mesh per body part so that a whole crowd costs the
- * same draw calls as one student. Each faces local +Z with feet at y = 0.
+ * Rounded little people. Every body part is in one geometry and is posed in the vertex shader, so
+ * any number of them is one instanced draw call. Each faces local +Z with feet at y = 0.
  */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { contactShade } from './textures'
 
 export interface PersonLook {
   shirt: string
@@ -16,9 +15,11 @@ export interface PersonLook {
   hairStyle: 'short' | 'long'
   /** a long kurta-style top over the trousers */
   longTop: boolean
-  /** overall size, 1 is about 1.7 m */
+  /** overall size, 1 is about 1.73 m */
   height: number
 }
+
+export type PoseKind = 'walk' | 'stand' | 'sit' | 'ride' | 'cycle'
 
 export interface PersonPose {
   x: number
@@ -29,7 +30,9 @@ export interface PersonPose {
   phase: number
   /** 0 standing, 1 walking */
   amount: number
+  /** ground height, or the seat height when riding or cycling */
   y?: number
+  kind?: PoseKind
 }
 
 export const STUDENT_LOOK: PersonLook = {
@@ -43,8 +46,8 @@ export const STUDENT_LOOK: PersonLook = {
   height: 1,
 }
 
-const SHIRTS = ['#2f86c8', '#e4572e', '#f2b134', '#4c9f70', '#8e5aa8', '#f4f1ea', '#d64f7f', '#2e9c9c', '#c8413b', '#6c7fd1']
-const TROUSERS = ['#2b3a4d', '#20242a', '#5a4a3b', '#3f5f8a', '#6b6f63', '#8b7a5e']
+const SHIRTS = ['#f4f1ea', '#e8ecf2', '#2f86c8', '#c8413b', '#8fb3d9', '#f2b134', '#4c9f70', '#8e5aa8', '#d64f7f', '#2e9c9c', '#37424f']
+const TROUSERS = ['#2b3a4d', '#20242a', '#5a4a3b', '#3f5f8a', '#33373b', '#8b7a5e']
 const SKINS = ['#c68a62', '#a96f4b', '#8d5a3a', '#d9a47c', '#b57c55']
 const HAIRS = ['#1e1714', '#120f0e', '#2c1f18', '#3a2a20']
 const BAGS = ['#ee8a24', '#31415c', '#7a2e3a', '#2f6b4f', '#1f1f23', null]
@@ -64,176 +67,319 @@ export function personLook(index: number): PersonLook {
     hair: pick(HAIRS, 4),
     bag: pick(BAGS, 5),
     hairStyle: long ? 'long' : 'short',
-    longTop: long && roll(7) < 0.6,
-    height: 0.93 + roll(8) * 0.13,
+    longTop: long && roll(7) < 0.7,
+    height: 0.93 + roll(8) * 0.11,
   }
 }
 
-/** Gives a geometry a flat vertex colour: white takes the person's colour, grey darkens it. */
-function shaded(source: THREE.BufferGeometry, value: number): THREE.BufferGeometry {
+/** `fine` for the one student beside the camera, `coarse` for people nearby, `far` for the rest. */
+export type PeopleDetail = 'fine' | 'coarse' | 'far'
+
+const HIP_Y = 0.8
+const KNEE_Y = 0.43
+const SHOULDER_Y = 1.31
+const HIP_X = 0.1
+const SHOULDER_X = 0.24
+
+/** Body parts the shader moves or hides. Even limbs are on the left. */
+const PART = { body: 0, longHair: 1, kurta: 2, bag: 3, thigh: 4, shin: 6, arm: 8 }
+const SLOT = { shirt: 0, trousers: 1, skin: 2, hair: 3, bag: 4, dark: 5 }
+
+function piece(source: THREE.BufferGeometry, part: number, slot: number): THREE.BufferGeometry {
   const geometry = source.index ? source.toNonIndexed() : source
   if (geometry !== source) source.dispose()
   geometry.deleteAttribute('uv')
-  const colors = new Float32Array(geometry.getAttribute('position').count * 3).fill(value)
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  geometry.clearGroups()
+  const count = geometry.getAttribute('position').count
+  const data = new Float32Array(count * 2)
+  for (let index = 0; index < count; index += 1) data.set([part, slot], index * 2)
+  geometry.setAttribute('aPart', new THREE.BufferAttribute(data, 2))
   return geometry
 }
 
-function merge(parts: THREE.BufferGeometry[]) {
-  const merged = mergeGeometries(parts) as THREE.BufferGeometry
-  for (const part of parts) part.dispose()
-  return merged
+const lathe = (profile: [number, number][], segments: number, depth: number) =>
+  new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments).scale(1, 1, depth)
+
+const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
+
+/** A limb piece standing between two heights: a capsule up close, a plain tube further off. */
+function limb(top: number, bottom: number, x: number, radius: number, fine: boolean): THREE.BufferGeometry {
+  const middle = (top + bottom) / 2
+  const length = top - bottom
+  const geometry = fine
+    ? new THREE.CapsuleGeometry(radius, Math.max(0.02, length - radius), 2, 7)
+    : new THREE.CylinderGeometry(radius * 1.05, radius * 0.85, length, 5, 1, true)
+  return geometry.translate(x, middle, 0)
 }
 
-
-const HIP_Y = 0.78
-const SHOULDER_Y = 1.3
-
-/** `fine` for the one student close to the camera; crowds use about half the triangles. */
-function partGeometries(fine: boolean) {
-  const capsule = (radius: number, length: number) => new THREE.CapsuleGeometry(radius, length, fine ? 2 : 1, fine ? 7 : 4)
-  const ball = (radius: number, width: number, height: number) =>
-    new THREE.SphereGeometry(radius, fine ? width : Math.max(4, Math.round(width * 0.6)), fine ? height : Math.max(3, Math.round(height * 0.65)))
-  const cap = () =>
-    new THREE.SphereGeometry(0.19, fine ? 12 : 7, fine ? 6 : 3, 0, Math.PI * 2, 0, Math.PI * 0.55)
-      .rotateX(-0.42)
-      .translate(0, 1.585, -0.012)
-  const lathe = (profile: [number, number][], depth: number) =>
-    new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), fine ? 10 : 6).scale(1, 1, depth)
-  return {
-    // Legs and arms hang from their joint at the origin.
-    leg: merge([
-      shaded(capsule(0.095, 0.56).translate(0, -0.36, 0), 1),
-      shaded((fine ? ball(0.11, 7, 5) : new THREE.BoxGeometry(0.2, 0.16, 0.32)).scale(0.95, 0.65, 1.5).translate(0, -0.72, 0.05), 0.12),
-    ]),
-    sleeve: shaded(capsule(0.078, 0.17).translate(0, -0.11, 0), 1),
-    arm: merge([
-      shaded(capsule(0.053, 0.27).translate(0, -0.37, 0), 1),
-      shaded((fine ? ball(0.067, 6, 5) : new THREE.BoxGeometry(0.11, 0.12, 0.11)).translate(0, -0.56, 0), 1),
-    ]),
-    torso: shaded(
+function figure(detail: 'fine' | 'coarse'): THREE.BufferGeometry[] {
+  const fine = detail === 'fine'
+  const around = fine ? 12 : 6
+  const head = new THREE.SphereGeometry(0.168, fine ? 14 : 7, fine ? 10 : 5).scale(0.95, 1.06, 0.95)
+  const cap = new THREE.SphereGeometry(0.182, fine ? 14 : 7, fine ? 6 : 3, 0, Math.PI * 2, 0, Math.PI * 0.55)
+    .rotateX(-0.42)
+    .translate(0, 1.585, -0.012)
+  const parts = [
+    piece(lathe([[0, 0.7], [0.17, 0.76], [0.17, 0.87]], around, 0.72), PART.body, SLOT.trousers),
+    piece(
       lathe(
-        [[0, 0.7], [0.19, 0.74], [0.18, 0.92], [0.215, 1.14], [0.225, 1.27], [0.17, 1.37], [0.07, 1.41], [0, 1.42]],
+        fine
+          ? [[0.17, 0.87], [0.164, 0.98], [0.2, 1.18], [0.205, 1.29], [0.15, 1.38], [0.07, 1.42], [0, 1.43]]
+          : [[0.17, 0.87], [0.165, 1], [0.205, 1.25], [0.13, 1.39], [0, 1.43]],
+        around,
         0.72,
       ),
-      1,
+      PART.body,
+      SLOT.shirt,
     ),
-    kurta: shaded(lathe([[0.275, 0.5], [0.22, 0.7], [0.19, 0.94], [0.2, 1.0]], 0.75), 0.9),
-    head: merge([
-      shaded(ball(0.175, 12, 9).scale(0.95, 1.05, 0.95).translate(0, 1.57, 0), 1),
-      shaded(new THREE.CylinderGeometry(0.06, 0.065, 0.1, 7, 1, true).translate(0, 1.43, 0), 0.85),
-    ]),
-    eyes: merge(
-      [-0.06, 0.06].map((x) => shaded(ball(0.022, 5, 4).translate(x, 1.585, 0.162), 1)),
+    piece(head.translate(0, 1.57, 0), PART.body, SLOT.skin),
+    piece(cap, PART.body, SLOT.hair),
+    piece(
+      fine
+        ? new THREE.CapsuleGeometry(0.1, 0.24, 2, 8).scale(1.25, 1, 0.62).translate(0, 1.39, -0.125)
+        : box(0.26, 0.34, 0.09, 0, 1.4, -0.13),
+      PART.longHair,
+      SLOT.hair,
     ),
-    shortHair: shaded(cap(), 1),
-    longHair: merge([
-      shaded(cap().scale(1.012, 1.005, 1.012), 1),
-      shaded(capsule(0.105, 0.24).scale(1.25, 1, 0.65).translate(0, 1.38, -0.13), 1),
-    ]),
-    bag: fine
-      ? merge([
-          shaded(capsule(0.13, 0.17).scale(1.3, 1, 0.75).translate(0, 1.09, -0.235), 1),
-          shaded(capsule(0.085, 0.04).scale(1.3, 1, 0.6).translate(0, 1.02, -0.33), 0.7),
-        ])
-      : shaded(new THREE.BoxGeometry(0.34, 0.42, 0.18).translate(0, 1.09, -0.23), 1),
-    blob: new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2),
+    piece(
+      lathe(fine ? [[0.255, 0.52], [0.2, 0.72], [0.178, 0.9], [0.174, 0.96]] : [[0.25, 0.52], [0.176, 0.95]], around, 0.75),
+      PART.kurta,
+      SLOT.shirt,
+    ),
+    piece(
+      fine
+        ? new THREE.CapsuleGeometry(0.12, 0.16, 2, 8).scale(1.3, 1, 0.7).translate(0, 1.1, -0.21)
+        : box(0.31, 0.38, 0.15, 0, 1.1, -0.21),
+      PART.bag,
+      SLOT.bag,
+    ),
+  ]
+  if (fine) {
+    parts.push(piece(new THREE.CylinderGeometry(0.055, 0.06, 0.1, 8, 1, true).translate(0, 1.43, 0), PART.body, SLOT.skin))
+    for (const x of [-0.056, 0.056]) {
+      parts.push(piece(new THREE.SphereGeometry(0.021, 6, 4).translate(x, 1.585, 0.154), PART.body, SLOT.dark))
+    }
   }
+  for (const side of [-1, 1]) {
+    const right = side > 0 ? 1 : 0
+    const hip = side * HIP_X
+    const shoulder = side * SHOULDER_X
+    parts.push(
+      piece(limb(HIP_Y + 0.02, KNEE_Y, hip, 0.082, fine), PART.thigh + right, SLOT.trousers),
+      piece(limb(KNEE_Y + 0.02, 0.07, hip, 0.068, fine), PART.shin + right, SLOT.trousers),
+      piece(
+        fine
+          ? new THREE.SphereGeometry(0.09, 8, 6).scale(0.95, 0.68, 1.55).translate(hip, 0.062, 0.05)
+          : box(0.13, 0.1, 0.25, hip, 0.052, 0.045),
+        PART.shin + right,
+        SLOT.dark,
+      ),
+      piece(limb(SHOULDER_Y + 0.05, SHOULDER_Y - 0.24, shoulder, 0.064, fine), PART.arm + right, SLOT.shirt),
+      piece(limb(SHOULDER_Y - 0.22, SHOULDER_Y - 0.55, shoulder, 0.048, fine), PART.arm + right, SLOT.skin),
+    )
+    if (fine) {
+      parts.push(piece(new THREE.SphereGeometry(0.058, 6, 5).translate(shoulder, SHOULDER_Y - 0.58, 0), PART.arm + right, SLOT.skin))
+    }
+  }
+  return parts
 }
 
-type PartName = keyof ReturnType<typeof partGeometries>
+/** Forty-four triangles: legs that still swing, a body and a head. */
+function silhouette(): THREE.BufferGeometry[] {
+  return [
+    piece(box(0.13, HIP_Y, 0.16, -HIP_X, HIP_Y / 2, 0), PART.thigh, SLOT.trousers),
+    piece(box(0.13, HIP_Y, 0.16, HIP_X, HIP_Y / 2, 0), PART.thigh + 1, SLOT.trousers),
+    piece(box(0.4, 0.62, 0.23, 0, 1.11, 0), PART.body, SLOT.shirt),
+    piece(new THREE.OctahedronGeometry(0.18).translate(0, 1.58, 0), PART.body, SLOT.skin),
+  ]
+}
+
+const number = (value: number) => value.toFixed(3)
+
+function peopleMaterial(): THREE.MeshStandardMaterial {
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.85 })
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec2 aPart;
+        attribute vec4 aPose; // hips left and right, knees left and right
+        attribute vec4 aArms; // arms left and right, extras worn, bag colour
+        attribute vec4 aTints; // shirt, trousers, skin, hair
+        varying vec3 vTint;
+        vec3 turnX(vec3 v, float a) {
+          float c = cos(a);
+          float s = sin(a);
+          return vec3(v.x, c * v.y - s * v.z, s * v.y + c * v.z);
+        }
+        vec3 unpackTint(float packed) {
+          float r = floor(packed / 65536.0);
+          float g = floor((packed - r * 65536.0) / 256.0);
+          float b = packed - r * 65536.0 - g * 256.0;
+          return pow(vec3(r, g, b) / 255.0, vec3(2.2));
+        }`,
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+        float part = aPart.x;
+        float swing = 0.0;
+        float bend = 0.0;
+        vec3 pivot = vec3(0.0);
+        if (part > 3.5) {
+          bool right = mod(part, 2.0) > 0.5;
+          if (part < 7.5) {
+            swing = right ? aPose.y : aPose.x;
+            if (part > 5.5) bend = right ? aPose.w : aPose.z;
+            pivot = vec3(right ? ${number(HIP_X)} : -${number(HIP_X)}, ${number(HIP_Y)}, 0.0);
+          } else {
+            swing = right ? aArms.y : aArms.x;
+            pivot = vec3(right ? ${number(SHOULDER_X)} : -${number(SHOULDER_X)}, ${number(SHOULDER_Y)}, 0.0);
+          }
+          objectNormal = turnX(turnX(objectNormal, bend), swing);
+        }`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        if (part > 3.5) {
+          if (bend != 0.0) {
+            vec3 kneeAt = vec3(pivot.x, ${number(KNEE_Y)}, 0.0);
+            transformed = kneeAt + turnX(transformed - kneeAt, bend);
+          }
+          transformed = pivot + turnX(transformed - pivot, swing);
+        } else if (part > 0.5) {
+          // Long hair, kurta and bag are only worn by some; the rest fold to a point.
+          float worn = part < 1.5 ? 1.0 : part < 2.5 ? 2.0 : 4.0;
+          if (mod(floor(aArms.z / worn), 2.0) < 0.5) transformed = vec3(0.0, 1.0, 0.0);
+        }
+        float slot = aPart.y;
+        vTint = slot < 0.5 ? unpackTint(aTints.x) : slot < 1.5 ? unpackTint(aTints.y) : slot < 2.5 ? unpackTint(aTints.z)
+          : slot < 3.5 ? unpackTint(aTints.w) : slot < 4.5 ? unpackTint(aArms.w) : vec3(0.012);`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;')
+  }
+  material.customProgramCacheKey = () => 'people'
+  return material
+}
+
+const tintCache = new Map<string, number>()
+/** An sRGB hex colour as one whole number, which a float attribute holds exactly. */
+function packed(hex: string): number {
+  let value = tintCache.get(hex)
+  if (value === undefined) tintCache.set(hex, (value = parseInt(hex.slice(1), 16)))
+  return value
+}
 
 export interface People {
-  /** add to the scene */
-  group: THREE.Group
-  /** places one person; call `commit` after the last one */
-  set: (index: number, look: PersonLook, pose: PersonPose) => void
-  commit: (count: number) => void
+  mesh: THREE.InstancedMesh
+  /** forget everyone before placing this frame's people */
+  reset: () => void
+  add: (look: PersonLook, pose: PersonPose) => void
+  commit: () => void
   dispose: () => void
 }
 
-/** Room for `capacity` people: eleven draw calls when `fine`, otherwise ten and about a third of the triangles. */
-export function createPeople(capacity: number, fine = false): People {
-  const geometries = partGeometries(fine)
-  const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })
-  const eyes = new THREE.MeshBasicMaterial({ color: '#201614' })
-  const shadeMap = contactShade()
-  const blob = new THREE.MeshBasicMaterial({ map: shadeMap, transparent: true, depthWrite: false })
-  const group = new THREE.Group()
-  group.name = 'people'
-  const meshes = Object.fromEntries(
-    (Object.keys(geometries) as PartName[]).map((name) => {
-      const paired = name === 'leg' || name === 'arm' || name === 'sleeve'
-      const material = name === 'blob' ? blob : name === 'eyes' ? eyes : cloth
-      const mesh = new THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>(geometries[name], material, capacity * (paired ? 2 : 1))
-      mesh.name = `person-${name}`
-      mesh.frustumCulled = false
-      mesh.visible = fine || name !== 'eyes'
-      group.add(mesh)
-      return [name, mesh] as const
-    }),
-  ) as Record<PartName, THREE.InstancedMesh>
+/** Room for `capacity` people. */
+export function createPeople(capacity: number, detail: PeopleDetail): People {
+  const parts = detail === 'far' ? silhouette() : figure(detail)
+  const geometry = mergeGeometries(parts) as THREE.BufferGeometry
+  for (const part of parts) part.dispose()
+  const attribute = (name: string) => {
+    const data = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
+    data.setUsage(THREE.DynamicDrawUsage)
+    geometry.setAttribute(name, data)
+    return data
+  }
+  const pose = attribute('aPose')
+  const arms = attribute('aArms')
+  const tints = attribute('aTints')
+  const material = peopleMaterial()
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity)
+  mesh.name = `people-${detail}`
+  mesh.frustumCulled = false
+  mesh.count = 0
+  mesh.visible = false
 
-  const root = new THREE.Matrix4()
-  const joint = new THREE.Matrix4()
   const matrix = new THREE.Matrix4()
   const position = new THREE.Vector3()
   const scale = new THREE.Vector3()
   const rotation = new THREE.Quaternion()
-  const euler = new THREE.Euler()
   const up = new THREE.Vector3(0, 1, 0)
-  const color = new THREE.Color()
-  const hidden = new THREE.Matrix4().makeScale(0, 0, 0)
-
-  const put = (name: PartName, index: number, transform: THREE.Matrix4, paint?: string) => {
-    meshes[name].setMatrixAt(index, transform)
-    if (paint) meshes[name].setColorAt(index, color.set(paint))
-  }
+  let count = 0
 
   return {
-    group,
-    set(index, look, pose) {
-      const swing = Math.sin(pose.phase) * 0.6 * pose.amount
-      const bob = Math.abs(Math.cos(pose.phase)) * 0.045 * pose.amount
-      rotation.setFromAxisAngle(up, Math.PI - pose.heading)
-      root.compose(position.set(pose.x, (pose.y ?? 0) + bob, pose.z), rotation, scale.setScalar(look.height))
-
-      for (const side of [-1, 1]) {
-        const slot = index * 2 + (side > 0 ? 1 : 0)
-        joint.makeRotationX(swing * -side).setPosition(side * 0.11, HIP_Y, 0)
-        put('leg', slot, matrix.multiplyMatrices(root, joint), look.trousers)
-        joint.makeRotationFromEuler(euler.set(swing * side * 0.75, 0, side * 0.09)).setPosition(side * 0.25, SHOULDER_Y, 0)
-        matrix.multiplyMatrices(root, joint)
-        put('sleeve', slot, matrix, look.shirt)
-        put('arm', slot, matrix, look.skin)
-      }
-      put('torso', index, root, look.shirt)
-      put('kurta', index, look.longTop ? root : hidden, look.shirt)
-      put('head', index, root, look.skin)
-      put('eyes', index, root)
-      put('shortHair', index, look.hairStyle === 'short' ? root : hidden, look.hair)
-      put('longHair', index, look.hairStyle === 'long' ? root : hidden, look.hair)
-      put('bag', index, look.bag ? root : hidden, look.bag ?? look.shirt)
-      // The shade stays on the ground while the body bobs.
-      matrix.makeTranslation(pose.x, (pose.y ?? 0) + 0.37, pose.z)
-      put('blob', index, matrix)
+    mesh,
+    reset() {
+      count = 0
     },
-    commit(count) {
-      for (const [name, mesh] of Object.entries(meshes)) {
-        mesh.count = count * (name === 'leg' || name === 'arm' || name === 'sleeve' ? 2 : 1)
-        mesh.instanceMatrix.needsUpdate = true
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    add(look, at) {
+      if (count >= capacity) return
+      const kind = at.kind ?? 'walk'
+      const ground = at.y ?? 0
+      let hipL = 0
+      let hipR = 0
+      let kneeL = 0
+      let kneeR = 0
+      let armL = 0
+      let armR = 0
+      let y = ground
+      if (kind === 'walk') {
+        const swing = Math.sin(at.phase) * 0.55 * at.amount
+        hipL = -swing
+        hipR = swing
+        // A knee bends while its leg comes forward.
+        kneeL = Math.max(0, Math.cos(at.phase)) * 0.9 * at.amount
+        kneeR = Math.max(0, -Math.cos(at.phase)) * 0.9 * at.amount
+        armL = swing * 0.75
+        armR = -swing * 0.75
+        y += Math.abs(Math.cos(at.phase)) * 0.045 * at.amount
+      } else if (kind === 'sit') {
+        // On the ground, shins folded back.
+        hipL = hipR = -1.62
+        kneeL = kneeR = 2.4
+        armL = armR = -0.55
+        y += 0.14 - HIP_Y * look.height
+      } else if (kind === 'ride') {
+        hipL = hipR = -1.4
+        kneeL = kneeR = 1.3
+        armL = armR = -0.95
+        y += 0.07 - HIP_Y * look.height
+      } else if (kind === 'cycle') {
+        // Legs further down than on an engine seat, turning opposite each other.
+        const turn = Math.sin(at.phase) * 0.28
+        hipL = -0.95 + turn
+        hipR = -0.95 - turn
+        kneeL = 0.95 - turn * 1.3
+        kneeR = 0.95 + turn * 1.3
+        armL = armR = -0.8
+        y += 0.07 - HIP_Y * look.height
       }
+      rotation.setFromAxisAngle(up, Math.PI - at.heading)
+      matrix.compose(position.set(at.x, y, at.z), rotation, scale.setScalar(look.height))
+      mesh.setMatrixAt(count, matrix)
+      pose.setXYZW(count, hipL, hipR, kneeL, kneeR)
+      const worn = (look.hairStyle === 'long' ? 1 : 0) + (look.longTop ? 2 : 0) + (look.bag ? 4 : 0)
+      arms.setXYZW(count, armL, armR, worn, packed(look.bag ?? look.shirt))
+      tints.setXYZW(count, packed(look.shirt), packed(look.trousers), packed(look.skin), packed(look.hair))
+      count += 1
+    },
+    commit() {
+      mesh.count = count
+      mesh.visible = count > 0
+      mesh.instanceMatrix.needsUpdate = true
+      for (const data of [pose, arms, tints]) data.needsUpdate = true
     },
     dispose() {
-      for (const mesh of Object.values(meshes)) {
-        mesh.geometry.dispose()
-        mesh.dispose()
-      }
-      cloth.dispose()
-      eyes.dispose()
-      blob.dispose()
-      shadeMap.dispose()
+      geometry.dispose()
+      material.dispose()
+      mesh.dispose()
     },
   }
 }
+
+/** Triangles each person of a level of detail costs, for the draw budget. */
+export const triangles = (people: People) => (people.mesh.geometry.getAttribute('position').count / 3) * people.mesh.count

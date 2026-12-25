@@ -1,5 +1,15 @@
 import * as THREE from 'three'
-import type { DriveStatus, ViewMode, WalkStatus } from '../contracts'
+import type { DriveStatus, VehicleKind, ViewMode, WalkStatus } from '../contracts'
+
+/** What moves or waits on the campus, for QA. */
+export interface LifeSnapshot {
+  /** parked vehicles and any the player has brought or left */
+  vehicles: { id: string; kind: VehicleKind; position: [number, number] }[]
+  traffic: { id: string; kind: VehicleKind; position: [number, number] }[]
+  people: [number, number][]
+  /** draw calls and triangles of vehicles, traffic and people in the last frame; the walking student apart */
+  drawn: { calls: number; triangles: number }
+}
 
 /** Shared, read-only diagnostics for QA; never used to drive scene behaviour. */
 export const runtimeState = {
@@ -9,4 +19,6 @@ export const runtimeState = {
   mode: 'orbit' as ViewMode,
   walk: null as WalkStatus | null,
   drive: null as DriveStatus | null,
+  /** built on request, so nothing is allocated per frame */
+  life: null as null | (() => LifeSnapshot),
 }

@@ -2,6 +2,8 @@
 /**
  * Deterministic site dressing. Every tree, shrub, lamp and the walk spawn is an
  * ESTIMATED placement; only the gate nodes and the wetland outline are mapped.
+ * Planters, groves, hedges and open paving follow the owner's campus video
+ * (data/landmarks.json); nothing grows on anything else seen there.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
@@ -10,7 +12,8 @@ import { XMLParser } from 'fast-xml-parser'
 import polygonClipping from 'polygon-clipping'
 import proj4 from 'proj4'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M, TRACK_LINE_WIDTH_M } from '../src/world/config.ts'
-import { CLEARANCE, inForecourt, obstruction, pointInRing, porticoForecourts, signedArea } from './site-geometry.mjs'
+import { footprint } from '../src/data/landmarks.ts'
+import { CLEARANCE, inForecourt, lineDistance, obstruction, pointInRing, porticoForecourts, ringDistance, signedArea } from './site-geometry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT_PATH = resolve(ROOT, 'data/generated/site-details.json')
@@ -18,6 +21,11 @@ const SEED = 20261225
 const GATE_NODES = ['11292921402', '13347580765']
 const WETLAND_WAY = '1131919642'
 const UNIVERSITY = 'relation/14231039'
+const CSE = 'way/1067904814'
+/** How far trunks, bushes and posts stay from a landmark's surface, footprint or line. */
+const APART = { tree: 1.8, shrub: 0.8, lamp: 1, spawn: 1 }
+/** The open apron before and behind the gate. */
+const GATE_APRON_M = 12
 const MAX_TREES = 900
 
 export const roadWidth = (kind) => (kind === 'track' ? TRACK_LINE_WIDTH_M : (ROAD_WIDTH_M[kind] ?? DEFAULT_ROAD_WIDTH_M))
@@ -103,9 +111,29 @@ export function buildSiteDetails() {
   const inApproach = (point) =>
     porticos.some((item) => inForecourt(point, item) || inForecourt(point, { ...item, width: 18, depth: 60 }))
 
+  // Nothing grows where the video shows people walking, standing in groups or parking.
+  const marks = JSON.parse(readFileSync(resolve(ROOT, 'data/landmarks.json'), 'utf8'))
+  const { life, planting } = marks
+  const nearRing = (point, ring, margin) => pointInRing(point, ring) || ringDistance(point, ring) < margin
+  const footprints = marks.structures.map((item) =>
+    footprint(item.kind === 'gate' ? { ...item, depthM: item.depthM + 2 * GATE_APRON_M } : item),
+  )
+  const onLandmark = (point, margin) =>
+    footprints.some((ring) => nearRing(point, ring, margin)) ||
+    marks.surfaces.some((surface) => nearRing(point, surface.polygon, margin)) ||
+    marks.lines.some((line) => lineDistance(point, line.points) < margin + (line.widthM ?? 0) / 2)
+  const openPaving = (point) => marks.clearings.some((ring) => pointInRing(point, ring))
+  const inUse = (point) =>
+    life.parking.some((spot) => Math.hypot(point[0] - spot.x, point[1] - spot.z) < (spot.kind === 'bus' ? 6.5 : 3)) ||
+    life.gatherings.some((group) => Math.hypot(point[0] - group.x, point[1] - group.z) < 2.6) ||
+    life.walks.some((walk) => lineDistance(point, walk) < 1.6)
+
   const clear = (point, kind) =>
     obstruction(campus, roadWidth, wetlands, point, CLEARANCE[kind]) === null &&
     !inApproach(point) &&
+    !inUse(point) &&
+    !onLandmark(point, APART[kind]) &&
+    (kind === 'lamp' || !openPaving(point)) &&
     !gates.some((gate) => Math.hypot(point[0] - gate.x, point[1] - gate.z) < 8)
   const spaced = (list, [x, z], gap) => list.every((item) => Math.hypot(item.x - x, item.z - z) >= gap)
 
@@ -118,28 +146,46 @@ export function buildSiteDetails() {
     shrubs.push({ x: round(point[0]), z: round(point[1]), scale: round(scale) })
   }
 
-  // Lamps first: one side of each service road.
+  // The trees in planters come first: everything else makes room for them.
+  const approach = porticos.map((item) => ({ ...item, width: 18, depth: 60 }))
+  for (const point of planting.planters) {
+    if (
+      obstruction(campus, roadWidth, wetlands, point, CLEARANCE.tree) !== null ||
+      approach.some((item) => inForecourt(point, item)) ||
+      onLandmark(point, APART.shrub)
+    ) {
+      throw new Error(`No room for the planter at ${point}`)
+    }
+    trees.push({ x: point[0], z: point[1], kind: 'broadleaf', scale: round(0.68 + next() * 0.14) })
+  }
+
+  // Lamps next: one side of each service road.
   for (const road of campus.roads.filter((item) => item.kind === 'service')) {
     for (const point of along(road.points, 32, roadWidth('service') / 2 + 1, 8)) {
-      if (clear(point, 'lamp') && spaced(lamps, point, 18)) lamps.push({ x: round(point[0]), z: round(point[1]) })
+      if (clear(point, 'lamp') && spaced(lamps, point, 18) && spaced(trees, point, 2)) {
+        lamps.push({ x: round(point[0]), z: round(point[1]) })
+      }
     }
   }
 
-  // Formal garden before the University Building portico: paired palms and low hedges.
-  const front = porticos.find((item) => item.id === UNIVERSITY)
-  if (front) {
-    const { mid, normal } = front
-    const at = (forward, side) => [mid[0] + normal[0] * forward - normal[1] * side, mid[1] + normal[1] * forward + normal[0] * side]
-    for (let forward = 14; forward <= 62; forward += 12) {
-      for (const side of [-27, 27]) tree(at(forward, side), 'palm', 1)
-      for (const side of [-44, -35, 35, 44]) tree(at(forward + 4, side), next() < 0.5 ? 'palm' : 'broadleaf')
-    }
-    for (let forward = 8; forward <= 56; forward += 2.4) for (const side of [-25, 25]) shrub(at(forward, side), 0.7)
-    for (let side = 30; side <= 46; side += 2.4) {
-      for (const forward of [12, 28, 46]) {
-        shrub(at(forward, side), 0.8)
-        shrub(at(forward, -side), 0.8)
+  // Wild green: a loose, uneven scatter of trees and bushes, a few palms among them.
+  const fill = (ring, step, plant) => {
+    const xs = ring.map((point) => point[0])
+    const zs = ring.map((point) => point[1])
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) {
+      for (let z = Math.min(...zs); z <= Math.max(...zs); z += step) {
+        const point = [x + jitter(step * 0.55), z + jitter(step * 0.55)]
+        if (next() < 0.85 && pointInRing(point, ring)) plant(point)
       }
+    }
+  }
+  for (const ring of planting.groves) {
+    fill(ring, 6.5, (point) => tree(point, next() < 0.15 ? 'palm' : 'broadleaf', 0.65 + next() * 0.65))
+    fill(ring, 4, (point) => shrub(point, 0.8 + next() * 0.9))
+  }
+  for (const hedge of planting.hedges) {
+    for (const point of along(hedge, 1.6, 0)) {
+      if (clear(point, 'shrub')) shrubs.push({ x: round(point[0]), z: round(point[1]), scale: round(0.9 + next() * 0.3) })
     }
   }
 
@@ -183,8 +229,8 @@ export function buildSiteDetails() {
   }
 
   // Walk start: 40 m out from the CSE portico, looking back at it.
-  const cse = porticos.find((item) => item.id !== UNIVERSITY)
-  if (!cse) throw new Error('A portico is needed to place the walk spawn')
+  const cse = porticos.find((item) => item.id === CSE)
+  if (!cse) throw new Error('The CSE portico is needed to place the walk spawn')
   const spawnPoint = [cse.mid[0] + cse.normal[0] * 40, cse.mid[1] + cse.normal[1] * 40]
   const blocked = obstruction(campus, roadWidth, wetlands, spawnPoint, CLEARANCE.spawn)
   if (blocked) throw new Error(`Walk spawn blocked by ${blocked}`)

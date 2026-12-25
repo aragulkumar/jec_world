@@ -44,7 +44,13 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 
 ## Road graph, parked vehicles and people
 
-`data/generated/life.json` joins the mapped campus roads with the mapped roads within 150 m outside (split at junctions, points within 0.8 to 1.2 m snapped together, stubs under 6 m dropped, roads drawn through a footprint dropped). Road widths are the same display estimates the viewer uses. **Estimated, not surveyed:** every parking spot (30, all five vehicle kinds, beside campus roads), every gathering, all walkers and all traffic. Traffic keeps left. No real vehicle, person, timetable or parking area is represented.
+`data/generated/life.json` joins the mapped campus roads with the mapped roads within 150 m outside (split at junctions, points within 0.8 to 1.2 m snapped together, stubs under 6 m dropped, roads drawn through a footprint dropped). Road widths are the same display estimates the viewer uses. Where the video disagrees with the map it wins for movement only: the obelisk stands in the middle of `way/1067904856` between the two plaza roads, so that stretch is a walk and not a road, and the six mapped footways inside Building 20's courtyard are left out because a cricket ground is there. The plaza walks, the groups and most parking places are read from the video into the `life` section of `data/landmarks.json`.
+
+**Estimated, not surveyed:** every parking spot (36: 25 where the video shows buses, cars, motorbikes and an auto-rickshaw standing, 11 bicycles and rickshaws scattered beside campus roads), every gathering (13), all walkers and all traffic. Traffic keeps left. No real vehicle, person, timetable or parking area is represented.
+
+## Landmarks from the campus video
+
+`data/landmarks.json` holds the gate, plaza, sports ground, fences, walls and palm medians that OpenStreetMap does not map, read by hand from the owner's video (`docs/VIDEO-SURVEY.md`) and fitted to the OSM outlines: positions about 3 m, heights about 20 %. The gap in each sports fence is **assumed** so that walkers can get in; the video does not show where the entrances are. `scripts/validate-landmarks.mjs` checks unique ids, sane sizes, that nothing lies on a building, that everything is inside the mapped boundary (a structure's edge may reach 4 m past it, which the gate's southern pillar does) and that both gate openings sit on the mapped entry roads. Walk and drive collision comes from `landmarkSolids()` in `src/data/landmarks.ts`; its shapes are simplified rectangles, walls and trunk circles.
 
 ## Building numbers, unknowns and exclusions
 
@@ -64,10 +70,13 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Storey height, parapet | Display estimate | 3.2 m per floor plus a 0.9 m parapet for the massing model. |
 | Road and path widths | Display estimate | 4.6 m service roads, 1.8 m footways, 3.0 m track line; OSM tags do not give widths here. |
 | Colours, labels and layer offsets | Display styling | Chosen for legibility; not claims about real paint, roofing or materials. |
+| Gate, plaza, courts, turf, fences, walls, palm medians | Measured from the owner's video | By hand, about 3 m; see the section above. |
+| Fence entrances | Assumed | A gap in each fence so that it can be entered. |
 | Two gates, wetland outline | Mapped | OSM `barrier=gate` nodes and `way/1131919642`, clipped to the boundary. |
 | Facades, porticos, signs on buildings 13 and 20 | Photo-referenced, hand-modelled | Private owner photos; building 20 identification is an assumption. See `docs/APPEARANCE.md`. |
 | Facades of the other 16 buildings | Estimated | Same campus family; no photos. |
-| Trees, palms, shrubs, lamps, garden, walk spawn | Estimated | Seeded generator; no surveyed positions. |
+| Trees, palms, shrubs, lamps, walk spawn | Estimated | Seeded generator; no surveyed positions. |
+| Plaza planter rows, wild green and hedge south of the avenue, open paving | Read from the owner's video | `planting` and `clearings` in `data/landmarks.json`; individual trees are estimated. |
 | Walk collision | Gameplay approximation | Solid footprints, boundary and obstacle circles. Obstacle radii are not measured; courtyards with no mapped passage cannot be walked into. |
 | Terrain elevation | Not present | Ground is flat. |
 
@@ -86,4 +95,4 @@ OSM source and derived geometry are provided under the [Open Database License 1.
 
 ## Street and building detail (estimated)
 
-All of this is illustrative, placed by code and approved by the owner as scenery: compound wall and gate frames (the wall follows the mapped boundary; its height, look and openings are guesses), kerbs and road markings, benches, bins, roadside bushes, grass tufts, and estimated doors, sunshades, plinths, roof tanks and stair heads.
+Nothing is planted on anything listed in `data/landmarks.json` (turf, courts, structures, fences, medians, the gate and its apron). Planter trees cross the portico forecourts as they do in the video, but never within 9 m of a door's centre line. All of this is illustrative, placed by code and approved by the owner as scenery: compound wall and gate frames (the wall follows the mapped boundary; its height, look and openings are guesses), kerbs and road markings, benches, bins, roadside bushes, grass tufts, and estimated doors, sunshades, plinths, roof tanks and stair heads.

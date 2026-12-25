@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import type * as THREE from 'three'
 import type { DriveStatus, ViewMode, WalkStatus } from '../contracts'
-import { runtimeState } from './debug'
+import { runtimeState, type LifeSnapshot } from './debug'
 
 export interface WorldSnapshot {
   mode: ViewMode
@@ -10,6 +10,7 @@ export interface WorldSnapshot {
   walk: WalkStatus | null
   /** null outside drive mode */
   drive: DriveStatus | null
+  life: LifeSnapshot | null
   camera: { position: [number, number, number]; target: [number, number, number]; near: number; far: number; fov: number; offset: [number, number] }
   render: { calls: number; triangles: number; points: number; lines: number }
   memory: { geometries: number; textures: number }
@@ -24,16 +25,48 @@ export interface WorldSnapshot {
   }>
 }
 
+export interface HeldView {
+  position: [number, number, number]
+  target: [number, number, number]
+  /** vertical, degrees */
+  fov?: number
+}
+
 declare global {
   interface Window {
     __JEC_WORLD__?: {
       snapshot: () => WorldSnapshot
+      /** holds the camera at a fixed pose, for comparing the scene with a photograph; null lets go */
+      view: (pose: HeldView | null) => void
     }
   }
 }
 
 export function DebugBridge() {
   const get = useThree((state) => state.get)
+  const held = useRef<HeldView | null>(null)
+  const before = useRef<{ position: THREE.Vector3; fov: number; near: number } | null>(null)
+
+  // What is culled by the camera is chosen before this runs, so a new pose takes one more frame.
+  const settled = useRef(true)
+
+  // Mounted last, so this runs after the camera's owner.
+  useFrame(({ camera: active, invalidate }) => {
+    if (!settled.current) {
+      settled.current = true
+      invalidate()
+    }
+    const pose = held.current
+    if (!pose) return
+    const camera = active as THREE.PerspectiveCamera
+    camera.position.fromArray(pose.position)
+    camera.lookAt(...pose.target)
+    camera.fov = pose.fov ?? 50
+    camera.near = 0.5
+    camera.clearViewOffset()
+    camera.updateMatrixWorld()
+    runtimeState.target.fromArray(pose.target)
+  })
 
   useEffect(() => {
     if (!new URLSearchParams(window.location.search).has('debug')) return
@@ -69,6 +102,7 @@ export function DebugBridge() {
           mode: runtimeState.mode,
           walk: runtimeState.walk,
           drive: runtimeState.drive,
+          life: runtimeState.life?.() ?? null,
           camera: {
             position: camera.position.toArray() as [number, number, number],
             target: runtimeState.target.toArray() as [number, number, number],
@@ -91,6 +125,20 @@ export function DebugBridge() {
           },
           lights,
         }
+      },
+      view: (pose) => {
+        const camera = get().camera as THREE.PerspectiveCamera
+        if (pose && !held.current) before.current = { position: camera.position.clone(), fov: camera.fov, near: camera.near }
+        if (!pose && before.current) {
+          camera.position.copy(before.current.position)
+          camera.fov = before.current.fov
+          camera.near = before.current.near
+          camera.updateProjectionMatrix()
+          before.current = null
+        }
+        held.current = pose
+        settled.current = false
+        get().invalidate()
       },
     }
 

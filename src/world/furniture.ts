@@ -6,6 +6,7 @@ import type { BuildingView, CampusData, Vec2 } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M } from './config'
 import { noise } from './foliage'
+import { onLandmark } from './landmarks/keepout'
 
 export interface Placement {
   x: number
@@ -51,9 +52,13 @@ export function roadClearance(campus: CampusData, x: number, z: number, skip?: s
   return best
 }
 
-/** Metres from every footprint and the boundary. */
+/** True where something could grow or stand: `margin` metres clear of buildings, the boundary, paving and courts. */
 export function openGround(campus: CampusData, buildings: BuildingView[], x: number, z: number, margin: number): boolean {
-  if (!inRing(x, z, campus.boundary)) return false
+  if (!inRing(x, z, campus.boundary) || onLandmark(x, z, margin)) return false
+  const paved = campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))
+  if (paved.some((ring) => inRing(x, z, ring) || ring.some((point, i) => segmentDistance(x, z, point, ring[(i + 1) % ring.length]) < margin))) {
+    return false
+  }
   const ring = campus.boundary
   if (ring.some((point, index) => segmentDistance(x, z, point, ring[(index + 1) % ring.length]) < margin)) return false
   return !buildings.some((building) =>

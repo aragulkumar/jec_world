@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import './ts-resolve.mjs'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
@@ -6,18 +7,25 @@ import { buildLife } from '../scripts/generate-life.mjs'
 import { inMultiPolygon, pointInRing, segmentDistance } from '../scripts/site-geometry.mjs'
 import { nearestRoadPose, vehicleCircles, vehicleFits } from '../src/sim/vehicle.ts'
 
+const { landmarks, landmarkSolids } = await import('../src/data/landmarks.ts')
+
 const read = (path) => JSON.parse(readFileSync(resolve(import.meta.dirname, '..', path), 'utf8'))
 const campus = read('data/generated/campus.json')
 const details = read('data/generated/site-details.json')
 const life = read('data/generated/life.json')
+const solids = landmarkSolids()
 const world = {
   boundary: campus.boundary,
-  polygons: campus.buildings.flatMap((building) => building.polygons),
+  polygons: [...campus.buildings.flatMap((building) => building.polygons), ...solids.polygons],
   circles: [
     ...details.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
     ...details.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
+    ...solids.circles,
   ],
 }
+const driven = life.edges.filter((edge) => edge.use === 'vehicle')
+const nearEdge = (point, edge) => Math.min(...edge.points.slice(1).map((b, i) => segmentDistance(point, edge.points[i], b)))
+const structure = (id) => landmarks.structures.find((item) => item.id === id)
 
 test('life data is current', () => assert.deepEqual(buildLife(), life))
 
@@ -68,6 +76,79 @@ test('gatherings are on open campus ground', () => {
     assert.ok(count >= 2 && count <= 5)
     assert.ok(pointInRing([x, z], campus.boundary))
     assert.ok(!inMultiPolygon([x, z], world.polygons))
+  }
+})
+
+test('the obelisk stretch is for people on foot', () => {
+  const obelisk = structure('globe-obelisk')
+  const at = [obelisk.x, obelisk.z]
+  assert.ok(driven.every((edge) => nearEdge(at, edge) > 4), 'a road still runs into the obelisk')
+  assert.ok(life.edges.some((edge) => edge.use === 'foot' && nearEdge(at, edge) < 6), 'no walk past the obelisk')
+})
+
+test('traffic can use both gate openings as part of a loop', () => {
+  for (const opening of structure('main-gate').openings) {
+    const through = driven.filter((edge) => nearEdge(opening, edge) < 2)
+    assert.ok(through.length > 0, `no road through the opening at ${opening}`)
+    // Still joined the long way round, so nothing has to turn back at the gate.
+    const rest = driven.filter((edge) => !through.includes(edge))
+    const seen = new Set([through[0].a])
+    for (let grew = true; grew; ) {
+      grew = false
+      for (const edge of rest) {
+        if (seen.has(edge.a) !== seen.has(edge.b)) {
+          seen.add(edge.a).add(edge.b)
+          grew = true
+        }
+      }
+    }
+    assert.ok(seen.has(through.at(-1).b), `the road at ${opening} is a dead end`)
+  }
+})
+
+test('campus traffic lanes are clear of the landmarks, even for a bus', () => {
+  const obstacles = { boundary: [], ...solids }
+  for (const edge of driven.filter((item) => item.area === 'campus')) {
+    const offset = Math.min(edge.widthM / 4, 2.75)
+    for (let i = 1; i < edge.points.length; i += 1) {
+      const [ax, az] = edge.points[i - 1]
+      const [bx, bz] = edge.points[i]
+      const length = Math.hypot(bx - ax, bz - az)
+      const [dx, dz] = [(bx - ax) / length, (bz - az) / length]
+      for (let s = 0; s <= length; s += 2) {
+        for (const side of [1, -1]) {
+          const x = ax + dx * s + side * dz * offset
+          const z = az + dz * s - side * dx * offset
+          const heading = Math.atan2(side * dx, -side * dz)
+          assert.ok(vehicleFits(obstacles, 'bus', { x, z, heading }), `bus at ${x.toFixed(1)}, ${z.toFixed(1)}`)
+        }
+      }
+    }
+  }
+})
+
+test('vehicles stand where the video shows them', () => {
+  const of = (kind) => life.parking.filter((spot) => spot.kind === kind)
+  const wall = landmarks.lines.find((line) => line.id === 'avenue-north-wall').points
+  const wallZ = (x) => wall[0][1] + ((x - wall[0][0]) / (wall[1][0] - wall[0][0])) * (wall[1][1] - wall[0][1])
+  const onGround = of('bus').filter((spot) => spot.x > 220 && spot.x < 310 && spot.z > -25 && spot.z < wallZ(spot.x))
+  assert.equal(onGround.length, 8)
+  const gate = structure('main-gate')
+  assert.ok(of('motorbike').filter((spot) => Math.hypot(spot.x - gate.x, spot.z - gate.z) < 25).length >= 3)
+  const flag = structure('blue-flag-2')
+  assert.ok(of('car').filter((spot) => Math.hypot(spot.x - flag.x, spot.z - flag.z) < 30).length >= 3)
+})
+
+test('groups gather round the obelisk and along the avenue; the courtyard paths are gone', () => {
+  const obelisk = structure('globe-obelisk')
+  const near = life.gatherings.filter((group) => Math.hypot(group.x - obelisk.x, group.z - obelisk.z) < 20)
+  assert.ok(near.length >= 3)
+  const avenue = landmarks.lines.find((line) => line.id === 'avenue-median').points
+  assert.ok(life.gatherings.filter((group) => segmentDistance([group.x, group.z], ...avenue) < 20).length >= 2)
+  const university = campus.buildings.find((building) => building.id === 'relation/14231039')
+  const courtyard = university.polygons.flatMap((rings) => rings.slice(1))
+  for (const edge of life.edges.filter((item) => item.use === 'foot')) {
+    assert.ok(!edge.points.some((point) => courtyard.some((ring) => pointInRing(point, ring))), 'a path in the courtyard')
   }
 })
 

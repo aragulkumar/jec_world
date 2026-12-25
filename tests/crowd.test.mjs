@@ -6,6 +6,7 @@ import test from 'node:test'
 import { inMultiPolygon, pointInRing } from '../scripts/site-geometry.mjs'
 
 const { createCrowd } = await import('../src/sim/crowd.ts')
+const { landmarkSolids } = await import('../src/data/landmarks.ts')
 const { createTraffic } = await import('../src/sim/traffic.ts')
 const { VEHICLE_SPECS, vehicleCircles } = await import('../src/sim/vehicle.ts')
 
@@ -13,10 +14,12 @@ const read = (path) => JSON.parse(readFileSync(resolve(import.meta.dirname, '..'
 const campus = read('data/generated/campus.json')
 const details = read('data/generated/site-details.json')
 const life = read('data/generated/life.json')
+const solids = landmarkSolids()
 const world = {
   boundary: campus.boundary,
-  polygons: campus.buildings.flatMap((building) => building.polygons),
+  polygons: [...campus.buildings.flatMap((building) => building.polygons), ...solids.polygons],
   circles: [
+    ...solids.circles,
     ...details.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
     ...details.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
     ...life.parking.flatMap(vehicleCircles),

@@ -1,10 +1,12 @@
 /**
- * Own procedural vehicle shapes. Each faces local +Z with the road at y = 0. `paint` takes the
- * body colour; `trim` carries its own vertex colours. Wheels and lamps are placed by the renderer.
+ * Own procedural vehicle shapes. Each faces local +Z with the road at y = 0, so +X is its left
+ * side. Wheels and lamps are placed by the renderer.
  */
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { VehicleKind } from '../../contracts'
+import { bus } from './busModel'
+import { box, colored, merge, polygon, slab } from './shapes'
+import { bicycle, motorbike, rickshaw } from './smallModels'
 
 export interface WheelSpot {
   x: number
@@ -25,55 +27,16 @@ export interface LampSpot {
 }
 
 export interface VehicleModel {
-  paint: THREE.BufferGeometry
-  trim: THREE.BufferGeometry
+  /** one mesh; see shapes.ts for which parts take the body colour */
+  body: THREE.BufferGeometry
+  /** see-through panes */
+  glass?: THREE.BufferGeometry
+  /** quads with their place in the lettering texture */
+  signs?: THREE.BufferGeometry
   wheels: WheelSpot[]
   lamps: LampSpot[]
-}
-
-const color = new THREE.Color()
-
-function colored(source: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
-  const geometry = source.index ? source.toNonIndexed() : source
-  if (geometry !== source) source.dispose()
-  geometry.deleteAttribute('uv')
-  geometry.clearGroups()
-  color.set(hex)
-  const colors = new Float32Array(geometry.getAttribute('position').count * 3)
-  for (let index = 0; index < colors.length; index += 3) color.toArray(colors, index)
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  return geometry
-}
-
-export function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const merged = mergeGeometries(parts) as THREE.BufferGeometry
-  for (const part of parts) part.dispose()
-  return merged
-}
-
-export const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex = '#ffffff') =>
-  colored(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex)
-
-/** A side outline in (z, y), extruded across the width with rounded edges. */
-export function slab(outline: (shape: THREE.Shape) => void, width: number, round: number, hex = '#ffffff') {
-  const shape = new THREE.Shape()
-  outline(shape)
-  const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth: width - round * 2,
-    bevelThickness: round,
-    bevelSize: round,
-    bevelOffset: -round,
-    bevelSegments: 2,
-    curveSegments: 5,
-  })
-  // Shape x becomes forward (+Z) and the extrusion runs across the car.
-  geometry.translate(0, 0, -(width - round * 2) / 2).rotateY(-Math.PI / 2)
-  return colored(geometry, hex)
-}
-
-const polygon = (points: [number, number][]) => (shape: THREE.Shape) => {
-  shape.moveTo(...points[0])
-  for (const point of points.slice(1)) shape.lineTo(...point)
+  /** where the rider or driver sits, for vehicles that show one */
+  seat?: { x: number; y: number; z: number; pose: 'ride' | 'cycle' }
 }
 
 const GLASS = '#1b2730'
@@ -83,7 +46,7 @@ const DARK = '#22262a'
 function car(): VehicleModel {
   const axle = 1.275
   const radius = 0.33
-  const body = slab(
+  const shell = slab(
     (shape) => {
       shape.moveTo(-1.98, 0.34)
       // Sill, with a notch over each wheel.
@@ -112,7 +75,7 @@ function car(): VehicleModel {
     1.5,
     0.05,
   )
-  const glass = slab(
+  const glazing = slab(
     polygon([
       [0.92, 0.98],
       [0.32, 1.42],
@@ -124,17 +87,17 @@ function car(): VehicleModel {
     0.08,
     GLASS,
   )
-  const pillars = [-0.77, 0.77].flatMap((x) => [
-    box(0.04, 0.46, 0.09, x, 1.24, -0.32),
-    box(0.04, 0.4, 0.2, x, 1.2, -1.42),
-  ])
+  const pillars = [-0.77, 0.77].flatMap((x) => [box(0.04, 0.46, 0.09, x, 1.24, -0.32), box(0.04, 0.4, 0.2, x, 1.2, -1.42)])
   const mirrors = [-1, 1].flatMap((side) => [
     box(0.16, 0.12, 0.11, side * 0.96, 1.05, 0.7),
     box(0.12, 0.03, 0.05, side * 0.88, 1.01, 0.72),
   ])
-  const paint = merge([body, roof, ...pillars, ...mirrors])
-  const trim = merge([
-    glass,
+  const body = merge([
+    shell,
+    roof,
+    ...pillars,
+    ...mirrors,
+    glazing,
     // Grille, bumpers, door handles and blank number plates.
     box(0.62, 0.16, 0.04, 0, 0.66, 2.06, DARK),
     box(1.5, 0.12, 0.06, 0, 0.42, 2.03, DARK),
@@ -147,8 +110,7 @@ function car(): VehicleModel {
     box(1.3, 0.34, 0.8, 0, 0.45, -axle, '#101214'),
   ])
   return {
-    paint,
-    trim,
+    body,
     wheels: [-0.76, 0.76].flatMap((x) => [
       { x, y: radius, z: axle, radius, width: 0.22, steers: true },
       { x, y: radius, z: -axle, radius, width: 0.22, steers: false },
@@ -160,21 +122,25 @@ function car(): VehicleModel {
   }
 }
 
-export const VEHICLE_MODELS: Partial<Record<VehicleKind, () => VehicleModel>> = { car }
+export const VEHICLE_MODELS: Record<VehicleKind, () => VehicleModel> = { car, bus, rickshaw, motorbike, bicycle }
 
 /** A tyre with a spoked rim; radius 1 and width 1 along X, scaled per vehicle. */
 export function wheelGeometry(): THREE.BufferGeometry {
   const tyre = '#161719'
   const rim = '#c9ced2'
-  const parts = [colored(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).rotateZ(Math.PI / 2), tyre)]
+  const parts = [colored(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).rotateZ(Math.PI / 2), tyre)]
   for (const side of [-1, 1]) {
     const turn = (side * Math.PI) / 2
-    const face = (inner: number, outer: number, offset: number, hex: string) =>
-      colored(new THREE.RingGeometry(inner, outer, 12).rotateY(turn).translate(side * offset, 0, 0), hex)
-    parts.push(face(0.68, 1, 0.5, tyre), face(0.56, 0.68, 0.51, rim), face(0, 0.56, 0.4, '#3a3e42'), face(0, 0.16, 0.53, rim))
+    const face = (geometry: THREE.BufferGeometry, offset: number, hex: string) =>
+      colored(geometry.rotateY(turn).translate(side * offset, 0, 0), hex)
+    parts.push(
+      face(new THREE.RingGeometry(0.62, 1, 10), 0.5, tyre),
+      face(new THREE.CircleGeometry(0.62, 10), 0.4, '#3a3e42'),
+      face(new THREE.CircleGeometry(0.18, 8), 0.53, rim),
+    )
     for (let spoke = 0; spoke < 5; spoke += 1) {
-      const blade = new THREE.PlaneGeometry(0.15, 0.5).translate(0, 0.35, 0).rotateY(turn)
-      parts.push(colored(blade.rotateX((spoke / 5) * Math.PI * 2).translate(side * 0.52, 0, 0), rim))
+      const blade = new THREE.PlaneGeometry(0.16, 0.56).translate(0, 0.36, 0).rotateY(turn)
+      parts.push(colored(blade.rotateX((spoke / 5) * Math.PI * 2).translate(side * 0.51, 0, 0), rim))
     }
   }
   return merge(parts)
