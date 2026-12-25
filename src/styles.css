@@ -1720,6 +1720,11 @@ kbd {
     top: calc(max(var(--pad), env(safe-area-inset-top)) + 96px);
   }
 
+  /* The minimap takes the badge's place while walking or driving. */
+  .app:not([data-mode='orbit']) .hud__status {
+    display: none;
+  }
+
   .readout {
     top: calc(max(var(--pad), env(safe-area-inset-top)) + 188px);
   }

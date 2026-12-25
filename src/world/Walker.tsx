@@ -2,15 +2,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { CollisionWorld, WalkInput, WalkStatus } from '../contracts'
-import type { BuildingView, CampusData, Vec2 } from '../data/campus'
+import type { DriveBridge, WalkInput, WalkStatus } from '../contracts'
+import type { BuildingView, Vec2 } from '../data/campus'
 import { moveCircle } from '../data/collision'
 import { siteDetails } from '../data/siteDetails'
 import { canopyView } from './canopy'
 import { runtimeState } from './debug'
-import { facadeFor } from './facade'
-import { furnitureObstacles } from './furniture'
-import { campusTrees } from './foliage'
+import type { LifeStore } from './life/store'
 import { createPeople, STUDENT_LOOK } from './people'
 import { clearFraction, wallSegments } from './walkCamera'
 import { walkStart } from './walkStart'
@@ -43,40 +41,29 @@ const KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 }
 
-function collisionWorld(campus: CampusData, buildings: BuildingView[]): CollisionWorld {
-  return {
-    boundary: campus.boundary,
-    polygons: buildings.flatMap((building) => building.geometry.polygons),
-    circles: [
-      ...siteDetails.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
-      ...campusTrees(campus, buildings).map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
-      ...siteDetails.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
-      ...furnitureObstacles(campus, buildings),
-      ...buildings.flatMap((building) => facadeFor(building).obstacles),
-    ],
-  }
-}
-
 /** Shortest signed turn from one angle to another. */
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
 interface WalkerProps {
-  campus: CampusData
   buildings: BuildingView[]
   walkInput: RefObject<WalkInput>
   onWalkStatus: (status: WalkStatus) => void
   resetToken: number
   selectedId: string | null
+  life: LifeStore
+  onNear?: DriveBridge['onNear']
 }
 
-export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken, selectedId }: WalkerProps) {
+export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selectedId, life, onNear }: WalkerProps) {
   const gl = useThree((state) => state.gl)
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const invalidate = useThree((state) => state.invalidate)
-  const world = useMemo(() => collisionWorld(campus, buildings), [campus, buildings])
   const walls = useMemo(() => wallSegments(buildings), [buildings])
   const student = useMemo(() => createPeople(1, true), [])
   useEffect(() => () => student.dispose(), [student])
+  const nearCallback = useRef(onNear)
+  nearCallback.current = onNear
+  const nearId = useRef<string | null>(null)
   const statusCallback = useRef(onWalkStatus)
   statusCallback.current = onWalkStatus
   // Read when walking begins; selecting another building mid-walk must not move the student.
@@ -105,8 +92,9 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
     const target = runtimeState.target
     const building = buildings.find((candidate) => candidate.id === selected.current)
     const from: Vec2 = building ? building.geometry.anchor : [target.x, target.z]
-    const start = walkStart(
-      world,
+    // Getting out of a vehicle puts the walker beside it.
+    const start = life.exit ?? walkStart(
+      life.worldWithVehicles(),
       buildings,
       building,
       [target.x, target.z],
@@ -119,7 +107,7 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
     walk.boom = BOOM_M
     walk.moved = true
     invalidate()
-  }, [buildings, camera, invalidate, resetToken, world])
+  }, [buildings, camera, invalidate, life, resetToken])
 
   useEffect(() => {
     const previousFov = camera.fov
@@ -134,6 +122,8 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
       runtimeState.mode = 'orbit'
       canopyView.active.value = 0
       runtimeState.walk = null
+      nearId.current = null
+      nearCallback.current?.(null)
     }
   }, [camera])
 
@@ -278,6 +268,7 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
       const step = (run ? RUN_SPEED : WALK_SPEED) * strength * time
       // Short sub-steps keep slow devices from skipping past thin posts and corners.
       const pieces = Math.max(1, Math.ceil(step / 0.3))
+      const world = life.worldWithVehicles()
       let next = walk.position
       for (let piece = 0; piece < pieces; piece += 1) {
         next = moveCircle(world, next, [(dx / length) * (step / pieces), (dz / length) * (step / pieces)], RADIUS)
@@ -289,6 +280,12 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
       runtimeState.walk = { position: [next[0], next[1]], heading: walk.heading }
     }
 
+    if (travelled > 0.001) life.exit = null
+    const near = life.near(walk.position)
+    if ((near?.id ?? null) !== nearId.current) {
+      nearId.current = near?.id ?? null
+      nearCallback.current?.(near ? { id: near.id, kind: near.kind } : null)
+    }
     walk.stride += travelled * (run ? 1.7 : 2.6)
     const wanted = travelled > 0.001 ? (run ? 1.25 : 1) : 0
     walk.amount += (wanted - walk.amount) * Math.min(1, dt * 10)

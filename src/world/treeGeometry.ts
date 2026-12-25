@@ -24,7 +24,7 @@ export function trunkGeometry(): THREE.BufferGeometry {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
   return merge([
     limb(v(0, 0, 0), v(0, 0.12, 0), 0.46, 0.3, 7),
-    limb(v(0, 0.12, 0), v(0.04, 0.66, 0.02), 0.3, 0.2, 7),
+    limb(v(0, 0.08, 0), v(0.04, 0.66, 0.02), 0.32, 0.2, 7),
     limb(v(0.02, 0.5, 0), v(0.95, 0.96, 0.25), 0.16, 0.07, 5),
     limb(v(0.03, 0.56, 0), v(-0.8, 1.0, 0.45), 0.15, 0.06, 5),
     limb(v(0.03, 0.62, 0), v(-0.1, 1.08, -0.8), 0.15, 0.06, 5),
