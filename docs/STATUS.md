@@ -19,17 +19,21 @@ The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built 
 | Part | State |
 | --- | --- |
 | Walk here on phones, minimap and full map, sound (off until turned on) | Merged. Sound has not been listened to by a person. |
-| Driving: car, college bus, auto-rickshaw, motorbike, bicycle | Merged. Checked with keys and touch; 7 browser tests in `tests/e2e/drive.spec.ts`. |
+| Driving: car, college bus, auto-rickshaw, motorbike, bicycle | Merged. Checked with keys and touch; browser tests for driving, its display, maps and mode switching. |
 | 36 parked vehicles that can be driven | Merged |
 | 80 students walking, standing and sitting | Merged |
 | Main gate with sign and guard house | Merged |
 | Plaza: turf, dome, channel, globe tower, letters, flags | Merged; small corrections open |
 | Planting as in the video | Merged |
 | Building 9 (EC Department) as in the video | Merged; its back is not visible in the video and stays a guess |
-| Daylight like the video, sky with clouds, stars at night | Merged |
-| Sports grounds, avenue, pale concrete roads | Being built |
+| Daylight like the video, sky with clouds, stars at night, far skyline, reeds in the wetland | Merged |
+| Traffic: ten vehicles that keep left, stay out of buildings and stop for people | Merged. Watched for 16 s in a browser; stopping is covered by data tests only so far. |
+| Football turf, clay courts, nets, cricket ground, palm avenue | Merged; colour corrections open |
+| Waving flags and fountain jets | Merged |
+| Opening flight and "Fly over" tour of the video's shots | Merged; the interface will be hidden during the tour |
+| Pale concrete roads and gate forecourt | Being built |
 | Other building fronts, Blue Building, University Building | Being built |
-| Traffic, opening flight, "Fly over" tour, pigeons | Being built |
+| Pigeons, bus convoys | Planned |
 
 Not checked yet: a real phone, and the full browser suite on the merged result.
 
