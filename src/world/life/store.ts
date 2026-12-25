@@ -5,6 +5,7 @@
 import type { CollisionWorld, VehicleKind } from '../../contracts'
 import type { BuildingView, CampusData, Vec2 } from '../../data/campus'
 import { life } from '../../data/life'
+import { landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
 import { facadeFor } from '../facade'
@@ -27,12 +28,14 @@ export const PAINTS: Record<VehicleKind, string[]> = {
   bus: ['#f0b323'],
 }
 
-/** Static obstacles: walls, trunks, posts, furniture. */
+/** Static obstacles: walls, landmarks, trunks, posts, furniture. */
 function staticWorld(campus: CampusData, buildings: BuildingView[]): CollisionWorld {
+  const solids = landmarkSolids()
   return {
     boundary: campus.boundary,
-    polygons: buildings.flatMap((building) => building.geometry.polygons),
+    polygons: [...buildings.flatMap((building) => building.geometry.polygons), ...solids.polygons],
     circles: [
+      ...solids.circles,
       ...siteDetails.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
       ...campusTrees(campus, buildings).map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
       ...siteDetails.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
