@@ -378,6 +378,7 @@ button.map-label {
 .readout__button:focus-visible,
 .dock__button:focus-visible,
 .walk-here:focus-visible,
+.panel__walk:focus-visible,
 .search__input:focus-visible,
 .directory__item:focus-visible,
 .gallery__item:focus-visible,
@@ -434,6 +435,20 @@ button.map-label {
   margin-top: 8px !important;
   font-size: 15px;
   line-height: 1.45;
+}
+
+.panel__walk {
+  display: none;
+  width: 100%;
+  height: 46px;
+  margin-bottom: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .walk-here {
@@ -1127,6 +1142,14 @@ button.map-label {
     max-width: 210px;
   }
 
+  /* Beside the button, so it does not cover the status badge underneath. */
+  .share__status {
+    top: 50%;
+    left: calc(100% + 8px);
+    max-width: calc(100vw - 130px);
+    transform: translateY(-50%);
+  }
+
   .map-label__name {
     max-width: 104px;
     padding: 5px 8px;
@@ -1178,6 +1201,10 @@ button.map-label {
     left: max(8px, env(safe-area-inset-left));
     width: auto;
     max-height: min(48dvh, calc(100% - var(--dock) - 162px));
+  }
+
+  .panel__walk {
+    display: block;
   }
 
   .app[data-details] .walk-here,

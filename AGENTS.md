@@ -19,6 +19,8 @@ The owner then supplied a larger OSM extract (about 1.8 × 1.2 km) so the campus
 
 Owner decisions, 2026-12-25 (later): `way/1067904812` is excluded and gets no number. Map labels and lists show building **names**, not numbers; numbers stay in the data only. A building with no supplied name gets no label, and no name is invented. The interface should follow the style of SSN World, using our own code and assets only.
 
+Owner decisions, 2026-12-25 (moving campus): steps 0–7 in `docs/ROADMAP.md` "Moving campus" are approved and run without a stop between steps. Commit each step locally; **no push until the owner says so**. Vehicles, people, traffic, parking spots, gate and street furniture are illustrative and marked as estimated. Later ideas listed there are not approved yet.
+
 ## Data truth
 
 - The supplied OSM extract is the only geographic source. The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.

@@ -2,7 +2,7 @@
 import type { RefObject } from 'react'
 import type { BuildingView, CampusData, Vec2 } from './data/campus'
 
-export type ViewMode = 'orbit' | 'walk'
+export type ViewMode = 'orbit' | 'walk' | 'drive'
 export type Lighting = 'day' | 'dusk' | 'night'
 export type Quality = 'high' | 'low'
 
@@ -27,6 +27,68 @@ export interface WalkStatus {
   heading: number
 }
 
+/* ---- driving ---- */
+export type VehicleKind = 'car' | 'bicycle' | 'motorbike' | 'rickshaw' | 'bus'
+
+/** Written by touch UI; the drive controller adds the keyboard itself (W A S D, arrows, Space, G). */
+export interface DriveInput {
+  /** -1..1, right is positive */
+  steer: number
+  /** -1..1, forward is positive; negative brakes, then reverses */
+  throttle: number
+  handbrake: boolean
+  horn: boolean
+  /** accumulated look drag in pixels; the reader resets to 0 after use */
+  lookDX: number
+  lookDY: number
+}
+export interface DriveStatus {
+  vehicleId: string
+  kind: VehicleKind
+  position: Vec2
+  /** same convention as WalkStatus */
+  heading: number
+  /** signed, negative in reverse */
+  speedKmh: number
+  /** engine load 0..1, for sound */
+  load: number
+  horn: boolean
+}
+export interface NearVehicle { id: string; kind: VehicleKind }
+
+/**
+ * App owns the mode. mode 'drive' takes over `vehicleId`, or when null brings a `kind` to the campus
+ * road nearest the selection or view. Leaving drive for walk puts the walker beside the vehicle,
+ * which stays where it was left.
+ */
+export interface DriveBridge {
+  input: RefObject<DriveInput>
+  request: { vehicleId: string | null; kind: VehicleKind }
+  /** throttled to about 10 Hz while driving */
+  onStatus: (status: DriveStatus) => void
+  /** a free vehicle within reach while walking; called only when it changes */
+  onNear: (vehicle: NearVehicle | null) => void
+}
+
+/* ---- data/generated/life.json (roads from OSM; parking and people are estimates) ---- */
+export interface RoadNode { x: number; z: number; edges: number[] }
+export interface RoadEdge {
+  a: number
+  b: number
+  points: Vec2[]
+  lengthM: number
+  widthM: number
+  use: 'vehicle' | 'foot'
+  area: 'campus' | 'outside'
+}
+export interface LifeData {
+  nodes: RoadNode[]
+  edges: RoadEdge[]
+  parking: { id: string; kind: VehicleKind; x: number; z: number; heading: number }[]
+  /** standing or sitting groups on open ground */
+  gatherings: { x: number; z: number; count: number; pose: 'stand' | 'sit' }[]
+}
+
 export interface CampusSceneProps {
   campus: CampusData
   buildings: BuildingView[]
@@ -41,6 +103,8 @@ export interface CampusSceneProps {
   walkInput: RefObject<WalkInput>
   /** throttled to about 5 Hz while walking */
   onWalkStatus: (status: WalkStatus) => void
+  /** optional until the driving interface is merged */
+  drive?: DriveBridge
 }
 
 /* ---- data/appearance.json ---- */

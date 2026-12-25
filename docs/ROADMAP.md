@@ -143,3 +143,27 @@ Live Phase 1 site: <https://jec.aragulkumar.com/> (Vercel). It remains on the la
 - One coherent change per local commit, with checks and status updated.
 - No `git push`, hosting change or deployment from Phase 2 onward unless the owner explicitly asks.
 - Report local commit SHAs and note that `main` is ahead of `origin/main`.
+
+---
+
+## Moving campus (approved 2026-12-25)
+
+0. Loose ends: Walk here from the phone details panel.
+1. Better 3D up close: entrances, sunshades, roof tanks, compound wall and gate, kerbs, road markings, trees, shrubs, benches.
+2. Drive a car: chase camera, handbrake, horn, speed, get in and out, phone controls, collision.
+3. Minimap, and a full map on M.
+4. Bicycle, motorbike, auto-rickshaw, college bus; parked vehicles.
+5. People walking, standing and sitting.
+6. Light traffic that stops for people.
+7. Sound, off until turned on.
+
+### Ideas for later (discuss with the owner first)
+
+- Campus tour bus that stops at each department and shows its card.
+- New-student mode: a guided path to a chosen building.
+- Delivery game with short timed errands.
+- College day mode: lights, banners and crowds.
+- Photo mode: hide the interface and save or share a picture.
+- Rain with wet roads.
+
+Not planned unless asked: live visitors and chat (needs a server), AR, money, fighting, security guards.

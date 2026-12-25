@@ -217,6 +217,7 @@ export function App() {
           <BuildingDetails
             building={selected}
             onClose={walking ? closeWalkDetails : closeDetails}
+            onWalk={!walking && canWalk ? () => changeMode('walk') : undefined}
             onOpenPhoto={(index, trigger) => {
               photoTrigger.current = trigger
               setPhotoIndex(index)

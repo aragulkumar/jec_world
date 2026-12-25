@@ -8,11 +8,13 @@ interface BuildingDetailsProps {
   building: BuildingView
   onClose: () => void
   onOpenPhoto: (index: number, trigger: HTMLElement) => void
+  /** small screens only: the main Walk here button is hidden under this sheet */
+  onWalk?: () => void
   /** extra lines under the title, such as the walking distance */
   children?: ReactNode
 }
 
-export function BuildingDetails({ building, onClose, onOpenPhoto, children }: BuildingDetailsProps) {
+export function BuildingDetails({ building, onClose, onOpenPhoto, onWalk, children }: BuildingDetailsProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const photos = building.record.photos ?? []
   const basedOnPhoto = appearance.buildings[building.id]?.evidence === 'photo'
@@ -35,6 +37,11 @@ export function BuildingDetails({ building, onClose, onOpenPhoto, children }: Bu
         </button>
       </header>
       <div className="panel__body">
+        {onWalk && (
+          <button type="button" className="panel__walk" onClick={onWalk} data-testid="details-walk">
+            Walk here
+          </button>
+        )}
         {children}
         <dl className="facts">
           <div>
