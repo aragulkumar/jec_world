@@ -25,6 +25,11 @@ const pick = <T,>(list: T[], value: number) => list[Math.floor(value * list.leng
 const CLOSE_ORBIT_M = 210
 /** The focus moves this far before the near set is rebuilt. */
 const REFRESH_M = 6
+/**
+ * On phones a tree far from the focus can still be close to the camera. Up to this many of the
+ * nearest ones in view, within this range of the camera, keep a round crown and a trunk.
+ */
+const ROUND = { trees: 380, range: 170, refreshM: 15, turn: 0.9 }
 
 const DETAIL = {
   high: { radius: 85, midRange: Infinity, trees: 220, trunkRange: Infinity, cards: 40, fronds: 12, tufts: 26, blooms: 34 },
@@ -258,9 +263,9 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
     const { broad, palms, woods, bushes } = plants
     const near = detail.trees
     return {
-      farTrunks: pool('tree-trunks', r.farTrunk, r.bark, broad.length + palms.length, false),
+      farTrunks: pool('tree-trunks', r.farTrunk, r.bark, broad.length + palms.length + woods.length, false),
       farCrowns: pool('tree-canopies', r.lowCrown, r.foliage, broad.length, high),
-      midCrowns: pool('mid-canopies', r.farCrown, r.foliage, broad.length, high),
+      midCrowns: pool('mid-canopies', r.farCrown, r.foliage, broad.length + woods.length, high),
       farPalms: pool('palm-crowns', r.farPalm, r.fronds, palms.length, high),
       woods: pool('woods', r.lowCrown, r.foliage, woods.length, false),
       farBushes: pool('shrubs', high ? r.farCrown : r.dotCrown, r.foliage, bushes.length, false),
@@ -281,7 +286,8 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
     [meshes],
   )
 
-  const last = useRef<{ x: number; z: number; active: boolean; meshes: unknown } | null>(null)
+  const last = useRef<{ x: number; z: number; active: boolean; meshes: unknown; eye: THREE.Vector3; ahead: THREE.Vector3 } | null>(null)
+  const ahead = useMemo(() => new THREE.Vector3(), [])
   useEffect(() => {
     last.current = null
     invalidate()
@@ -296,8 +302,11 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
     const x = walking ? canopyView.head.value.x : target.x
     const z = walking ? canopyView.head.value.z : target.z
     const seen = last.current
-    if (seen && seen.active === active && (!active || Math.hypot(seen.x - x, seen.z - z) < REFRESH_M)) return
-    last.current = { x, z, active, meshes }
+    camera.getWorldDirection(ahead)
+    // Phones also follow the camera, for the round crowns close to it.
+    const turned = !high && seen !== null && (camera.position.distanceTo(seen.eye) > ROUND.refreshM || ahead.dot(seen.ahead) < ROUND.turn)
+    if (seen && !turned && seen.active === active && (!active || Math.hypot(seen.x - x, seen.z - z) < REFRESH_M)) return
+    last.current = { x, z, active, meshes, eye: camera.position.clone(), ahead: ahead.clone() }
     focusView.active = active
     focusView.x = x
     focusView.z = z
@@ -327,6 +336,25 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
     const trunkAlways = high
     const shadeTree = (plant: Plant, size: number) => add(m.shade, plant.x, 0.33, plant.z, 0, size, 1, size)
 
+    // Phones draw every second tree of the distant woods.
+    const woods = high ? plants.woods : plants.woods.filter((_, index) => index % 2 === 0)
+    const round = new Set(
+      high
+        ? []
+        : [...plants.broad, ...woods]
+            .filter((plant) => !nearSet.has(plant) && distance(plant) >= detail.midRange)
+            .map((plant) => {
+              const [dx, dy, dz] = [plant.x - camera.position.x, plant.y - camera.position.y, plant.z - camera.position.z]
+              const d = Math.hypot(dx, dy, dz)
+              const inView = dx * ahead.x + dy * ahead.y + dz * ahead.z > d * 0.5
+              return [inView ? d : Infinity, plant] as const
+            })
+            .filter(([d]) => d < ROUND.range)
+            .sort((a, b) => a[0] - b[0])
+            .slice(0, ROUND.trees)
+            .map(([, plant]) => plant),
+    )
+
     for (const plant of plants.broad) {
       if (nearSet.has(plant)) {
         add(m.trunks, plant.x, 0, plant.z, plant.yaw, plant.girth, plant.y, plant.girth)
@@ -335,9 +363,9 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
         if (!high) shadeTree(plant, plant.rx * 1.25)
       } else {
         // Rounder crowns in the middle distance, where the outline still shows.
-        const crowns = high || distance(plant) < detail.midRange ? m.midCrowns : m.farCrowns
+        const crowns = high || distance(plant) < detail.midRange || round.has(plant) ? m.midCrowns : m.farCrowns
         add(crowns, plant.x, plant.y, plant.z, plant.yaw, plant.rx, plant.ry, plant.rx, plant.color)
-        if (trunkAlways || distance(plant) < detail.trunkRange) {
+        if (trunkAlways || distance(plant) < detail.trunkRange || round.has(plant)) {
           add(m.farTrunks, plant.x, 0, plant.z, 0, plant.girth, plant.y, plant.girth)
         }
       }
@@ -354,10 +382,11 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
         }
       }
     }
-    // Phones thin the distant woods; every campus tree stays because it is solid.
-    plants.woods.forEach((plant, index) => {
-      if (high || index % 2 === 0) add(m.woods, plant.x, plant.y, plant.z, plant.yaw, plant.rx, plant.ry, plant.rx, plant.color)
-    })
+    // Every campus tree stays because it is solid.
+    for (const plant of woods) {
+      add(round.has(plant) ? m.midCrowns : m.woods, plant.x, plant.y, plant.z, plant.yaw, plant.rx, plant.ry, plant.rx, plant.color)
+      if (round.has(plant)) add(m.farTrunks, plant.x, 0, plant.z, 0, plant.girth, plant.y, plant.girth)
+    }
     plants.bushes.forEach((plant, index) => {
       const d = distance(plant)
       if (d < detail.radius * 0.75) {

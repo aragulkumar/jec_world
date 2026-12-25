@@ -29,7 +29,8 @@ export const KERB_REPEAT_M = 2.4
 const hedges = (landmarks as unknown as { planting?: { hedges?: Vec2[][] } }).planting?.hedges ?? []
 const medians = landmarks.lines.filter((line) => line.kind === 'palm-median')
 const main = medians.find((line) => (line.widthM ?? 0) >= 3)
-const northWall = landmarks.lines.find((line) => line.kind === 'post-wall')
+/** The wall north of the avenue, west to east, in as many stretches as it has openings. */
+const northWalls = landmarks.lines.filter((line) => line.kind === 'post-wall')
 
 /** Unit vector along a two-point line, and the one to its right (south, for a west-to-east line). */
 function axes([[ax, az], [bx, bz]]: Vec2[]) {
@@ -57,8 +58,9 @@ export function carriageways(): Vec2[][] {
     return [ax + along[0] * t + aside[0] * out, az + along[1] * t + aside[1] * out]
   }
   const strips: Vec2[][] = []
-  if (northWall) {
-    const [a, b] = [northWall.points[0], northWall.points[northWall.points.length - 1]]
+  if (northWalls.length) {
+    const points = northWalls.flatMap((line) => line.points)
+    const [a, b] = [points[0], points[points.length - 1]]
     strips.push([a, b, edge(b, -1), edge(a, -1)])
   }
   const fence = fenceLine()
@@ -83,7 +85,7 @@ function royalPalm(solid: Mesher, x: number, z: number, scale: number, turn: num
   const trunk: Vec2[] = detail ? [[0.2, 0], [0.27, 1.5], [0.19, 3.8], [0.15, 5.2]] : [[0.24, 0], [0.15, 5.2]]
   solid.lathe(x, z, trunk.map(([r, y]): Vec2 => [r * scale, y * scale]), detail ? 6 : 4, TRUNK)
   solid.cylinder(x, z, 5.2 * scale, 6.3 * scale, 0.17 * scale, 0.09 * scale, detail ? 6 : 4, SHAFT, false)
-  const fronds = detail ? 11 : 7
+  const fronds = detail ? 11 : 9
   for (let frond = 0; frond < fronds; frond += 1) {
     const angle = turn + (frond / fronds) * Math.PI * 2
     const [dx, dz] = [Math.cos(angle), Math.sin(angle)]
@@ -143,7 +145,7 @@ function posts(points: Vec2[], spacing: number, post: (x: number, z: number) => 
 export function buildAvenue(solid: Mesher, ground: Mesher, kerbs: Mesher, detail: boolean) {
   for (const line of medians) median(line, solid, ground, kerbs, detail)
 
-  if (northWall) {
+  for (const northWall of northWalls) {
     const tall = northWall.heightM
     posts(
       northWall.points,
