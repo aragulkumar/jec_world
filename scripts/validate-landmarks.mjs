@@ -12,6 +12,7 @@ const read = (path) => JSON.parse(readFileSync(resolve(ROOT, path), 'utf8'))
 const SURFACE_KINDS = new Set(['turf', 'path', 'concrete', 'clay', 'gravel', 'earth', 'cricket', 'sports-turf'])
 const STRUCTURE_KINDS = new Set(['gate', 'letters', 'platform', 'flagpole', 'obelisk', 'pavilion', 'channel', 'shed', 'net', 'goal'])
 const LINE_KINDS = new Set(['net-fence', 'mesh-fence', 'white-wall', 'post-wall', 'palm-median'])
+const VEHICLE_KINDS = new Set(['car', 'bicycle', 'motorbike', 'rickshaw', 'bus'])
 /** The hand-drawn OSM boundary and the video agree only to a few metres. */
 export const BOUNDARY_SLACK_M = 4
 /** Width of a campus service road, as the life generator drives it. */
@@ -60,6 +61,25 @@ function checkGate(gate, campus, errors) {
         }),
     )
     if (!road) errors.push(`${gate.id}: opening ${index + 1} is not on a mapped entry road`)
+  })
+}
+
+/** The walks, parked vehicles and groups read from the video, used by the life generator. */
+function checkLife(life, campus, checkGround, errors) {
+  const footways = new Set(campus.roads.filter((road) => road.kind === 'footway').map((road) => road.id))
+  for (const id of life.replacedFootways) if (!footways.has(id)) errors.push(`${id}: not a mapped campus footway`)
+  life.walks.forEach((walk, index) => {
+    if (walk.length < 2 || !walk.every(isPoint)) errors.push(`walk ${index}: needs at least two points`)
+    else checkGround(`walk ${index}`, samples(walk, false), 0)
+  })
+  life.parking.forEach((spot, index) => {
+    if (!VEHICLE_KINDS.has(spot.kind) || ![spot.x, spot.z, spot.heading].every(Number.isFinite)) {
+      errors.push(`parking ${index}: needs a known vehicle kind, x, z and heading`)
+    } else checkGround(`parking ${index}`, [[spot.x, spot.z]], 0)
+  })
+  life.gatherings.forEach((group, index) => {
+    if (!within(group.count, 2, 5) || !['stand', 'sit'].includes(group.pose)) errors.push(`gathering ${index}: 2 to 5 people, standing or sitting`)
+    else checkGround(`gathering ${index}`, [[group.x, group.z]], 0)
   })
 }
 
@@ -130,6 +150,7 @@ export function validateLandmarks(file, campus) {
     if (item.kind === 'palm-median' && !within(item.spacingM, 3, 20)) errors.push(`${item.id}: palm spacing must be 3 to 20 m`)
     checkGround(item.id, samples(item.points, false), 0)
   }
+  if (file.life) checkLife(file.life, campus, checkGround, errors)
   return errors
 }
 
