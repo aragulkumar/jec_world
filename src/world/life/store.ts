@@ -66,7 +66,18 @@ export interface LifeStore {
 
 export function createLifeStore(campus: CampusData, buildings: BuildingView[]): LifeStore {
   const base = staticWorld(campus, buildings)
-  const fleet: FleetVehicle[] = []
+  // The parking spots are invented (estimated); every vehicle on one can be driven.
+  const fleet: FleetVehicle[] = life.parking.map((spot, index) => ({
+    id: spot.id,
+    kind: spot.kind,
+    colour: PAINTS[spot.kind][index % PAINTS[spot.kind].length],
+    x: spot.x,
+    z: spot.z,
+    heading: spot.heading,
+    speed: 0,
+    steer: 0,
+    braking: false,
+  }))
   const world: CollisionWorld = { boundary: base.boundary, polygons: base.polygons, circles: base.circles.slice() }
 
   const store: LifeStore = {
