@@ -51,6 +51,13 @@ export class Mesher {
     if (this.attributes.motion) this.extra.push(...this.motion)
   }
 
+  /** One vertex at a time, for callers that change `motion` between vertices. Three make a triangle. */
+  point(at: Point, color: string): this {
+    this.color.set(color)
+    this.push(at, 0, 0)
+    return this
+  }
+
   /** One triangle, counter-clockwise seen from outside. */
   tri(a: Point, b: Point, c: Point, color: string, uv?: [Flat, Flat, Flat]): this {
     this.color.set(color)

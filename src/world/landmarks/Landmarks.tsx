@@ -10,6 +10,7 @@ import type { CampusData } from '../../data/campus'
 import { addGrain } from '../ground'
 import { useDisposable } from '../resources'
 import { buildLandmarks } from './build'
+import { clothMaterial, sprayMaterial } from './motion'
 
 const SIGN_GLOW: Record<Lighting, number> = { day: 0, dusk: 0.35, night: 0.8 }
 
@@ -36,7 +37,8 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
         solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }),
         glow: glowingPaint(),
         ground: addGrain(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.24),
-        water: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, transparent: true, opacity: 0.8 }),
+        water: sprayMaterial(),
+        cloth: clothMaterial(),
       }),
       [],
     ),
@@ -53,6 +55,7 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
       <mesh name="landmarks-solid" geometry={geometry.solid} material={materials.solid} castShadow receiveShadow dispose={null} />
       <mesh name="landmarks-glow" geometry={geometry.glow} material={materials.glow} castShadow dispose={null} />
       <mesh name="landmarks-water" geometry={geometry.water} material={materials.water} dispose={null} />
+      <mesh name="landmarks-flags" geometry={geometry.cloth} material={materials.cloth} castShadow={detail} dispose={null} />
     </group>
   )
 }
