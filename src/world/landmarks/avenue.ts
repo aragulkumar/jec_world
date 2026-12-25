@@ -39,11 +39,11 @@ function axes([[ax, az], [bx, bz]]: Vec2[]) {
   return { length, along, aside: [-along[1], along[0]] as Vec2 }
 }
 
-/** The hedge fence stands on the road side of the hedge, clear of its shrubs. */
+/** The hedge fence stands on the road side of the hedge, far enough from the outer lane for a bus. */
 function fenceLine(): Vec2[] {
   if (!main) return []
   const { aside } = axes(main.points)
-  return (hedges[0] ?? []).map(([x, z]): Vec2 => [x - aside[0] * 1.2, z - aside[1] * 1.2])
+  return (hedges[0] ?? []).map(([x, z]): Vec2 => [x - aside[0] * 0.95, z - aside[1] * 0.95])
 }
 
 /** The paved strips either side of the main median, out to the wall and to the fence. */
