@@ -1,5 +1,7 @@
 /** Independent geometry for walk checks: deliberately does not reuse the app's collision code. */
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
 
 export type Point = [number, number]
 type Ring = Point[]
@@ -23,6 +25,35 @@ export function inRing([x, z]: Point, ring: Ring): boolean {
     if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside
   }
   return inside
+}
+
+export interface Post {
+  x: number
+  z: number
+  r: number
+}
+
+/** Every trunk and lamp post. The fill trees are generated at runtime, so ask the app's own planting code where they are. */
+export async function loadPosts(): Promise<Post[]> {
+  const server = await createServer({
+    root: fileURLToPath(new URL('../..', import.meta.url)),
+    server: { middlewareMode: true, hmr: false, watch: null },
+    appType: 'custom',
+    logLevel: 'error',
+    optimizeDeps: { noDiscovery: true },
+  })
+  try {
+    const foliage = await server.ssrLoadModule('/src/world/foliage.ts')
+    const data = await server.ssrLoadModule('/src/data/campus.ts')
+    const planted: { x: number; z: number; scale: number }[] = foliage.campusTrees(data.campus, data.buildBuildingViews())
+    return [
+      ...site.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
+      ...planted.map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
+      ...site.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
+    ]
+  } finally {
+    await server.close()
+  }
 }
 
 /** Inside a footprint but not inside one of its courtyards. */
@@ -52,12 +83,10 @@ export const distanceToBuildings = (point: Point) => Math.min(...buildingRings.m
 export const distanceToBoundary = (point: Point) => ringDistance(point, campus.boundary)
 
 /**
- * The nearest wall of the given rings that can be walked to from spawn in a straight line, meeting it
+ * The nearest wall of the given rings that can be walked to from the start in a straight line, meeting it
  * reasonably squarely and clear of other walls, trees and lamps. Returns the point on the wall.
  */
-export function straightTarget(rings: Ring[]): { point: Point; yaw: number; distance: number } {
-  const start: Point = [site.spawn.x, site.spawn.z]
-  const posts = [...site.trees.map((tree) => ({ ...tree, r: 0.3 * tree.scale })), ...site.lamps.map((lamp) => ({ ...lamp, r: 0.15 }))]
+export function straightTarget(rings: Ring[], start: Point, posts: Post[]): { point: Point; yaw: number; distance: number } {
   const allRings = [...buildingRings, campus.boundary]
   const candidates: { point: Point; yaw: number; distance: number }[] = []
   for (const ring of rings) {
@@ -85,6 +114,6 @@ export function straightTarget(rings: Ring[]): { point: Point; yaw: number; dist
     })
   }
   candidates.sort((a, b) => a.distance - b.distance)
-  if (!candidates.length) throw new Error('no straight walk from spawn reaches these walls')
+  if (!candidates.length) throw new Error('no straight walk from the start reaches these walls')
   return candidates[0]
 }

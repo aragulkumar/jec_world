@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  DESKTOP, HUD, LANDSCAPE, PHONE, badge, collectProblems, distance, offscreen, openCampus, overlaps, reportDir, snapshot, waitForStill,
+  DESKTOP, HUD, LANDSCAPE, NAMED, PHONE, badge, collectProblems, distance, offscreen, openCampus, overlaps, reportDir, snapshot, waitForStill,
   withContext,
 } from './helpers'
 
@@ -25,6 +25,9 @@ for (const [name, options] of VIEWS) {
         await page.screenshot({ path: `${REPORT_DIR}/${name}-${state}.png` })
       }
       await check('initial')
+      // A name under the bottom bar cannot be read (labels folded to a dot are exempt).
+      const hidden = await overlaps(page, ['.map-label:not(.map-label--dot) .map-label__name', '.dock__bar'])
+      expect.soft(hidden.filter((entry) => entry.includes('.dock__bar')), 'labels under the bottom bar').toEqual([])
       await page.getByTestId('open-directory').click()
       await check('directory')
       await page.getByTestId('directory-item').nth(1).click()
@@ -42,8 +45,10 @@ for (const [name, options] of VIEWS) {
   test(`${name}: visible buttons are at least 24px and reachable`, async ({ browser }) => {
     await withContext(browser, options, async (page) => {
       await openCampus(page)
-      const small = await page.locator('.hud button:visible').evaluateAll((buttons) =>
+      const small = await page.locator('.hud button:visible, .hud a.button:visible').evaluateAll((buttons) =>
         buttons.flatMap((button) => {
+          // The place strip scrolls sideways; bring each entry into view before testing it.
+          button.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' })
           const rect = button.getBoundingClientRect()
           const covered = !button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
           const label = button.textContent?.trim() || button.getAttribute('aria-label')
@@ -53,6 +58,44 @@ for (const [name, options] of VIEWS) {
         }),
       )
       expect(small).toEqual([])
+    })
+  })
+}
+
+for (const [name, options] of VIEWS) {
+  test(`${name}: header, place strip and intro`, async ({ browser }) => {
+    await withContext(browser, options, async (page) => {
+      const problems = collectProblems(page)
+      await openCampus(page)
+      const logo = page.locator('.brand img')
+      await expect(logo).toBeVisible()
+      expect(await logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
+      await expect(page.getByTestId('campus-status')).toHaveText('Under development')
+      const star = page.getByTestId('star-github')
+      await expect(star).toBeVisible()
+      await expect(star).toHaveAttribute('href', 'https://github.com/aragulkumar/jec_world')
+      await expect(page.getByTestId('place')).toHaveText(NAMED.map((record) => record.name))
+
+      // The headline shows on roomy screens only and leaves at the first input.
+      const intro = page.getByTestId('intro')
+      if (name.startsWith('desktop')) {
+        await expect(intro).toBeVisible()
+        await page.mouse.click(700, 300)
+        await expect(intro).toHaveCount(0)
+      } else await expect(intro).toBeHidden()
+
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+      await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }))
+      await page.getByTestId('share').click()
+      await expect(page.getByTestId('share-status')).toHaveText('Link copied')
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(page.url()).origin}/`)
+      await page.screenshot({ path: `${REPORT_DIR}/${name}-header.png` })
+
+      const place = page.getByTestId('place').filter({ hasText: 'University Building' })
+      await place.click()
+      await expect(place).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByTestId('details-name')).toHaveText('University Building')
+      expect(problems).toEqual([])
     })
   })
 }
@@ -68,7 +111,8 @@ test('detail toggle changes pixel ratio, shadows and workload, and survives ligh
 
     await quality(page).click()
     await expect(quality(page)).toHaveAttribute('data-quality', 'low')
-    await expect(quality(page)).toContainText('Low')
+    await expect(quality(page)).toHaveText('SD')
+    await expect(quality(page)).toHaveAccessibleName('Detail: Low')
     // Low detail caps the pixel ratio at 1.25 (src/ui/SceneView.tsx), within the 1.75 budget.
     await expect.poll(async () => (await snapshot(page)).dpr).toBe(1.25)
     await expect.poll(async () => (await snapshot(page)).lights.some((light) => light.castShadow)).toBe(false)
@@ -147,10 +191,12 @@ for (const [name, options] of VIEWS) {
       await page.screenshot({ path: `${REPORT_DIR}/${name}-no-webgl.png` })
       // Badges have no camera to place them, so none may be left piled on the page.
       await expect.soft(page.locator('[data-testid="building-label"]:visible'), 'unplaced badges').toHaveCount(0)
+      // There is nothing to walk through without a 3D view.
+      await expect.soft(page.getByTestId('mode-walk'), 'walk offered without 3D').toHaveCount(0)
       await page.getByTestId('open-directory').click()
       await expect(page.getByTestId('directory-item')).toHaveCount(18)
       await page.getByTestId('directory-item').first().click()
-      await expect(page.getByTestId('building-details')).toContainText('Building 1')
+      await expect(page.getByTestId('details-name')).toHaveText(NAMED[0].name)
       expect(problems).toEqual([])
     })
   })

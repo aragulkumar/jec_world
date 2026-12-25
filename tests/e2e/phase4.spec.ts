@@ -1,15 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  HUD, LANDSCAPE, NUMBERS, PHONE, badge, collectProblems, distance, offscreen, openCampus, overlaps, reportDir, snapshot, waitForStill,
+  DIRECTORY, HUD, LANDSCAPE, PHONE, badge, collectProblems, distance, offscreen, openCampus, overlaps, reportDir, snapshot, waitForStill,
   withContext,
 } from './helpers'
 import {
-  campus, distanceToBoundary, distanceToBuildings, inBuilding, inRing, openWallRings, site, straightTarget, type Point,
+  campus, distanceToBoundary, distanceToBuildings, inBuilding, inRing, loadPosts, openWallRings, straightTarget, type Point,
 } from './geo'
 import { enterWalk, frames, waitForRest, walker } from './walk'
 
 const REPORT_DIR = reportDir(4)
-const spawn: Point = [site.spawn.x, site.spawn.z]
 const items = (page: Page) => page.getByTestId('directory-item')
 const WALK_HUD = [...HUD, '.joystick', '.walk__buttons button', '.readout']
 
@@ -44,12 +43,12 @@ test('search matches numbers and supplied names only, and works from the keyboar
   await input.fill('1')
   for (const unused of ['10', '11', '17']) expect(await resultNumbers(page)).not.toContain(unused)
   await input.fill('')
-  expect(await resultNumbers(page)).toEqual(NUMBERS)
+  expect(await resultNumbers(page)).toEqual(DIRECTORY.map((record) => String(record.number)))
 
   await input.fill('blue')
   await page.screenshot({ path: `${REPORT_DIR}/search-results.png` })
   await page.keyboard.press('Enter')
-  await expect(page.getByTestId('building-details')).toContainText('Building 8')
+  await expect(page.getByTestId('building-details')).toContainText('Blue Building')
   await expect(badge(page, 8)).toHaveAttribute('aria-pressed', 'true')
 
   await input.focus()
@@ -69,9 +68,12 @@ test('walk mode moves with the keys, runs with Shift, and exit restores the orbi
 
   await enterWalk(page)
   const start = await walker(page)
-  expect(distance(start.position, spawn)).toBeLessThan(0.1)
+  // With nothing selected, walking starts on open ground at the spot the camera was looking at.
+  expect(distance(start.position, [orbit.camera.target[0], orbit.camera.target[2]])).toBeLessThan(40)
+  expectLegal([{ position: start.position, camera: start.camera.position }])
   expect((await snapshot(page)).mode).toBe('walk')
-  await expect(page.getByTestId('reset-view')).toHaveCount(0)
+  await expect(page.getByTestId('mode-walk')).toHaveCount(0)
+  await expect(page.getByTestId('reset-view')).toBeVisible()
   expect(start.camera.position[1]).toBeLessThan(12)
   await page.screenshot({ path: `${REPORT_DIR}/walk-desktop.png` })
 
@@ -86,29 +88,29 @@ test('walk mode moves with the keys, runs with Shift, and exit restores the orbi
     const after = await waitForRest(page)
     return { before, after }
   }
-  // Walk and run are compared over the same number of frames, not the same wall-clock time.
-  const overFrames = async (keys: string[]) => {
+  // Movement is measured in time held, so walk and run are compared over the same duration.
+  const timed = async (keys: string[]) => {
     const before = await walker(page)
     for (const key of keys) await page.keyboard.down(key)
-    await frames(page, 20)
+    await page.waitForTimeout(1500)
     for (const key of [...keys].reverse()) await page.keyboard.up(key)
     return distance((await waitForRest(page)).position, before.position)
   }
 
   const forward = await hold(['w'], 3)
   const heading = Math.atan2(forward.after.position[0] - forward.before.position[0], forward.before.position[1] - forward.after.position[1])
-  expect(Math.cos(heading - site.spawn.heading)).toBeGreaterThan(0.9)
+  expect(Math.cos(heading - start.heading)).toBeGreaterThan(0.9)
 
   const back = await hold(['ArrowDown'], 1)
-  expect(distance(back.after.position, spawn)).toBeLessThan(distance(back.before.position, spawn))
+  expect(distance(back.after.position, start.position)).toBeLessThan(distance(back.before.position, start.position))
   for (const key of ['a', 'd', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 's']) await hold([key], 0.3)
   // Released keys stop the walker.
   const rest = await waitForRest(page)
   await page.waitForTimeout(1000)
   expect(distance((await walker(page)).position, rest.position)).toBeLessThan(0.05)
 
-  const walked = await overFrames(['w'])
-  const ran = await overFrames(['Shift', 's'])
+  const walked = await timed(['w'])
+  const ran = await timed(['Shift', 's'])
   expect(walked).toBeGreaterThan(0.5)
   expect(ran).toBeGreaterThan(walked * 1.4)
 
@@ -143,8 +145,10 @@ test('walk mode moves with the keys, runs with Shift, and exit restores the orbi
 })
 
 /** Turns to face a target, then runs at it for longer than it takes to arrive, sampling all the way. */
-async function runAt(page: Page, target: { yaw: number; distance: number }) {
-  const turn = Math.atan2(Math.sin(target.yaw - site.spawn.heading), Math.cos(target.yaw - site.spawn.heading))
+async function runAt(page: Page, rings: Parameters<typeof straightTarget>[0]) {
+  const start = await walker(page)
+  const target = straightTarget(rings, start.position, await loadPosts())
+  const turn = Math.atan2(Math.sin(target.yaw - start.heading), Math.cos(target.yaw - start.heading))
   const drag = turn / 0.0055 // the walk controller turns 0.0055 rad per dragged pixel
   await page.mouse.move(720 - drag / 2, 500)
   await page.mouse.down()
@@ -154,7 +158,7 @@ async function runAt(page: Page, target: { yaw: number; distance: number }) {
   const samples: { position: Point; camera: [number, number, number] }[] = []
   await page.keyboard.down('Shift')
   await page.keyboard.down('w')
-  const origin = (await walker(page)).position
+  const origin = start.position
   let still = 0
   const deadline = Date.now() + 120_000
   while (still < 6 && Date.now() < deadline) {
@@ -168,7 +172,7 @@ async function runAt(page: Page, target: { yaw: number; distance: number }) {
   }
   await page.keyboard.up('w')
   await page.keyboard.up('Shift')
-  return samples
+  return { samples, target }
 }
 
 function expectLegal(samples: { position: Point; camera: [number, number, number] }[]) {
@@ -188,8 +192,7 @@ test('the walker cannot enter a building', async ({ page }) => {
   const problems = collectProblems(page)
   await openCampus(page)
   await enterWalk(page)
-  const target = straightTarget(openWallRings)
-  const samples = await runAt(page, target)
+  const { samples, target } = await runAt(page, openWallRings)
   expectLegal(samples)
   const end = samples.at(-1)!.position
   expect(distanceToBuildings(end), `did not reach the wall ${target.distance.toFixed(0)} m away`).toBeLessThan(1.5)
@@ -202,8 +205,7 @@ test('the walker cannot leave the campus boundary', async ({ page }) => {
   const problems = collectProblems(page)
   await openCampus(page)
   await enterWalk(page)
-  const target = straightTarget([campus.boundary])
-  const samples = await runAt(page, target)
+  const { samples, target } = await runAt(page, [campus.boundary])
   expectLegal(samples)
   // The boundary may be met at an angle, so the walker can slide along it after arriving.
   const closest = Math.min(...samples.map((sample) => distanceToBoundary(sample.position)))
@@ -230,17 +232,18 @@ test('walk mode shows the distance to a searched building and keeps Escape layer
 
   const readout = page.getByTestId('walk-readout')
   await expect(readout).toBeVisible()
-  await expect(readout).toContainText('13 · CSE')
+  await expect(readout).toContainText('CSE')
   const cse = campus.buildings.find((building) => building.id === 'way/1067904814')!
   const expected = Math.round(distance(position, cse.anchor))
   await expect(page.getByTestId('walk-distance')).toHaveText(new RegExp(`^${expected} m .+, straight line$`))
-  await expect(badge(page, 13)).toBeVisible()
+  expect.soft(await overlaps(page, [...HUD, '.walk__buttons button', '.readout']), 'desktop walk readout overlap').toEqual([])
+  await expect.soft(badge(page, 13), 'selected label while walking').toBeVisible()
   await expect(badge(page, 2)).toBeHidden()
 
   if (await page.getByTestId('building-directory').isVisible()) await page.getByTestId('close-directory').click()
   await page.screenshot({ path: `${REPORT_DIR}/building-beacon.png` })
   await page.getByTestId('walk-details').click()
-  await expect(page.getByTestId('building-details')).toContainText('Building 13')
+  await expect(page.getByTestId('building-details')).toContainText('CSE')
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('building-details')).toBeHidden()
   await expect(readout).toBeVisible()
@@ -248,6 +251,30 @@ test('walk mode shows the distance to a searched building and keeps Escape layer
   await expect(readout).toBeHidden()
   await page.keyboard.press('Escape')
   await expect(page.locator('.app')).toHaveAttribute('data-mode', 'orbit')
+  expect(problems).toEqual([])
+})
+
+test('walking from a selected building starts in front of it; Whole campus leaves walk mode', async ({ page }) => {
+  const problems = collectProblems(page)
+  await openCampus(page)
+  const home = await snapshot(page)
+  await badge(page, 13).click()
+  await waitForStill(page)
+  await enterWalk(page)
+  const start = await walker(page)
+  const cse = campus.buildings.find((building) => building.id === 'way/1067904814')!
+  expect(distance(start.position, cse.anchor)).toBeLessThan(60)
+  expectLegal([{ position: start.position, camera: start.camera.position }])
+  // Facing the building.
+  const bearing = Math.atan2(cse.anchor[0] - start.position[0], start.position[1] - cse.anchor[1])
+  expect(Math.cos(bearing - start.heading)).toBeGreaterThan(0.5)
+  await page.screenshot({ path: `${REPORT_DIR}/walk-from-building.png` })
+
+  await page.getByTestId('reset-view').click()
+  await expect(page.locator('.app')).toHaveAttribute('data-mode', 'orbit')
+  await expect(page.getByTestId('building-details')).toBeHidden()
+  await waitForStill(page)
+  expect(distance((await snapshot(page)).camera.position, home.camera.position)).toBeLessThan(1)
   expect(problems).toEqual([])
 })
 
@@ -305,7 +332,8 @@ for (const [name, options, width] of [
       await page.getByTestId('walk-details').tap()
       await expect(page.getByTestId('building-details')).toBeVisible()
       expect.soft(await offscreen(page, ['.panel']), 'walk details offscreen').toEqual([])
-      expect.soft(await overlaps(page, ['.panel', '.attribution', '.hud__actions button']), 'walk details overlap').toEqual([])
+      const covered = ['.panel', '.attribution', '.hud__actions button', '.joystick', '.walk__buttons button']
+      expect.soft(await overlaps(page, covered), 'walk details overlap').toEqual([])
       await page.screenshot({ path: `${REPORT_DIR}/walk-mobile-${name}-details.png` })
       await page.getByTestId('close-details').tap()
 

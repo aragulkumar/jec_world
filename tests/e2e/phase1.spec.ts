@@ -17,7 +17,7 @@ declare global {
 const BASE_URL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4173}`
 const REPORT_DIR = fileURLToPath(new URL('../../reports/visual-qa/phase-1', import.meta.url))
 const EXPECTED_NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '12', '13', '14', '15', '16', '18', '19', '20', '21']
-const EXCLUDED_FOOTPRINTS = ['way/1067904818', 'way/1067904831', 'way/1067904832']
+const EXCLUDED_FOOTPRINTS = ['way/1067904812', 'way/1067904818', 'way/1067904831', 'way/1067904832']
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = []
@@ -31,7 +31,7 @@ function collectErrors(page: Page): string[] {
 
 async function openCampus(page: Page) {
   await page.goto('/?debug', { waitUntil: 'networkidle' })
-  await expect(page.locator('[data-testid="building-label"]')).toHaveCount(18)
+  await expect(page.locator('[data-testid="building-label"]')).toHaveCount(10)
   await expect(page.locator('[data-testid="building-label"][data-building-number="2"]')).toBeVisible()
   await page.evaluate(() => document.fonts.ready.then(() => true))
   await page.waitForTimeout(450)
@@ -55,11 +55,12 @@ function distance(a: [number, number, number], b: [number, number, number]): num
 async function labelGeometry(page: Page) {
   return page.locator('[data-testid="building-label"]').evaluateAll((elements) =>
     elements.map((element) => {
-      const rect = element.getBoundingClientRect()
+      const rect = (element.querySelector('.map-label__name') ?? element).getBoundingClientRect()
       return {
         id: element.getAttribute('data-osm-id') ?? '',
         number: element.getAttribute('data-building-number') ?? '',
         visibility: getComputedStyle(element).visibility,
+        dot: element.classList.contains('map-label--dot'),
         left: rect.left,
         top: rect.top,
         right: rect.right,
@@ -71,28 +72,17 @@ async function labelGeometry(page: Page) {
   )
 }
 
-function expectNoLabelOverlaps(
-  labels: Array<{
-    id: string
-    visibility: string
-    left: number
-    top: number
-    right: number
-    bottom: number
-    width: number
-    height: number
-  }>,
-) {
+/** Name pills must never cover each other. Labels folded to a dot are excluded. */
+function expectNoLabelOverlaps(labels: Awaited<ReturnType<typeof labelGeometry>>) {
   const visible = labels.filter((label) => label.visibility === 'visible')
-  for (let left = 0; left < visible.length; left += 1) {
-    for (let right = left + 1; right < visible.length; right += 1) {
-      const a = visible[left]
-      const b = visible[right]
-      const centreDistance = Math.hypot(
-        (a.left + a.right) / 2 - (b.left + b.right) / 2,
-        (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2,
-      )
-      expect(centreDistance, `${a.id} overlaps ${b.id}`).toBeGreaterThanOrEqual((a.width + b.width) / 2)
+  const pills = visible.filter((label) => !label.dot)
+  for (let left = 0; left < pills.length; left += 1) {
+    for (let right = left + 1; right < pills.length; right += 1) {
+      const a = pills[left]
+      const b = pills[right]
+      const x = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+      const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+      expect(x > 1 && y > 1, `${a.id} overlaps ${b.id}`).toBe(false)
     }
   }
   return visible
@@ -117,40 +107,35 @@ test.beforeAll(() => {
   mkdirSync(REPORT_DIR, { recursive: true })
 })
 
-test('shows all 18 mapped buildings with uncrowded labels, legend and attribution', async ({ page }) => {
+test('shows the 10 named labels without overlaps, all 18 buildings in the list, and attribution', async ({ page }) => {
   const errors = collectErrors(page)
   const requests: string[] = []
   page.on('request', (request) => requests.push(request.url()))
   await openCampus(page)
 
   const labels = await labelGeometry(page)
-  expect(labels).toHaveLength(18)
+  expect(labels).toHaveLength(10)
   expect(labels.some((label) => label.number === 'none')).toBe(false)
   for (const excluded of EXCLUDED_FOOTPRINTS) {
     expect(labels.some((label) => label.id === excluded)).toBe(false)
   }
-  const numbers = labels
-    .map((label) => label.number)
-    .sort((left, right) => Number(left) - Number(right))
-  expect(numbers).toEqual(EXPECTED_NUMBERS)
-  for (const unused of ['10', '11', '17']) {
-    expect(labels.some((label) => label.number === unused)).toBe(false)
-  }
   const visible = expectNoLabelOverlaps(labels)
-  expect(visible).toHaveLength(18)
+  expect(visible).toHaveLength(10)
 
   await expect(page.getByRole('heading', { name: 'JEC World' })).toBeVisible()
-  await expect(page.locator('.hud__status')).toContainText('18 buildings')
-  await expect(page.locator('.hud__status')).toContainText('Unofficial student model')
-  await expect(page.locator('.data-note')).toContainText('7 of 18 buildings are drawn with 3 floors')
+  await expect(page.getByTestId('campus-status')).toHaveText('Under development')
   await expect(page.locator('.attribution')).toContainText('© OpenStreetMap contributors')
   await expect(page.getByRole('link', { name: 'ODbL 1.0' })).toHaveAttribute(
     'href',
     'https://opendatacommons.org/licenses/odbl/1-0/',
   )
-  await expect(page.locator('.legend')).toContainText('Numbered building')
-  await expect(page.locator('.legend')).not.toContainText('Unnumbered')
-  await expect(page.locator('.legend')).toContainText('Running track')
+  await page.screenshot({ path: `${REPORT_DIR}/desktop-initial.png` })
+  await page.getByTestId('open-directory').click()
+  const items = page.getByTestId('directory-item')
+  await expect(items).toHaveCount(18)
+  const numbers = await items.evaluateAll((list) => list.map((item) => item.getAttribute('data-building-number') ?? ''))
+  expect([...numbers].sort((left, right) => Number(left) - Number(right))).toEqual(EXPECTED_NUMBERS)
+  await page.getByTestId('close-directory').click()
 
   const state = await snapshot(page)
   expect(state.camera.position.every(Number.isFinite)).toBe(true)
@@ -161,7 +146,6 @@ test('shows all 18 mapped buildings with uncrowded labels, legend and attributio
 
   expect(requests.every((url) => url.startsWith(BASE_URL))).toBe(true)
   expect(errors).toEqual([])
-  await page.screenshot({ path: `${REPORT_DIR}/desktop-initial.png` })
 })
 
 test('orbit, zoom, pan and reset work with mouse controls', async ({ page }) => {
@@ -220,7 +204,7 @@ test('phone layout supports touch orbit, pinch zoom, two-finger pan and reset', 
 
     const labels = await labelGeometry(page)
     const visible = expectNoLabelOverlaps(labels)
-    expect(visible).toHaveLength(18)
+    expect(visible).toHaveLength(10)
     for (const label of visible) {
       expect(label.left).toBeGreaterThanOrEqual(0)
       expect(label.right).toBeLessThanOrEqual(390)
@@ -238,8 +222,8 @@ test('phone layout supports touch orbit, pinch zoom, two-finger pan and reset', 
     expect(layout.scrollY).toBe(0)
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.innerWidth)
     expect(layout.touchAction).toBe('none')
-    await expect(page.locator('.data-note')).toBeHidden()
-    await expect(page.locator('.legend')).toBeVisible()
+    await expect(page.getByTestId('intro')).toBeHidden()
+    await expect(page.locator('.dock')).toBeVisible()
     await page.screenshot({ path: `${REPORT_DIR}/mobile-initial.png` })
 
     const cdp = await context.newCDPSession(page)
@@ -310,8 +294,7 @@ test('credits dialog exposes OSM attribution and closes cleanly', async ({ page 
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('© OpenStreetMap contributors')
   await expect(dialog).toContainText('Open Database License 1.0')
-  await expect(dialog).toContainText('18 buildings numbered 1–9 and 12–16, 18–21')
-  await expect(dialog).toContainText('10, 11 and 17 are intentionally unused')
+  await expect(dialog).toContainText('unknown floor count is drawn with a default and marked estimated')
   await expect(dialog.getByRole('link', { name: 'Open Database License 1.0' })).toHaveAttribute(
     'href',
     'https://opendatacommons.org/licenses/odbl/1-0/',

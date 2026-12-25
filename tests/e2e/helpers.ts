@@ -1,10 +1,24 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import type { WorldSnapshot } from '../../src/world/DebugBridge'
 
 export const BASE_URL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4173}`
 export const NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '12', '13', '14', '15', '16', '18', '19', '20', '21']
+
+const read = (path: string) => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'))
+const records = read('data/buildings.json').buildings as { number: number; name: string; osm_id: string }[]
+const areas = new Map<string, number>(
+  (read('data/generated/campus.json').buildings as { id: string; areaM2: number }[]).map((item) => [item.id, item.areaM2]),
+)
+
+/** The order the list must use: named buildings A to Z, then unnamed ones from largest to smallest. */
+export const DIRECTORY = [...records].sort((a, b) => {
+  if (a.name && b.name) return a.name.localeCompare(b.name)
+  if (a.name || b.name) return a.name ? -1 : 1
+  return areas.get(b.osm_id)! - areas.get(a.osm_id)!
+})
+export const NAMED = DIRECTORY.filter((record) => record.name)
 
 export const DESKTOP = { width: 1440, height: 900 }
 export const PHONE: BrowserContextOptions = {
@@ -82,7 +96,7 @@ export const badge = (page: Page, number: string | number) =>
 
 export async function openCampus(page: Page) {
   await page.goto('/?debug', { waitUntil: 'networkidle' })
-  await expect(page.locator('[data-testid="building-label"]')).toHaveCount(18)
+  await expect(page.locator('[data-testid="building-label"]')).toHaveCount(NAMED.length)
   await expect(badge(page, 2)).toBeVisible()
   await page.waitForFunction(() => Boolean(window.__JEC_WORLD__))
   await page.evaluate(() => document.fonts.ready.then(() => true))
@@ -138,4 +152,7 @@ export async function offscreen(page: Page, selectors: string[]): Promise<string
   }, selectors)
 }
 
-export const HUD = ['.brand', '.hud__actions button', '.hud__status', '.viewbar__row .segmented', '.legend', '.data-note', '.hint', '.attribution', '.panel']
+export const HUD = [
+  '.brand', '.share button', '[data-testid="star-github"]', '.hud__status', '.hud__actions button', '.places',
+  '.dock__controls', '.walk-here', '.intro', '.hint', '.attribution', '.panel',
+]
