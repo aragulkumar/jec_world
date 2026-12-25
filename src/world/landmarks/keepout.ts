@@ -2,10 +2,7 @@
 import { clearings, landmarks } from '../../data/landmarks'
 import type { Vec2 } from '../../data/campus'
 import type { LandmarkStructure } from '../../contracts'
-import { localX } from './layout'
-
-/** The concrete apron kept open in front of the main gate. */
-const FORECOURT_M = 14
+import { FORECOURT, localX } from './layout'
 
 function inside(x: number, z: number, ring: Vec2[]): boolean {
   let found = false
@@ -26,12 +23,12 @@ function near(x: number, z: number, [ax, az]: Vec2, [bx, bz]: Vec2, reach: numbe
 function beside(structure: LandmarkStructure, x: number, z: number, margin: number): boolean {
   const across = localX(structure, [x, z])
   const ahead = (x - structure.x) * Math.sin(structure.heading) - (z - structure.z) * Math.cos(structure.heading)
-  const front = structure.kind === 'gate' ? Math.max(margin, FORECOURT_M) : margin
-  return (
-    Math.abs(across) < structure.widthM / 2 + margin &&
-    ahead > -(structure.depthM / 2 + margin) &&
-    ahead < structure.depthM / 2 + front
-  )
+  const half = structure.widthM / 2
+  // The gate's open concrete reaches well beyond the gate itself.
+  if (structure.kind === 'gate' && across > -half - FORECOURT.south && across < half + FORECOURT.north && ahead > -FORECOURT.behind && ahead < FORECOURT.front) {
+    return true
+  }
+  return Math.abs(across) < half + margin && Math.abs(ahead) < structure.depthM / 2 + margin
 }
 
 /** Open paving and bare ground seen in the video, where nothing is to be scattered. */

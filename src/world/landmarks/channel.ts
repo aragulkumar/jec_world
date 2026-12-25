@@ -64,7 +64,11 @@ export function buildChannel(item: LandmarkStructure, solid: Mesher, water: Mesh
       for (let z = -end + 0.7; z < end - 0.4; z += spacing) {
         const foot = top(z) - 0.12
         const size = count % 3 === 0 ? 1.15 : 0.95
-        solid.lathe(side * (half - 0.55), z, [[0.26 * size, foot], [0.42 * size, foot + 0.22], [0, foot + 0.5 * size]], 4, count % 2 ? SHRUB : SHRUB_DARK)
+        const x = side * (half - 0.55)
+        const profile = [[0.28, 0], [0.42, 0.14], [0.4, 0.3], [0.24, 0.43], [0, 0.48]]
+        solid.dome([x, foot + 0.18, z], 0.42 * size, 0.32 * size, () =>
+          solid.lathe(x, z, profile.map(([r, y]) => [r * size, foot + y * size]), detail ? 8 : 5, count % 2 ? SHRUB : SHRUB_DARK),
+        )
         count += 1
       }
     }

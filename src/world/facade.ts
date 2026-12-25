@@ -8,6 +8,7 @@ import type { BuildingAppearance, FacadeStyle } from '../contracts'
 import { appearance } from '../data/appearance'
 import type { BuildingView, Ring, Vec2 } from '../data/campus'
 import { buildArcade } from './buildings/arcade'
+import { buildBlue } from './buildings/blue'
 import { facingEdge, ringEdges, wallPoint, type Edge } from './buildings/frames'
 import type { FinialPlacement, Obstacle, Parts, SignPlacement } from './buildings/parts'
 import { Solid } from './buildings/solid'
@@ -230,22 +231,15 @@ export function facadeFor(building: BuildingView, fine = false): FacadeModel {
 
 /** Buildings whose look was read from the video. */
 function seenFacade(building: BuildingView, fine: boolean): FacadeModel | null {
-  const entry = appearance.buildings[building.id]
-  if (!entry?.arcade || !entry.levels || !entry.levelM) return null
+  const entry: BuildingAppearance | undefined = appearance.buildings[building.id]
   const parts: Parts = { solid: new Solid(), finials: [], signs: [], obstacles: [] }
-  buildArcade(
-    {
-      id: building.id,
-      number: building.number,
-      polygons: building.geometry.polygons,
-      levels: entry.levels,
-      levelM: entry.levelM,
-      style: styleFor(building.id),
-      look: entry.arcade,
-      fine,
-    },
-    parts,
-  )
+  const style = styleFor(building.id)
+  const { polygons } = building.geometry
+  if (entry?.model === 'blue') buildBlue(polygons, style, parts, fine)
+  else if (entry?.arcade && entry.levels && entry.levelM) {
+    const { arcade: look, levels, levelM } = entry
+    buildArcade({ id: building.id, number: building.number, polygons, levels, levelM, style, look, fine }, parts)
+  } else return null
   const { solid, ...placements } = parts
   return { geometry: solid.build(), shaded: true, windows: [], rooftop: [], ...placements }
 }

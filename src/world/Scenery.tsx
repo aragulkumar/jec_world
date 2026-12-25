@@ -5,6 +5,7 @@ import type { Lighting, Quality } from '../contracts'
 import type { BuildingView, CampusData, Vec2 } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
 import { appearance } from '../data/appearance'
+import { COLORS } from './config'
 import { entranceFrame, wallPoint } from './facade'
 import { flatGeometry } from './geometry'
 import { Instances } from './Instances'
@@ -94,13 +95,11 @@ function insideRing([x, z]: Vec2, ring: Vec2[]): boolean {
   return inside
 }
 
-/** Chequered forecourt lawn in front of the photographed main block. */
+/** Plain pale concrete in front of the photographed main block (k_023.4). */
 function Forecourt({ campus, buildings }: { campus: CampusData; buildings: BuildingView[] }) {
   const resources = useDisposable(
     useMemo(() => {
       const positions: number[] = []
-      const colors: number[] = []
-      const color = new THREE.Color()
       for (const building of buildings) {
         if (appearance.buildings[building.id]?.style !== 'university') continue
         const entrance = entranceFrame(building)
@@ -121,24 +120,21 @@ function Forecourt({ campus, buildings }: { campus: CampusData; buildings: Build
                 !buildings.some((other) => other.geometry.polygons.some((polygon) => insideRing(corner, polygon[0]) && other !== building)),
             )
             if (!clear) continue
-            color.set((row + column) % 2 === 0 ? '#e2d3a8' : '#7fa453')
             // Wind each tile so its front face points up whichever way the wall runs.
             const [a, b, , d] = corners
             const up = (b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) > 0
             for (const index of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
               positions.push(corners[index][0], 0.18, corners[index][1])
-              colors.push(color.r, color.g, color.b)
             }
           }
         }
       }
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
       return {
         geometry,
-        material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+        material: new THREE.MeshStandardMaterial({ color: COLORS.concrete, roughness: 1 }),
       }
     }, [buildings, campus.boundary]),
   )

@@ -1,6 +1,7 @@
 /** Measurements taken off a surveyed four-cornered surface, so that markings follow its tilt. */
 import type { Vec2 } from '../../data/campus'
 import { landmarks } from '../../data/landmarks'
+import type { Mesher, Point } from './mesher'
 
 export interface Plot {
   centre: Vec2
@@ -32,4 +33,24 @@ export function plot(id: string): Plot | null {
   const u: Vec2 = [(along.x / wide) * flip, (along.z / wide) * flip]
   const v: Vec2 = [u[1], -u[0]]
   return { centre, u, v, wide, tall, at: (east, north) => [centre[0] + u[0] * east + v[0] * north, centre[1] + u[1] * east + v[1] * north] }
+}
+
+/**
+ * Paints a plot as a grid of cells with a colour at each corner, so that patches of soil and grass
+ * blend into one another without hard edges or overlapping layers.
+ */
+export function blendedGround(ground: Mesher, area: Plot, cells: number, y: number, colorAt: (east: number, north: number) => string) {
+  const corner = (column: number, row: number) => {
+    const east = (column / cells - 0.5) * area.wide
+    const north = (row / cells - 0.5) * area.tall
+    const [x, z] = area.at(east, north)
+    return { at: [x, y, z] as Point, color: colorAt(east, north) }
+  }
+  for (let column = 0; column < cells; column += 1) {
+    for (let row = 0; row < cells; row += 1) {
+      const [a, b, c, d] = [corner(column, row), corner(column + 1, row), corner(column + 1, row + 1), corner(column, row + 1)]
+      // West to east, then north: counter-clockwise seen from above.
+      for (const vertex of [a, b, c, a, c, d]) ground.point(vertex.at, vertex.color)
+    }
+  }
 }

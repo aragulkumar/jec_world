@@ -79,11 +79,16 @@ vec3 facadeLight(vec3 p, vec3 n, float sky, vec3 across, vec3 outward, float sun
       vec3 l = vec3(dot(dir, across), dir.y, dot(dir, outward));
       float facing = dot(n, l);
       if (l.z < 0.03 || facing <= 0.0) continue;
+      if (i > 0) {
+        // Fill light stands for bounced daylight: it spreads evenly instead of casting patches.
+        light += directionalLights[i].color * facing * 0.3 * sky;
+        continue;
+      }
       // The jambs and the pilasters beside them keep out light that runs along the wall.
       float entry = 1.0 - abs(l.x) / l.z * (o.wall.z + 0.3) / (2.0 * o.size.x);
       if (entry <= 0.0) continue;
       float open = facadeHole(p.xy + l.xy / l.z * p.z, o, 0.03 + p.z * 0.03);
-      light += directionalLights[i].color * facing * open * min(1.0, entry * 1.5) * (i == 0 ? sunShade : 1.0);
+      light += directionalLights[i].color * facing * open * min(1.0, entry * 1.5) * sunShade;
     }
   #endif
   return light * RECIPROCAL_PI;
@@ -196,20 +201,21 @@ vec3 facadeBehind(vec2 local, float side, vec2 cell, vec3 paint, float sunShade,
   vec3 h = vec3(local + slope * reach, reach);
   h.x += shift;
   vec3 albedo = o.inner.rgb;
-  float sky = n.z > 0.5 ? mix(0.24, 0.42, smoothstep(0.0, 2.4, h.y)) : n.y > 0.5 ? 0.34 : 0.4;
+  float sky = n.z > 0.5 ? mix(0.42, 0.78, smoothstep(0.0, 2.6, h.y)) : n.y > 0.5 ? 0.42 : 0.5;
   if (o.wall.w > 1.5) {
-    sky *= 0.62;
+    sky *= 0.55;
   } else if (n.z > 0.5) {
-    // Doors and windows of the rooms along the corridor, chosen per bay.
+    // The back wall has the colour of the front. Rooms open off it, their doors chosen per bay.
+    albedo = mix(albedo, paint, 0.65);
     float run = h.x + cell.x * o.period;
     float room = floor(run / o.period + 0.5);
     float pick = facadeHash(vec2(room, cell.y + 7.0));
-    float x = abs(run - (room + (pick - 0.5) * 0.35) * o.period);
+    float x = abs(run - (room + (pick - 0.5) * 0.5) * o.period);
     vec2 blur = foot + 0.015;
-    float door = (1.0 - smoothstep(-blur.x, blur.x, x - 0.62)) * (1.0 - smoothstep(-blur.y, blur.y, h.y - 2.25)) * step(pick, 0.42);
-    float window = (1.0 - smoothstep(-blur.x, blur.x, x - 0.85)) * smoothstep(-blur.y, blur.y, h.y - 0.95) * (1.0 - smoothstep(-blur.y, blur.y, h.y - 2.3)) * step(0.42, pick) * step(pick, 0.86);
-    albedo = mix(albedo, vec3(0.13, 0.07, 0.045), door);
-    albedo = mix(albedo, vec3(0.1, 0.11, 0.115), window * 0.85);
+    float door = (1.0 - smoothstep(-blur.x, blur.x, x - 0.58)) * (1.0 - smoothstep(-blur.y, blur.y, h.y - 2.35)) * step(pick, 0.6);
+    float window = (1.0 - smoothstep(-blur.x, blur.x, x - 0.7)) * smoothstep(-blur.y, blur.y, h.y - 1.0) * (1.0 - smoothstep(-blur.y, blur.y, h.y - 2.3)) * step(0.6, pick) * step(pick, 0.86);
+    albedo = mix(albedo, vec3(0.2, 0.125, 0.09), door);
+    albedo = mix(albedo, vec3(0.17, 0.175, 0.17), window * 0.85);
   }
   vec3 light = facadeLight(h, n, sky, across, outward, sunShade, o);
   float glow = n.z > 0.5 ? 0.8 + 0.2 * smoothstep(0.0, 3.0, h.y) : n.y > 0.5 ? 0.6 : 1.0;
@@ -303,7 +309,7 @@ if (facadeCover > 0.002) {
   if (far < 1.0) behind = facadeBehind(facadeLocal, facadeSide, facadeCell, facadePaint, sunShade, facadeFoot, facadeOpening);
   if (far > 0.0) {
     vec3 n = normalize(vFacadeNormal);
-    vec3 flatLight = facadeLight(vec3(0.0, -100.0, 1.0), vec3(0.0, 0.0, 1.0), 0.3, vec3(n.z, 0.0, -n.x), n, 0.0, facadeOpening);
+    vec3 flatLight = facadeLight(vec3(0.0, -100.0, 1.0), vec3(0.0, 0.0, 1.0), 0.36, vec3(n.z, 0.0, -n.x), n, 0.0, facadeOpening);
     behind = mix(behind, facadeOpening.inner.rgb * flatLight + facadeLamp.rgb * facadeLamp.a, far);
   }
   outgoingLight = mix(outgoingLight, behind + totalEmissiveRadiance, facadeCover);

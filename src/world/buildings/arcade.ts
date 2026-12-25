@@ -24,7 +24,7 @@ const SETBACK_M = 3.6
 const CORNER_M = 0.35
 const DOOR: Finish = { color: '#3a2c24' }
 const GABLE_COPING: Finish = { color: '#8d8478', wear: 0.1 }
-const BOARD: Finish = { color: '#44548c' }
+const BOARD: Finish = { color: '#6f7db8' }
 const SHADE: Finish = { color: '#d6d1c8', wear: 0.3 }
 const TANK: Finish = { color: '#f1f1ee' }
 
@@ -261,7 +261,7 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
       parapet(solid, frame, 0, frame.length, inside, top, side, trim)
       // The back wall already reaches this high.
       if (index === 2) return
-      const openings = index === 0 && tall ? { ...rows(sidePair, bay, 0, 7), floor: run.top } : undefined
+      const openings = index === 0 && tall ? { ...rows('roomArches', bay, 0, 7), floor: run.top } : undefined
       solid.wall(frame, 0, frame.length, index === 0 ? deck : run.top, top, side, openings)
     })
     if (!room.open || !tall) return
