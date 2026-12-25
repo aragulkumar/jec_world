@@ -1,15 +1,18 @@
 /** Walk mode: keyboard, joystick and drag-to-look input, collision, character and follow camera. */
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { CollisionWorld, WalkInput, WalkStatus } from '../contracts'
 import type { BuildingView, CampusData, Vec2 } from '../data/campus'
 import { moveCircle } from '../data/collision'
 import { siteDetails } from '../data/siteDetails'
+import { canopyView } from './canopy'
 import { runtimeState } from './debug'
 import { facadeFor } from './facade'
+import { campusTrees } from './foliage'
 import { poseStudent, Student, type StudentRig } from './Student'
 import { clearFraction, wallSegments } from './walkCamera'
+import { walkStart } from './walkStart'
 
 const WALK_SPEED = 3.6
 const RUN_SPEED = 8.5
@@ -19,6 +22,14 @@ const HEAD_M = 1.6
 const LOOK_YAW = 0.0055
 const LOOK_PITCH = 0.004
 const STATUS_MS = 200
+/** Longest stretch of held input applied in one frame, so a stalled tab cannot fling the walker. */
+const MAX_STEP_S = 1
+
+/** A movement key: `from` is when it went down (null once released), `owed` is time not yet walked. */
+interface Held {
+  from: number | null
+  owed: number
+}
 
 const KEYS: Record<string, [number, number]> = {
   KeyW: [0, 1],
@@ -37,6 +48,7 @@ function collisionWorld(campus: CampusData, buildings: BuildingView[]): Collisio
     polygons: buildings.flatMap((building) => building.geometry.polygons),
     circles: [
       ...siteDetails.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
+      ...campusTrees(campus, buildings).map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
       ...siteDetails.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
       ...buildings.flatMap((building) => facadeFor(building).obstacles),
     ],
@@ -52,9 +64,10 @@ interface WalkerProps {
   walkInput: RefObject<WalkInput>
   onWalkStatus: (status: WalkStatus) => void
   resetToken: number
+  selectedId: string | null
 }
 
-export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken }: WalkerProps) {
+export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken, selectedId }: WalkerProps) {
   const gl = useThree((state) => state.gl)
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const invalidate = useThree((state) => state.invalidate)
@@ -64,6 +77,9 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
   const rig = useRef<Partial<StudentRig>>({})
   const statusCallback = useRef(onWalkStatus)
   statusCallback.current = onWalkStatus
+  // Read when walking begins; selecting another building mid-walk must not move the student.
+  const selected = useRef(selectedId)
+  selected.current = selectedId
 
   const state = useRef({
     position: [siteDetails.spawn.x, siteDetails.spawn.z] as Vec2,
@@ -76,17 +92,32 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     last: 0,
     moved: true,
   })
-  const keys = useRef(new Set<string>())
+  // Input is measured in time held, not sampled per frame: slow devices neither lose a short tap
+  // nor walk in slow motion.
+  const keys = useRef(new Map<string, Held>())
+  const stickSince = useRef<number | null>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const walk = state.current
-    walk.position = [siteDetails.spawn.x, siteDetails.spawn.z]
-    walk.heading = walk.yaw = siteDetails.spawn.heading
+    // The camera still holds the orbit view here, which tells us where the visitor was looking.
+    const target = runtimeState.target
+    const building = buildings.find((candidate) => candidate.id === selected.current)
+    const from: Vec2 = building ? building.geometry.anchor : [target.x, target.z]
+    const start = walkStart(
+      world,
+      buildings,
+      building,
+      [target.x, target.z],
+      [camera.position.x - from[0], camera.position.z - from[1]],
+      { position: [siteDetails.spawn.x, siteDetails.spawn.z], heading: siteDetails.spawn.heading },
+    )
+    walk.position = start.position
+    walk.heading = walk.yaw = start.heading
     walk.pitch = 0.28
     walk.boom = BOOM_M
     walk.moved = true
     invalidate()
-  }, [invalidate, resetToken])
+  }, [buildings, camera, invalidate, resetToken, world])
 
   useEffect(() => {
     const previousFov = camera.fov
@@ -99,6 +130,7 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
       camera.near = 5
       camera.updateProjectionMatrix()
       runtimeState.mode = 'orbit'
+      canopyView.active.value = 0
       runtimeState.walk = null
     }
   }, [camera])
@@ -111,13 +143,22 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     const keyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
       const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, dialog, [contenteditable], #building-directory')) return
+      if (target instanceof Element && target.closest('input, textarea, select, dialog, [contenteditable], #building-directory'))
+        return
       if (!(event.code in KEYS) && !event.code.startsWith('Shift')) return
       if (event.code.startsWith('Arrow')) event.preventDefault()
-      pressed.add(event.code)
+      const held = pressed.get(event.code)
+      if (!held) pressed.set(event.code, { from: event.timeStamp, owed: 0 })
+      else held.from ??= event.timeStamp
       invalidate()
     }
-    const keyUp = (event: KeyboardEvent) => pressed.delete(event.code)
+    const keyUp = (event: KeyboardEvent) => {
+      const held = pressed.get(event.code)
+      if (held?.from == null) return
+      held.owed += Math.max(0, event.timeStamp - Math.max(held.from, state.current.last))
+      held.from = null
+      invalidate()
+    }
     const blur = () => pressed.clear()
     const down = (event: PointerEvent) => {
       if (look) return
@@ -151,6 +192,8 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     const poll = (now: number) => {
       request = requestAnimationFrame(poll)
       const input = walkInput.current
+      if (input.moveX || input.moveY) stickSince.current ??= now
+      else stickSince.current = null
       if (pressed.size || input.moveX || input.moveY || input.lookDX || input.lookDY) invalidate()
       const walk = state.current
       if (walk.moved && now - reported >= STATUS_MS) {
@@ -184,7 +227,8 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     const walk = state.current
     const now = performance.now()
     // Own clock: the shared one reports the whole idle gap on the first frame after a pause.
-    const dt = Math.min(0.1, walk.last ? (now - walk.last) / 1000 : 0.016)
+    const previous = walk.last
+    const dt = Math.min(0.1, previous ? (now - previous) / 1000 : 0.016)
     walk.last = now
 
     const input = walkInput.current
@@ -193,13 +237,33 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     input.lookDX = 0
     input.lookDY = 0
 
-    let moveX = input.moveX
-    let moveY = input.moveY
-    for (const code of keys.current) {
-      moveX += KEYS[code]?.[0] ?? 0
-      moveY += KEYS[code]?.[1] ?? 0
+    /** Seconds of movement an input held since `from` contributes to this frame. */
+    const since = (from: number) => Math.max(0, now - Math.max(from, previous)) / 1000
+    let time = 0
+    let sumX = 0
+    let sumY = 0
+    let run = input.run
+    for (const [code, held] of keys.current) {
+      const seconds = Math.min(MAX_STEP_S, held.owed / 1000 + (held.from === null ? 0 : since(held.from)))
+      held.owed = 0
+      if (held.from === null) keys.current.delete(code)
+      const axis = KEYS[code]
+      if (!axis) {
+        run = true // Shift
+        continue
+      }
+      time = Math.max(time, seconds)
+      sumX += axis[0] * seconds
+      sumY += axis[1] * seconds
     }
-    const run = input.run || keys.current.has('ShiftLeft') || keys.current.has('ShiftRight')
+    if (input.moveX || input.moveY) {
+      const seconds = Math.min(MAX_STEP_S, stickSince.current === null ? dt : since(stickSince.current))
+      time = Math.max(time, seconds)
+      sumX += input.moveX * seconds
+      sumY += input.moveY * seconds
+    }
+    const moveX = time > 0 ? sumX / time : 0
+    const moveY = time > 0 ? sumY / time : 0
     const strength = Math.min(1, Math.hypot(moveX, moveY))
     let travelled = 0
 
@@ -209,7 +273,7 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
       const dx = sin * moveY + cos * moveX
       const dz = -cos * moveY + sin * moveX
       const length = Math.hypot(dx, dz) || 1
-      const step = (run ? RUN_SPEED : WALK_SPEED) * strength * dt
+      const step = (run ? RUN_SPEED : WALK_SPEED) * strength * time
       // Short sub-steps keep slow devices from skipping past thin posts and corners.
       const pieces = Math.max(1, Math.ceil(step / 0.3))
       let next = walk.position
@@ -220,6 +284,7 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
       walk.position = next
       walk.heading += turn(walk.heading, Math.atan2(dx, -dz)) * Math.min(1, dt * 12)
       walk.moved = true
+      runtimeState.walk = { position: [next[0], next[1]], heading: walk.heading }
     }
 
     walk.stride += travelled * (run ? 1.7 : 2.6)
@@ -242,6 +307,8 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
     camera.position.y = Math.max(0.7, camera.position.y)
     camera.lookAt(head)
     camera.updateMatrixWorld()
+    canopyView.active.value = 1
+    canopyView.head.value.copy(head)
 
     const easing = Math.abs(wanted - walk.amount) > 0.01 || free - walk.boom > 0.05
     if (strength > 0.02 || easing) invalidate()

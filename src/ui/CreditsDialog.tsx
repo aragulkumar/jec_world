@@ -71,9 +71,8 @@ export function CreditsDialog({ open, onClose }: CreditsDialogProps) {
           <section>
             <h3>Building data</h3>
             <p>
-              The model contains 18 buildings numbered 1–9 and 12–16, 18–21. Building numbers 10, 11 and 17 are
-              intentionally unused. Names and floor counts are shown only where supplied; unknown floor counts are marked
-              estimated.
+              Names and floor counts are shown only where supplied. A building with an unknown floor count is drawn
+              with a default and marked estimated. Heights, road widths and colours are approximate.
             </p>
             <p>
               Each building is marked as based on a photo or estimated. Trees, lamps, small details and lighting are

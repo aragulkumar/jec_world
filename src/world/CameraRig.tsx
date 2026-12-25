@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -14,6 +14,7 @@ const MAX_DISTANCE = 6500
 const FIT_PADDING_TOP_M = 16
 const TARGET = new THREE.Vector3(0, 0, 0)
 const FLIGHT_MS = 900
+const SHIFT_MS = 350
 const FACING_AZIMUTH: Record<string, number> = { S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.PI / 2 }
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -111,7 +112,7 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
   const flightRef = useRef<Flight | null>(null)
   const walkingRef = useRef(walking)
   walkingRef.current = walking
-  const shift = useRef({ x: 0, y: 0, goalX: 0, goalY: 0, last: 0, applied: '' })
+  const shift = useRef({ x: 0, y: 0, goalX: 0, goalY: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, start: 0, applied: '' })
   const savedPose = useRef<THREE.Vector3 | null>(null)
   const sizeRef = useRef(size)
   sizeRef.current = size
@@ -209,7 +210,8 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     }
   }, [camera, invalidate, walking])
 
-  useEffect(() => {
+  // A layout effect so the very next frame already shows the move, however slow frames are.
+  useLayoutEffect(() => {
     const controls = controlsRef.current
     if (!controls || !focus || walkingRef.current) return
     const building = buildings.find((candidate) => candidate.id === focus.id)
@@ -244,12 +246,15 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     shift.current.goalX = framing.shiftX
     shift.current.goalY = framing.shiftY
-    flightRef.current = {
-      start: reduced ? -Infinity : performance.now(),
-      fromTarget: controls.target.clone(),
-      toTarget,
-      from,
-      to,
+    if (reduced) {
+      // Move now rather than on the next frame, which can be a while away on a slow device.
+      flightRef.current = null
+      controls.target.copy(toTarget)
+      camera.position.setFromSpherical(to).add(toTarget)
+      controls.update()
+      runtimeState.target.copy(controls.target)
+    } else {
+      flightRef.current = { start: performance.now(), fromTarget: controls.target.clone(), toTarget, from, to }
     }
     invalidate()
     // focus.token re-triggers a request for the same building.
@@ -262,21 +267,22 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
   }, [invalidate, selectedId])
 
   useFrame(() => {
-    // Ease the optical centre; walk mode always uses the plain centred projection.
+    // Ease the optical centre by wall-clock time, so it settles promptly even at low frame rates.
+    // Walk mode always uses the plain centred projection.
     const offset = shift.current
-    const now = performance.now()
-    const dt = Math.min(0.1, offset.last ? (now - offset.last) / 1000 : 0.016)
-    offset.last = now
     const goalX = walkingRef.current ? 0 : offset.goalX
     const goalY = walkingRef.current ? 0 : offset.goalY
-    const instant = walkingRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const blend = instant ? 1 : 1 - Math.exp(-dt * 7)
-    offset.x += (goalX - offset.x) * blend
-    offset.y += (goalY - offset.y) * blend
-    if (Math.abs(goalX - offset.x) + Math.abs(goalY - offset.y) < 0.5) {
-      offset.x = goalX
-      offset.y = goalY
-    } else invalidate()
+    const now = performance.now()
+    if (goalX !== offset.toX || goalY !== offset.toY) {
+      const instant = walkingRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      Object.assign(offset, { fromX: offset.x, fromY: offset.y, toX: goalX, toY: goalY, start: instant ? -Infinity : now })
+    }
+    const progress = THREE.MathUtils.clamp((now - offset.start) / SHIFT_MS, 0, 1)
+    const blend = progress * progress * (3 - 2 * progress)
+    offset.x = THREE.MathUtils.lerp(offset.fromX, offset.toX, blend)
+    offset.y = THREE.MathUtils.lerp(offset.fromY, offset.toY, blend)
+    runtimeState.offset = [offset.x, offset.y]
+    if (progress < 1) invalidate()
     const { width, height } = sizeRef.current
     const key = `${offset.x.toFixed(1)},${offset.y.toFixed(1)},${width},${height}`
     if (key !== offset.applied) {

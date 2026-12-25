@@ -11,7 +11,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OSM_PATH = resolve(ROOT, 'data/source/map.osm')
 const OUT_PATH = resolve(ROOT, 'data/generated/campus.json')
 const BOUNDARY_ID = '1067904862'
-const EXCLUDED_BUILDING_IDS = ['way/1067904818', 'way/1067904831', 'way/1067904832']
+// Owner decisions: not drawn, listed or numbered.
+const EXCLUDED_BUILDING_IDS = ['way/1067904812', 'way/1067904818', 'way/1067904831', 'way/1067904832']
 const EXCLUDED_BUILDING_SET = new Set(EXCLUDED_BUILDING_IDS)
 const UTM = '+proj=utm +zone=44 +datum=WGS84 +units=m +no_defs +type=crs'
 const EPSILON = 1e-6
@@ -536,4 +537,6 @@ function main() {
   )
 }
 
-main()
+export { assembleRings, readOsm, segmentBoundaryParameters }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

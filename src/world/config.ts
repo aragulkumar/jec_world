@@ -28,13 +28,13 @@ export const HIGHLIGHT = '#ff9d1c'
 
 export const COLORS = {
   slabSide: '#5e6f6d',
-  campusGround: '#b7c2a8',
-  grass: '#98ad80',
-  park: '#88a474',
-  track: '#c67f63',
-  serviceRoad: '#7f8789',
-  footway: '#ddcfb8',
-  trackLine: '#c67f63',
+  grass: '#7f9450',
+  park: '#6c8646',
+  track: '#b96f52',
+  serviceRoad: '#666a69',
+  footway: '#cdbb98',
+  kerb: '#ddd5bf',
+  trackLine: '#b96f52',
   labelBackground: '#183039',
   labelText: '#fffdf7',
 } as const

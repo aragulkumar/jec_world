@@ -78,7 +78,7 @@ test('footprints include the 18 owner-approved buildings and exclude outside and
   assert.equal(counts.buildingRelations, 2)
   assert.deepEqual(
     [...counts.excludedBuildings].sort(),
-    ['way/1067904818', 'way/1067904831', 'way/1067904832'],
+    ['way/1067904812', 'way/1067904818', 'way/1067904831', 'way/1067904832'],
   )
   const ids = campus.buildings.map((building) => building.id)
   assert.equal(new Set(ids).size, 18)
@@ -88,6 +88,7 @@ test('footprints include the 18 owner-approved buildings and exclude outside and
     'way/1067904818',
     'way/1067904831',
     'way/1067904832',
+    'way/1067904812',
     'relation/14231351',
     'relation/14231352',
     'way/1067922692',
@@ -148,7 +149,7 @@ test('editable building data joins to every footprint with required gaps intact'
   for (const unused of [10, 11, 17]) {
     assert.ok(!entries.some((entry) => entry.number === unused), `number ${unused} must remain unused`)
   }
-  for (const excluded of ['way/1067904818', 'way/1067904831', 'way/1067904832']) {
+  for (const excluded of ['way/1067904812', 'way/1067904818', 'way/1067904831', 'way/1067904832']) {
     assert.ok(!entries.some((entry) => entry.osm_id === excluded), `${excluded} must not have an entry`)
   }
   assert.equal(entries.filter((entry) => entry.name === '').length, 8)

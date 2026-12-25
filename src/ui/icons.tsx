@@ -8,15 +8,15 @@ function Icon({ children }: { children: ReactNode }) {
   )
 }
 
-export const ListIcon = () => (
+export const SearchIcon = () => (
   <Icon>
-    <path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5" />
+    <circle cx="11" cy="11" r="6.200" />
+    <path d="m15.700 15.700 4.300 4.300" />
   </Icon>
 )
-export const ResetIcon = () => (
+export const ShareIcon = () => (
   <Icon>
-    <path d="M4 12a8 8 0 0 1 13.7-5.6M18 3.5v3.2h-3.2M20 12a8 8 0 0 1-13.7 5.6M6 20.5v-3.2h3.2" />
-    <circle cx="12" cy="12" r="2.2" />
+    <path d="M12 15V4m0 0L8 8m4-4 4 4M6 12v7h12v-7" />
   </Icon>
 )
 export const InfoIcon = () => (
@@ -38,10 +38,5 @@ export const PreviousIcon = () => (
 export const NextIcon = () => (
   <Icon>
     <path d="m9.500 5 7 7-7 7" />
-  </Icon>
-)
-export const DetailIcon = () => (
-  <Icon>
-    <path d="m12 4 8 4-8 4-8-4ZM4 12.500l8 4 8-4M4 16.500l8 4 8-4" />
   </Icon>
 )

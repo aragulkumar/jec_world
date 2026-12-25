@@ -7,34 +7,37 @@ const PRESETS: Record<
   Lighting,
   { sky: string; hemiSky: string; hemiGround: string; hemi: number; sun: string; sunIntensity: number; sunPosition: [number, number, number] }
 > = {
+  // Low, warm morning sun: long shadows and golden walls.
   day: {
-    sky: '#cfe4ee',
-    hemiSky: '#f2f6fb',
-    hemiGround: '#c6c8bd',
-    hemi: 1.45,
-    sun: '#fff0da',
-    sunIntensity: 2.3,
-    sunPosition: [470, 420, 260],
+    sky: '#d9e0dc',
+    hemiSky: '#e8edf6',
+    hemiGround: '#b7a686',
+    hemi: 1.25,
+    sun: '#ffdca6',
+    sunIntensity: 2.7,
+    sunPosition: [520, 290, 250],
   },
   dusk: {
-    sky: '#e6ac8c',
-    hemiSky: '#d9b7c4',
-    hemiGround: '#5f5a58',
-    hemi: 1,
+    sky: '#e5ab84',
+    hemiSky: '#d8bccb',
+    hemiGround: '#7a6c60',
+    hemi: 1.3,
     sun: '#ff9a55',
-    sunIntensity: 2.2,
-    sunPosition: [-620, 190, 200],
+    sunIntensity: 2.3,
+    sunPosition: [-620, 220, 180],
   },
   night: {
     sky: '#0d1830',
     hemiSky: '#6f86bd',
     hemiGround: '#1c2230',
-    hemi: 0.65,
+    hemi: 0.9,
     sun: '#93aee6',
     sunIntensity: 0.45,
     sunPosition: [260, 520, -200],
   },
 }
+
+export const SKY: Record<Lighting, string> = { day: PRESETS.day.sky, dusk: PRESETS.dusk.sky, night: PRESETS.night.sky }
 
 export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality: Quality }) {
   const invalidate = useThree((state) => state.invalidate)

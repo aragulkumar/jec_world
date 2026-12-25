@@ -24,8 +24,11 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 | --- | --- |
 | Facades | Procedural arched windows, pilasters, floor bands, parapets, finials, porticos and signs, driven by `data/appearance.json` (see [`APPEARANCE.md`](APPEARANCE.md)). |
 | Scenery | Trees, shrubs, lamps, gates and wetland from `data/generated/site-details.json`, built by `scripts/generate-site-details.mjs`. |
-| Lighting | Day, dusk and night. Lit windows and lamp glow at night, without a light per lamp. |
-| Walk mode | Original low-poly student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. |
+| Extra tree cover | `src/world/foliage.ts` scatters further trees from a fixed seed, on open campus ground (solid in walk mode) and as woods outside. |
+| Surroundings | Unlabelled, non-selectable OpenStreetMap buildings, roads, water, green areas and railway from `data/generated/surroundings.json`, fading into the sky at the edge of the extract. |
+| Ground and roofs | A procedural patchwork texture and grain (`src/world/ground.ts`), kerbed roads, parapets, rooftop units and water tanks. |
+| Lighting | Warm morning, sunset and night (`day`, `dusk`, `night` in code). Lit windows and lamp glow at night, without a light per lamp. |
+| Walk mode | Original low-poly student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. Walking starts in front of the selected building, otherwise near the viewed spot. Trees that would block the camera are hidden. |
 | Camera | Orbit controls, fly-to the selected building, framing that stays clear of open panels. |
 | Diagnostics | `?debug` exposes camera, draw counts, mode and walk position for QA. |
 
@@ -41,10 +44,10 @@ The camera is demand-driven (`frameloop="demand"`), so frames render only while 
 
 Full list: [`DATA-PROVENANCE.md`](DATA-PROVENANCE.md).
 
-- **Mapped**: boundary, footprints and courtyards, roads, footways, park, grass and track outlines, two gates, wetland.
+- **Mapped**: boundary, footprints and courtyards, roads, footways, park, grass and track outlines, two gates, wetland, and the surrounding footprints, roads, water, green areas and railway.
 - **Owner-supplied**: building numbers, available names, supplied floor counts.
 - **Photo-guided**: the look of buildings 13 and 20 (building 20 is an assumption about which block the photos show).
-- **Estimated**: all other facades, trees, shrubs, lamps, paving, floor heights, widths and colours.
+- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, lamps, paving, field patchwork, rooftop units and tanks, heights of surrounding buildings (a uniform 5 m), floor heights, widths and colours.
 
 ## Current limits
 

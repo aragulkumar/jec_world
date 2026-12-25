@@ -2,7 +2,7 @@
   "meta": {
     "source": {
       "file": "data/source/map.osm",
-      "sha256": "0d626060cc860ab73e01d5b25b08540b50be0772ec664d1dbbf5f299db63a1ce",
+      "sha256": "39010cd86a8f145225a7328fe9922b882ac8a39a043d6d675059d04eae64761b",
       "boundary": "way/1067904862",
       "attribution": "© OpenStreetMap contributors",
       "licence": "ODbL-1.0"
@@ -37,6 +37,7 @@
       "buildingWays": 16,
       "buildingRelations": 2,
       "excludedBuildings": [
+        "way/1067904812",
         "way/1067904818",
         "way/1067904831",
         "way/1067904832"

@@ -6,7 +6,8 @@ import * as THREE from 'three'
 import type { BuildingAppearance, FacadeStyle } from '../contracts'
 import { appearance } from '../data/appearance'
 import type { BuildingView, Ring, Vec2 } from '../data/campus'
-import { FLOOR_HEIGHT_M } from './config'
+import { FLOOR_HEIGHT_M, PARAPET_HEIGHT_M } from './config'
+import { noise } from './foliage'
 
 const FALLBACK_STYLE: FacadeStyle = {
   wall: '#f2efe7',
@@ -63,6 +64,15 @@ export interface FinialPlacement {
   color: string
 }
 
+export interface RooftopPlacement {
+  kind: 'unit' | 'tank'
+  x: number
+  y: number
+  z: number
+  yaw: number
+  scale: [number, number, number]
+}
+
 export interface SignPlacement {
   id: string
   text: string
@@ -79,6 +89,7 @@ export interface FacadeModel {
   windows: WindowPlacement[]
   finials: FinialPlacement[]
   signs: SignPlacement[]
+  rooftop: RooftopPlacement[]
   /** walk-mode circles for parts that stand proud of the footprint */
   obstacles: { x: number; z: number; r: number }[]
 }
@@ -99,7 +110,7 @@ function signedArea(ring: Ring): number {
   return sum / 2
 }
 
-function ringEdges(ring: Ring, hole: boolean): Edge[] {
+export function ringEdges(ring: Ring, hole: boolean): Edge[] {
   // With the shoelace sign taken in (x, z), positive area means the outward normal is (uz, -ux).
   const sign = signedArea(ring) > 0 !== hole ? 1 : -1
   return ring.flatMap(([ax, az], index) => {
@@ -114,6 +125,20 @@ function ringEdges(ring: Ring, hole: boolean): Edge[] {
 
 export function wallPoint(edge: Edge, u: number, d: number): [number, number] {
   return [edge.ax + edge.ux * u + edge.nx * d, edge.az + edge.uz * u + edge.nz * d]
+}
+
+/** Inside the outer ring and outside any courtyard. */
+function inRoof([x, z]: Vec2, polygon: Ring[]): boolean {
+  const inside = (ring: Ring) => {
+    let odd = false
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+      const [xi, zi] = ring[i]
+      const [xj, zj] = ring[j]
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) odd = !odd
+    }
+    return odd
+  }
+  return inside(polygon[0]) && !polygon.slice(1).some(inside)
 }
 
 export function entranceFrame(building: BuildingView): EntranceFrame | null {
@@ -233,8 +258,10 @@ function buildFacade(building: BuildingView): FacadeModel {
   const windows: WindowPlacement[] = []
   const finials: FinialPlacement[] = []
   const signs: SignPlacement[] = []
+  const rooftop: RooftopPlacement[] = []
   const obstacles: FacadeModel['obstacles'] = []
   const height = building.heightM
+  const roofY = height - PARAPET_HEIGHT_M
   const floors = Math.max(1, Math.round(building.floors))
   const entrance = entranceFrame(building)
   const portico = appearance.buildings[building.id]?.portico
@@ -268,8 +295,32 @@ function buildFacade(building: BuildingView): FacadeModel {
     const roofPoints = polygon.map((ring) => ring.map(([x, z]) => new THREE.Vector2(x, z)))
     const flat = roofPoints.flat()
     for (const face of THREE.ShapeUtils.triangulateShape(roofPoints[0], roofPoints.slice(1))) {
-      const [a, b, c] = face.map((index): THREE.Vector3Tuple => [flat[index].x, height, flat[index].y])
+      const [a, b, c] = face.map((index): THREE.Vector3Tuple => [flat[index].x, roofY, flat[index].y])
       builder.triangle(a, b, c, [0, 1, 0], style.roof)
+    }
+
+    // Plant and water tanks, placed well inside the roof edge. Illustrative only.
+    const outline = ringEdges(polygon[0], false)
+    const longest = outline.reduce((best, edge) => (edge.length > best.length ? edge : best), outline[0])
+    const xs = polygon[0].map((point) => point[0])
+    const zs = polygon[0].map((point) => point[1])
+    for (let x = Math.min(...xs) + 4; x < Math.max(...xs); x += 7) {
+      for (let z = Math.min(...zs) + 4; z < Math.max(...zs); z += 7) {
+        const pick = noise(x, z, 21)
+        if (pick > 0.34) continue
+        const inset = 2.6
+        const corners: Vec2[] = [[x, z], [x - inset, z - inset], [x + inset, z - inset], [x + inset, z + inset], [x - inset, z + inset]]
+        if (!corners.every((corner) => inRoof(corner, polygon))) continue
+        const tank = pick < 0.07
+        rooftop.push({
+          kind: tank ? 'tank' : 'unit',
+          x,
+          y: roofY,
+          z,
+          yaw: Math.atan2(longest.nx, longest.nz),
+          scale: tank ? [1.3, 1.5, 1.3] : [1.2 + noise(x, z, 22) * 2.2, 0.5 + noise(x, z, 23) * 0.9, 1 + noise(x, z, 24) * 1.4],
+        })
+      }
     }
 
     polygon.forEach((ring, ringIndex) => {
@@ -286,6 +337,10 @@ function buildFacade(building: BuildingView): FacadeModel {
           builder.box(edge, 0, length, y - 0.14, y + 0.14, 0, 0.16, style.trim)
         }
         builder.box(edge, -0.15, length + 0.15, height - 0.22, height + 0.08, -0.25, 0.28, style.trim)
+        // Inner face of the parapet, seen from above.
+        const [ix, iz] = wallPoint(edge, 0, -0.25)
+        const [jx, jz] = wallPoint(edge, length, -0.25)
+        builder.quad([ix, roofY, iz], [jx, roofY, jz], [jx, height, jz], [ix, height, iz], [-nx, 0, -nz], style.wall)
         if (length < 3) continue
 
         const bays = Math.max(1, Math.round(length / style.bayM))
@@ -374,5 +429,5 @@ function buildFacade(building: BuildingView): FacadeModel {
     })
   }
 
-  return { geometry: builder.build(), windows, finials, signs, obstacles }
+  return { geometry: builder.build(), windows, finials, signs, rooftop, obstacles }
 }

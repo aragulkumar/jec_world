@@ -6,6 +6,7 @@ import type { BuildingView } from '../data/campus'
 import { HIGHLIGHT } from './config'
 import { facadeFor, type SignPlacement, type WindowPlacement } from './facade'
 import { ribbonGeometry } from './geometry'
+import { addGrain } from './ground'
 import { Instances } from './Instances'
 import { useDisposable, type InstanceSetup } from './resources'
 
@@ -122,7 +123,7 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
 
   const materials = useDisposable(
     useMemo(() => {
-      const solid = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 })
+      const solid = () => addGrain(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }), 0.3)
       const selected = solid()
       selected.emissive.set(HIGHLIGHT)
       selected.emissiveIntensity = 0.3
@@ -134,6 +135,8 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
         lamplit: new THREE.MeshBasicMaterial({ color: '#ffc875', toneMapped: false }),
         dusklit: new THREE.MeshBasicMaterial({ color: '#d99a58' }),
         finial: new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }),
+        unit: new THREE.MeshStandardMaterial({ color: '#b9b6ac', roughness: 0.9 }),
+        tank: new THREE.MeshStandardMaterial({ color: '#4d5a5c', roughness: 0.8 }),
       }
     }, []),
   )
@@ -145,6 +148,8 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
         arched: openingGeometry(true, segments),
         square: openingGeometry(false, segments),
         finial: finialGeometry(),
+        unit: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+        tank: new THREE.CylinderGeometry(0.8, 0.8, 1, 8).translate(0, 0.5, 0),
       }),
       [segments],
     ),
@@ -156,6 +161,12 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
       windows
         .filter((pane) => pane.arched === arched && pane.lit === lit)
         .map((pane) => paneSetup(pane, 0, 0.1, pane.glass))
+    const rooftop = (kind: 'unit' | 'tank') =>
+      models.flatMap((model) =>
+        model.facade.rooftop
+          .filter((item) => item.kind === kind)
+          .map((item): InstanceSetup => ({ position: [item.x, item.y, item.z], yaw: item.yaw, scale: item.scale })),
+      )
     return {
       archedDark: panes(true, false),
       archedLit: panes(true, true),
@@ -163,6 +174,8 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
       squareLit: panes(false, true),
       archedFrames: windows.filter((pane) => pane.arched).map((pane) => paneSetup(pane, 0.16, 0.05, pane.frame)),
       squareFrames: windows.filter((pane) => !pane.arched).map((pane) => paneSetup(pane, 0.16, 0.05, pane.frame)),
+      units: rooftop('unit'),
+      tanks: rooftop('tank'),
       finials: models.flatMap((model) =>
         model.facade.finials.map(
           (finial): InstanceSetup => ({
@@ -213,6 +226,8 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
         {/* Keyed by lighting so instance tints are rebuilt when the glow material changes. */}
         <Instances key={`a-${lighting}`} name="glass-arched-lit" items={litPanes.arched} geometry={shapes.arched} material={litMaterial} />
         <Instances key={`s-${lighting}`} name="glass-square-lit" items={litPanes.square} geometry={shapes.square} material={litMaterial} />
+        <Instances name="roof-units" items={instances.units} geometry={shapes.unit} material={materials.unit} />
+        <Instances name="roof-tanks" items={instances.tanks} geometry={shapes.tank} material={materials.tank} />
         <Instances name="finials" items={instances.finials} geometry={shapes.finial} material={materials.finial} />
         {models.flatMap((model) => model.facade.signs).map((sign) => (
           <Sign key={sign.id} sign={sign} lighting={lighting} />

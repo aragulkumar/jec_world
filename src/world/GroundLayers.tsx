@@ -12,6 +12,7 @@ import {
   TRACK_LINE_WIDTH_M,
 } from './config'
 import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
+import { addGrain, landTexture, landUv } from './ground'
 
 interface GroundLayersProps {
   campus: CampusData
@@ -25,12 +26,18 @@ export function GroundLayers({ campus }: GroundLayersProps) {
   const slabGeometry = useMemo(() => {
     const geometry = extrudedGeometry([[campus.boundary]], SLAB_DEPTH_M)
     geometry.translate(0, -SLAB_DEPTH_M, 0)
+    landUv(geometry)
     return geometry
   }, [campus.boundary])
 
   const slabMaterials = useMemo(
-    () => [standardMaterial(COLORS.campusGround), standardMaterial(COLORS.slabSide, 1)],
-    [],
+    () => {
+      const map = landTexture(campus.boundary, window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048)
+      const top = addGrain(standardMaterial('#ffffff'), 0.34)
+      top.map = map
+      return [top, standardMaterial(COLORS.slabSide, 1)]
+    },
+    [campus.boundary],
   )
 
   const areaGeometries = useMemo(
@@ -47,7 +54,7 @@ export function GroundLayers({ campus }: GroundLayersProps) {
     () =>
       ribbonGeometry(
         campus.roads.filter((road) => road.kind === 'service').map((road) => road.points),
-        (ROAD_WIDTH_M.service ?? DEFAULT_ROAD_WIDTH_M) + 0.9,
+        (ROAD_WIDTH_M.service ?? DEFAULT_ROAD_WIDTH_M) + 1.4,
         ROAD_LAYER_Y.service - 0.02,
       ),
     [campus.roads],
@@ -84,11 +91,12 @@ export function GroundLayers({ campus }: GroundLayersProps) {
 
   const materials = useMemo(
     () => ({
-      grass: standardMaterial(COLORS.grass),
-      park: standardMaterial(COLORS.park),
-      track: standardMaterial(COLORS.track, 0.9),
-      service: standardMaterial(COLORS.serviceRoad, 0.92),
-      footway: standardMaterial(COLORS.footway, 0.95),
+      grass: addGrain(standardMaterial(COLORS.grass), 0.45),
+      park: addGrain(standardMaterial(COLORS.park), 0.45),
+      track: addGrain(standardMaterial(COLORS.track, 0.9), 0.2),
+      service: addGrain(standardMaterial(COLORS.serviceRoad, 0.92), 0.22),
+      footway: addGrain(standardMaterial(COLORS.footway, 0.95), 0.2),
+      kerb: standardMaterial(COLORS.kerb, 0.9),
       trackLine: standardMaterial(COLORS.trackLine, 0.9),
       otherRoad: standardMaterial(COLORS.serviceRoad, 0.92),
     }),
@@ -101,6 +109,7 @@ export function GroundLayers({ campus }: GroundLayersProps) {
       kerbGeometry.dispose()
       trackLineGeometry?.dispose()
       for (const { geometry } of [...areaGeometries, ...roadGroups]) geometry.dispose()
+      slabMaterials[0].map?.dispose()
       for (const material of [...slabMaterials, ...Object.values(materials)]) material.dispose()
     },
     [areaGeometries, kerbGeometry, materials, roadGroups, slabGeometry, slabMaterials, trackLineGeometry],
@@ -123,7 +132,7 @@ export function GroundLayers({ campus }: GroundLayersProps) {
           receiveShadow
         />
       ))}
-      <mesh name="kerbs" geometry={kerbGeometry} material={materials.footway} receiveShadow />
+      <mesh name="kerbs" geometry={kerbGeometry} material={materials.kerb} receiveShadow />
       {roadGroups.map((group) => (
         <mesh
           key={group.kind}

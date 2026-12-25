@@ -10,7 +10,7 @@ Live Phase 1 site: <https://jec.aragulkumar.com/> (Vercel). It remains on the la
 
 - Geographic source: `data/source/map.osm`; boundary `way/1067904862`; world metres in EPSG:32644 with `+X` east, `+Y` up, `-Z` grid north.
 - Inventory: **18 buildings**, numbers 1–9 and 12–16, 18–21. Numbers **10, 11 and 17 are never assigned**.
-- Owner-excluded footprints: `way/1067904818`, `way/1067904831`, `way/1067904832` are removed from the generated world, the JSON file and all live counts.
+- Owner-excluded footprints: `way/1067904812`, `way/1067904818`, `way/1067904831`, `way/1067904832` are removed from the generated world, the JSON file and all live counts.
 - `data/buildings.json` is the only editable file for building names, floors and photo references.
 - Never invent names, confirmed floors, entrances, roofs, windows, trees or lamps. Unknown data stays blank/`null`; unknown floors render at the 3-floor default and are marked estimated.
 - Photos: owner/college-supplied with recorded permission. College permission and photo credits stay in the repository; **no college photo-credit line is added to the live interface**. OSM attribution remains visible in the live interface.
@@ -21,10 +21,10 @@ Live Phase 1 site: <https://jec.aragulkumar.com/> (Vercel). It remains on the la
 | Phase | End-of-phase artifacts | Status |
 | --- | --- | --- |
 | 1 | Local-metre dataset, massing viewer, labels, orbit/touch controls, HUD, credits, QA captures, provenance/toolchain/performance docs | Delivered and live; superseded locally once Phase 2 excludes 3 footprints |
-| 2 | Roadmap and artifacts, 18-building inventory, validated owner JSON schema, building directory, details card, photo gallery/empty states, owner data/photos, QA captures | In progress — foundation first, then owner photos |
-| 3 | Evidence matrix, appearance configs, architecture detail modules, name boards, instanced trees/lamps, lighting rigs, QA captures and budgets | Not started — needs owner photos |
-| 4 | Walking character, collision system, walk camera, phone controls, building search/focus, tests and captures | Not started |
-| 5 | Adaptive quality/LOD/instancing, final performance evidence, accessibility/licence audit, release checklist, deployment on approval | Not started |
+| 2 | Roadmap and artifacts, 18-building inventory, validated owner JSON schema, building directory, details card, photo gallery/empty states, owner data/photos, QA captures | Built locally; not deployed |
+| 3 | Evidence matrix, appearance configs, architecture detail modules, name boards, instanced trees/lamps, lighting rigs, QA captures and budgets | Built locally; not deployed |
+| 4 | Walking character, collision system, walk camera, phone controls, building search/focus, tests and captures | Built locally; not deployed |
+| 5 | Adaptive quality/LOD/instancing, final performance evidence, accessibility/licence audit, release checklist, deployment on approval | Built locally; not deployed |
 
 ---
 

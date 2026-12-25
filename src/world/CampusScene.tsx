@@ -8,6 +8,7 @@ import { GroundLayers } from './GroundLayers'
 import { LabelProjector } from './LabelProjector'
 import { Picker } from './Picker'
 import { Scenery } from './Scenery'
+import { Surroundings } from './Surroundings'
 import { Walker } from './Walker'
 
 export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus, lighting, quality, mode, walkInput, onWalkStatus }: CampusSceneProps) {
@@ -16,6 +17,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
   return (
     <>
       <Atmosphere lighting={lighting} quality={quality} />
+      <Surroundings boundary={campus.boundary} lighting={lighting} />
       <GroundLayers campus={campus} />
       <BuildingMassing buildings={buildings} selectedId={selectedId} lighting={lighting} quality={quality} />
       <Scenery campus={campus} buildings={buildings} lighting={lighting} quality={quality} />
@@ -36,6 +38,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
           walkInput={walkInput}
           onWalkStatus={onWalkStatus}
           resetToken={resetToken}
+          selectedId={selectedId}
         />
       )}
       {walking && selected && <Beacon building={selected} />}

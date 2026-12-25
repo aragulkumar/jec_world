@@ -15,11 +15,15 @@ JEC World is a browser-based 3D model of Jeppiaar Engineering College, Chennai. 
 
 The owner asked for Phases 1–5 to be executed in one run, with checks after each phase (this replaces the stop-after-each-phase gate for this run). No push, no deployment. The owner also approved adding trees, windows and similar scenery in suitable places; it must be marked as estimated. Photos copied to `references/private/` are reference only and are never published or committed.
 
+The owner then supplied a larger OSM extract (about 1.8 × 1.2 km) so the campus sits in its real surroundings. Geometry outside the boundary may be drawn as plain, unlabelled context. The campus itself, its numbering and its exclusions are unchanged, and the camera and walker stay focused on the campus.
+
+Owner decisions, 2026-12-25 (later): `way/1067904812` is excluded and gets no number. Map labels and lists show building **names**, not numbers; numbers stay in the data only. A building with no supplied name gets no label, and no name is invented. The interface should follow the style of SSN World, using our own code and assets only.
+
 ## Data truth
 
-- The supplied OSM extract is the only geographic source. The campus boundary is `way/1067904862`; only geometry inside it is kept.
+- The supplied OSM extract is the only geographic source. The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.
 - The owner-approved current inventory is **18 buildings**, numbered 1–9 and 12–16, 18–21. Building numbers **10, 11 and 17 are intentionally unused** and must never be assigned.
-- The three unassigned footprints `way/1067904818`, `way/1067904831` and `way/1067904832` are **excluded by owner decision**. Keep them in the exclusion list in the normalizer and document the exclusion; do not draw, list or number them.
+- The four unassigned footprints `way/1067904812`, `way/1067904818`, `way/1067904831` and `way/1067904832` are **excluded by owner decision**. Keep them in the exclusion list in the normalizer and document the exclusion; do not draw, list or number them.
 - Never invent building names, confirmed floor counts, entrances, roofs, windows, trees or lamps. Blank names and `null` floors stay unknown until the owner supplies them.
 - Unknown floors render with the owner-approved default of 3 and must be marked as estimated. Display-only estimates (floor height, parapet, road widths, colours) are documented in `docs/DATA-PROVENANCE.md`.
 - `data/buildings.json` is the single editable file for building names, floors and photo references. Do not create a second editable copy.
