@@ -15,6 +15,9 @@ interface HudProps {
   canWalk: boolean
   onWalk: () => void
   onDrive: (kind: VehicleKind) => void
+  /** the camera is flying over the campus */
+  touring: boolean
+  onTour: () => void
   onBack: () => void
   onWholeCampus: () => void
   lighting: Lighting
@@ -138,6 +141,9 @@ export function Hud(props: HudProps) {
 
       {mode === 'orbit' && props.canWalk && (
         <div className="go">
+          <button type="button" className="walk-here" onClick={props.onTour} data-testid="fly-over" data-flight-control>
+            {props.touring ? 'Stop flight' : 'Fly over'}
+          </button>
           <div className="go__drive">
             <button type="button" className="walk-here" onClick={() => props.onDrive('car')} data-testid="mode-drive">
               Drive

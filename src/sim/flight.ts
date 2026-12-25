@@ -225,10 +225,17 @@ export function stillPlan(overview: Pose, shots: Shot[]): FlightPlan {
   }
 }
 
+/** The shots are framed for a wide screen; a narrow one stands further back to fit the same things in. */
+export function fitShots(shots: Shot[], aspect: number): Shot[] {
+  const back = Math.min(1.7, Math.max(1, 1.2 / aspect))
+  return shots.map((shot) => ({ ...shot, distance: shot.distance * back }))
+}
+
 export function planFlight(
   kind: FlightRequest['kind'],
-  { from, overview, shots, reducedMotion }: { from: Pose; overview: Pose; shots: Shot[]; reducedMotion: boolean },
+  { from, overview, shots, reducedMotion, aspect = 16 / 9 }: { from: Pose; overview: Pose; shots: Shot[]; reducedMotion: boolean; aspect?: number },
 ): FlightPlan {
   if (kind === 'opening') return reducedMotion ? { durationS: 0, at: () => ({ pose: overview, rise: 1 }) } : openingPlan(overview)
-  return reducedMotion ? stillPlan(overview, shots) : tourPlan(from, overview, shots)
+  const framed = fitShots(shots, aspect)
+  return reducedMotion ? stillPlan(overview, framed) : tourPlan(from, overview, framed)
 }

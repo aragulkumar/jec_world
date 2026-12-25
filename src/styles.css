@@ -467,6 +467,19 @@ button.map-label {
   gap: 1px;
 }
 
+/* Badges would float over the flat plan until the buildings have risen. */
+.label-layer {
+  transition: opacity 400ms;
+}
+
+.app[data-flight='opening'] .label-layer {
+  opacity: 0;
+}
+
+.app[data-flight='opening'] button.map-label {
+  pointer-events: none;
+}
+
 .walk-here {
   min-width: 44px;
   height: 48px;
@@ -1536,6 +1549,15 @@ kbd {
   .hint,
   .attribution__note {
     display: none;
+  }
+
+  /* Three actions have to share one row. */
+  .walk-here {
+    padding: 0 14px;
+  }
+
+  .go__more {
+    padding: 0 12px;
   }
 
   .dock__controls {

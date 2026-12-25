@@ -17,7 +17,7 @@ import { Scenery } from './Scenery'
 import { Surroundings } from './Surroundings'
 import { Walker } from './Walker'
 
-export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus, lighting, quality, mode, walkInput, onWalkStatus, drive }: CampusSceneProps) {
+export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus, lighting, quality, mode, walkInput, onWalkStatus, drive, flight, onFlightEnd }: CampusSceneProps) {
   const walking = mode === 'walk'
   const driving = mode === 'drive' && drive !== undefined
   const life = useMemo(() => createLifeStore(campus, buildings), [campus, buildings])
@@ -49,6 +49,8 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
         focus={focus}
         selectedId={selectedId}
         walking={walking || driving}
+        flight={flight}
+        onFlightEnd={onFlightEnd}
       />
       {walking && (
         <Walker

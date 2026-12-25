@@ -116,6 +116,17 @@ test('the camera flies clear of buildings, landmarks and trees', () => {
   }
 })
 
+test('a narrow screen stands further back, within the same limits and as clear', () => {
+  const [wide, narrow] = [flight.fitShots(shots, 16 / 9), flight.fitShots(shots, 390 / 844)]
+  assert.deepEqual(wide, shots)
+  assert.ok(narrow.every((shot, i) => shot.distance > shots[i].distance * 1.5))
+  for (const { pose } of samples(flight.tourPlan(overview, overview, narrow), 0.1)) {
+    const orbit = flight.toOrbit(pose)
+    assert.ok(orbit.distance >= ORBIT_LIMITS.minDistance && orbit.distance <= ORBIT_LIMITS.maxDistance)
+    assert.ok(orbit.polar >= ORBIT_LIMITS.minPolar && orbit.polar <= ORBIT_LIMITS.maxPolar && pose.position[1] >= 18)
+  }
+})
+
 test('every shot looks at its subject from the side the video shows', () => {
   const byName = Object.fromEntries(shots.map((shot) => [shot.name, { ...shot, ...flight.toPose(shot) }]))
   const gate = landmarks.structures.find((item) => item.id === 'main-gate')
