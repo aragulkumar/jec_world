@@ -25,7 +25,7 @@ const CONVOY_SPACING_M = 17
 /** A follower further behind than this hurries to close up. */
 const CONVOY_STRAGGLE_M = 24
 const CRUISE: Record<VehicleKind, number> = { car: 7, motorbike: 7.5, rickshaw: 5.5, bicycle: 3.5, bus: 5 }
-const DEFAULT_KINDS: VehicleKind[] = ['car', 'motorbike', 'rickshaw', 'car', 'bicycle', 'bus']
+const DEFAULT_KINDS: VehicleKind[] = ['car']
 
 interface Path {
   xs: number[]
@@ -163,6 +163,19 @@ function buildLanes(life: LifeData, area: 'campus' | 'outside' | 'any'): Path[] 
   return lanes
 }
 
+/** The largest connected part of the lanes: on a road cut off from it, a vehicle would go up and down for ever. */
+function connected(lanes: Path[]): Path[] {
+  const left = new Set(lanes)
+  let largest: Path[] = []
+  for (const lane of left) {
+    left.delete(lane)
+    const part = [lane]
+    for (const { next } of part) for (const turn of next) for (const onward of turn.next) if (left.delete(onward)) part.push(onward)
+    if (part.length > largest.length) largest = part
+  }
+  return lanes.filter((lane) => largest.includes(lane))
+}
+
 const headingWest = (path: Path) => path.xs[path.xs.length - 1] - path.xs[0] < -path.length * 0.8
 
 /** Metres from a point to the nearest point of a path. */
@@ -233,7 +246,7 @@ export function createTraffic(
 ): Traffic {
   const { seed = 1, kinds = DEFAULT_KINDS, area = 'campus', canRelocate, convoy } = options
   const random = createRandom(seed)
-  const lanes = buildLanes(life, area)
+  const lanes = connected(buildLanes(life, area))
   const owners = new Int16Array(life.nodes.length).fill(-1)
   const probe = { x: 0, z: 0 }
   const ahead = { x: 0, z: 0 }
@@ -370,18 +383,6 @@ export function createTraffic(
   }
 
   const drivers: Driver[] = []
-  kinds.forEach((kind, index) => {
-    const driver: Driver = {
-      body: { id: `traffic-${index + 1}`, kind, x: 1e6 + index * 100, z: 1e6, heading: 0, speed: 0 },
-      route: [],
-      s: 0,
-      odometer: 0,
-      blockedS: 0,
-      holds: [],
-    }
-    drivers.push(driver)
-    if (!lanes.length || !place(driver, index)) drivers.pop()
-  })
 
   // The convoy sets off nose to tail at the gate end of its round, the last bus at the very start.
   let ahead_: Driver | null = null
@@ -403,6 +404,20 @@ export function createTraffic(
     drivers.push(driver)
     ahead_ = driver
   }
+
+  // Everyone else finds a free place clear of the convoy, and is listed before it.
+  const buses = drivers.length
+  kinds.forEach((kind, index) => {
+    const driver: Driver = {
+      body: { id: `traffic-${index + 1}`, kind, x: 1e6 + index * 100, z: 1e6, heading: 0, speed: 0 },
+      route: [],
+      s: 0,
+      odometer: 0,
+      blockedS: 0,
+      holds: [],
+    }
+    if (lanes.length && place(driver, index)) drivers.splice(drivers.length - buses, 0, driver)
+  })
 
   /** Metres along the round from a bus to the one in front of it. */
   const behindBy = (driver: Driver, leader: Driver) => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { VehicleKind } from '../../contracts'
-import { VEHICLES } from './vehicles'
+import { VEHICLES, vehicleName } from './vehicles'
 
 interface VehiclePickerProps {
   /** text of the button that opens the list */
@@ -52,7 +52,7 @@ export function VehiclePicker({ label, title, className, testId, onPick }: Vehic
       </button>
       {open && (
         <ul className="picker__list card" aria-label="Vehicles">
-          {VEHICLES.map(([kind, name]) => (
+          {VEHICLES.map((kind) => (
             <li key={kind}>
               <button
                 type="button"
@@ -62,7 +62,7 @@ export function VehiclePicker({ label, title, className, testId, onPick }: Vehic
                 }}
                 data-testid={`vehicle-${kind}`}
               >
-                {name}
+                {vehicleName(kind)}
               </button>
             </li>
           ))}
