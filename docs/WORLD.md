@@ -44,6 +44,7 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 - **`buildings/solid.ts`** collects panels, boxes, gables and columns. Each vertex carries its place on the wall, the bay width and the opening's number, plus how weathered the surface is.
 - **`buildings/arcade.ts`** builds the teaching blocks from `arcade` in the data: runs of bays listed left to right as seen from outside, towers one level taller and as deep as the block, gables, porch, end walls. The backs are drawn like the one back that the video shows (building 15, east side).
 - **`buildings/blue.ts`** builds the Blue Building (8), measured in the frame at 69.5 s: glass wall, arched end frames, round tower, open ground floor. Its other three sides are not seen in the video and are a guess. `model` in the data picks such a builder.
+- **`buildings/university.ts`** builds the University Building (20): the east front measured at 24.6 s, the courtyard as seen at 26.6 s. Its outer south and west sides are not seen and repeat the north side.
 - `topM` in the data is the top of the highest part. It places the label and frames the camera.
 
 To compare with a frame of the video, render the model from the same place and look at both side by side.

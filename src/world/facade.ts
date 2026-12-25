@@ -12,6 +12,7 @@ import { buildBlue } from './buildings/blue'
 import { facingEdge, ringEdges, wallPoint, type Edge } from './buildings/frames'
 import type { FinialPlacement, Obstacle, Parts, SignPlacement } from './buildings/parts'
 import { Solid } from './buildings/solid'
+import { buildUniversity } from './buildings/university'
 import { FLOOR_HEIGHT_M, PARAPET_HEIGHT_M } from './config'
 import { noise } from './foliage'
 
@@ -236,6 +237,7 @@ function seenFacade(building: BuildingView, fine: boolean): FacadeModel | null {
   const style = styleFor(building.id)
   const { polygons } = building.geometry
   if (entry?.model === 'blue') buildBlue(polygons, style, parts, fine)
+  else if (entry?.model === 'university') buildUniversity(building.id, polygons, style, parts, fine)
   else if (entry?.arcade && entry.levels && entry.levelM) {
     const { arcade: look, levels, levelM } = entry
     buildArcade({ id: building.id, number: building.number, polygons, levels, levelM, style, look, fine }, parts)

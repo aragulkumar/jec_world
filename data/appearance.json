@@ -1,7 +1,7 @@
 {
   "styles": {
     "campus": { "wall": "#f4f2ec", "trim": "#e6a11f", "roof": "#b9b4a8", "glass": "#33414a", "bayM": 3.8, "arched": true, "pilasters": true, "finials": true },
-    "university": { "wall": "#f7f6f2", "trim": "#e9e6dd", "roof": "#c4c0b6", "glass": "#2f3b44", "bayM": 3.6, "arched": true, "pilasters": true, "finials": true },
+    "university": { "wall": "#f3e3e4", "trim": "#e9e6dd", "roof": "#9b9893", "glass": "#4a5354", "bayM": 5, "arched": false, "pilasters": false, "finials": false, "side": "#f4f4f3" },
     "hostel": { "wall": "#f2efe7", "trim": "#d99a2b", "roof": "#b3aea3", "glass": "#3a474f", "bayM": 3.4, "arched": true, "pilasters": false, "finials": false },
     "blue": { "wall": "#e6eae8", "trim": "#f1f3f1", "roof": "#8b8a84", "glass": "#2b57b8", "bayM": 4, "arched": false, "pilasters": false, "finials": false },
     "cream": {
@@ -166,7 +166,12 @@
       "style": "university",
       "evidence": "photo",
       "photos": ["main-block-front", "main-block-side"],
-      "portico": { "facing": "E" }
+      "seenAt": [22.4, 23.4, 24.6, 25.4, 26.6, 34.3],
+      "portico": { "facing": "E" },
+      "levels": 3,
+      "levelM": 4.5,
+      "topM": 16.4,
+      "model": "university"
     },
     "way/1067904861": { "style": "plain", "evidence": "estimated", "photos": [] }
   }

@@ -102,6 +102,12 @@ export const OPENINGS = {
   lantern: { ...PANE, width: 0.62, height: 1.75, sill: 0.1, level: 60, inner: '#6f8f80', trim: '#aeb8ae' },
   /** glazed doors at the back of its open ground floor */
   shopfront: { ...WINDOW, width: 3.1, height: 2.9, sill: 0.05, level: 60, reveal: 0.1, shade: 0, inner: '#3a464b', trim: '#8d9291' },
+  /** University Building: glazed slots through all storeys, the glass, open floors of its porch, and its small windows */
+  tallSlot: { ...PANE, width: 1.5, height: 12.8, sill: 0.6, level: 60, reveal: 0.25, inner: '#8b9692', trim: '#4f4a46' },
+  porchPane: { ...PANE, width: 0.98, height: 0.9, sill: 0.03, level: 0.96, inner: '#b4cfcc', trim: '#6c8586' },
+  openFloor: { ...WINDOW, width: 1.9, height: 1.35, sill: 0.95, level: 2.8, behind: 'void', inner: '#a08a7d', reveal: 0.25, depth: 3, shade: 0 },
+  loggia: { ...ARCH, width: 1.12, height: 1.7, sill: 1.1, gap: 0, level: 4.5, rise: 0.3, reveal: 0.25, behind: 'void', inner: '#8f8e8a', ledge: 0 },
+  smallPair: { ...WINDOW, width: 0.85, height: 1.25, sill: 1.2, gap: 0.45, level: 4.5, shade: 0.12 },
   /** plain cladding with level joints and no opening */
   cladding: { ...PANE, width: 0, height: 0, joints: PANE_M },
 } satisfies Record<string, Opening>

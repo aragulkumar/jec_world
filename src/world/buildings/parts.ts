@@ -19,6 +19,10 @@ export interface SignPlacement {
   yaw: number
   width: number
   height: number
+  /** colour of the letters, blue where not given */
+  ink?: string
+  /** colour of the board, white where not given; null for letters that stand free */
+  ground?: string | null
 }
 
 export interface Obstacle {
