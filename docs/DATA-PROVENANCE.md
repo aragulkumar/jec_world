@@ -49,7 +49,7 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 
 **Estimated, not surveyed:** every parking spot (10: eight college buses and two cars, where the video shows buses and cars standing), every gathering (13), all walkers and all traffic. Traffic keeps left. No real vehicle, person, timetable or parking area is represented.
 
-**Which vehicles are inside is the owner's rule** (2026-12-26), and it goes before the video: the college's own buses and at most three cars, two parked and one moving; a car the visitor drives comes on top. Students park their bikes outside and guests come in by car, so no motorbike, bicycle or auto-rickshaw stands on the campus. The generator places the vehicles listed in `life.parking` and adds none of its own; `tests/life.test.mjs` holds the rule.
+**Which vehicles are inside is the owner's rule** (2026-12-26), and it goes before the video: the college's own buses and at most three cars, two parked and one moving; what the visitor drives comes on top. Students park their bikes outside and guests come in by car, so no motorbike, bicycle or auto-rickshaw is parked or drives by itself on the campus. The generator places the vehicles listed in `life.parking` and adds none of its own; `tests/life.test.mjs` holds the rule.
 
 ## Landmarks from the campus video
 

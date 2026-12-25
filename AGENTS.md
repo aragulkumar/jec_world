@@ -38,9 +38,9 @@ Owner decisions, 2026-12-25 (evening):
 Owner decisions, 2026-12-26 (vehicles inside the campus):
 
 - Only cars come inside the gate, and the college's own buses. Students park their bikes outside; guests come in by car for events.
-- No motorbike or bicycle is parked, driven by itself or offered to visitors anywhere in the model. No auto-rickshaw stands or drives by itself inside.
-- At most three cars are inside at a time: two parked and one moving. A car the visitor drives comes on top.
-- Visitors can still drive a car, an auto-rickshaw or a college bus. Everyone else walks.
+- No motorbike, bicycle or auto-rickshaw is parked or drives by itself anywhere in the model.
+- At most three cars are inside at a time: two parked and one moving. What the visitor drives comes on top.
+- The Drive menu keeps all five vehicles for the visitor to the site: car, bicycle, motorbike, auto-rickshaw and college bus. Everyone else walks.
 - These rules go before what the video shows. Commit locally; **no push until the owner says so**.
 
 ## Data truth
