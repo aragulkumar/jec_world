@@ -45,9 +45,11 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 
 ## Road graph, parked vehicles and people
 
-`data/generated/life.json` joins the mapped campus roads with the mapped roads within 150 m outside (split at junctions, points within 0.8 to 1.2 m snapped together, stubs under 6 m dropped, roads drawn through a footprint dropped). Road widths are the same display estimates the viewer uses. Where the video disagrees with the map it wins for movement only: the obelisk stands in the middle of `way/1067904856` between the two plaza roads, so that stretch is a walk and not a road, and the six mapped footways inside Building 20's courtyard are left out because a cricket ground is there. The plaza walks, the groups and most parking places are read from the video into the `life` section of `data/landmarks.json`.
+`data/generated/life.json` joins the mapped campus roads with the mapped roads within 150 m outside (split at junctions, points within 0.8 to 1.2 m snapped together, stubs under 6 m dropped, roads drawn through a footprint dropped). Road widths are the same display estimates the viewer uses. Where the video disagrees with the map it wins for movement only: the obelisk stands in the middle of `way/1067904856` between the two plaza roads, so that stretch is a walk and not a road, and the six mapped footways inside Building 20's courtyard are left out because a cricket ground is there. The plaza walks, the groups and the parking places are read from the video into the `life` section of `data/landmarks.json`.
 
-**Estimated, not surveyed:** every parking spot (36: 25 where the video shows buses, cars, motorbikes and an auto-rickshaw standing, 11 bicycles and rickshaws scattered beside campus roads), every gathering (13), all walkers and all traffic. Traffic keeps left. No real vehicle, person, timetable or parking area is represented.
+**Estimated, not surveyed:** every parking spot (10: eight college buses and two cars, where the video shows buses and cars standing), every gathering (13), all walkers and all traffic. Traffic keeps left. No real vehicle, person, timetable or parking area is represented.
+
+**Which vehicles are inside is the owner's rule** (2026-12-26), and it goes before the video: the college's own buses and at most three cars, two parked and one moving; a car the visitor drives comes on top. Students park their bikes outside and guests come in by car, so no motorbike, bicycle or auto-rickshaw stands on the campus. The generator places the vehicles listed in `life.parking` and adds none of its own; `tests/life.test.mjs` holds the rule.
 
 ## Landmarks from the campus video
 

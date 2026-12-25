@@ -54,8 +54,19 @@ test('the vehicle road graph is one connected network that crosses the boundary'
   assert.ok(life.edges.some((edge) => edge.use === 'foot'))
 })
 
-test('parking covers all five kinds, clear of buildings, scenery, roads and each other', () => {
-  assert.deepEqual([...new Set(life.parking.map((spot) => spot.kind))].sort(), ['bicycle', 'bus', 'car', 'motorbike', 'rickshaw'])
+test('only the college buses and two cars are parked inside', () => {
+  // The owner's rule goes before the video: no motorbike, bicycle or auto-rickshaw stands on the campus.
+  for (const parking of [landmarks.life.parking, life.parking]) {
+    assert.deepEqual([...new Set(parking.map((spot) => spot.kind))].sort(), ['bus', 'car'])
+    assert.equal(parking.filter((spot) => spot.kind === 'bus').length, 8)
+    assert.equal(parking.filter((spot) => spot.kind === 'car').length, 2)
+  }
+  // Every spot is a listed one; the generator adds none of its own.
+  assert.deepEqual(life.parking.map(({ id, ...spot }) => spot), landmarks.life.parking)
+  assert.equal(new Set(life.parking.map((spot) => spot.id)).size, life.parking.length)
+})
+
+test('parked vehicles are clear of buildings, scenery, roads and each other', () => {
   for (const spot of life.parking) {
     const others = life.parking.filter((other) => other !== spot).flatMap(vehicleCircles)
     assert.ok(vehicleFits({ ...world, circles: [...world.circles, ...others] }, spot.kind, spot), spot.id)
@@ -133,10 +144,10 @@ test('vehicles stand where the video shows them', () => {
   const wallZ = (x) => wall[0][1] + ((x - wall[0][0]) / (wall[1][0] - wall[0][0])) * (wall[1][1] - wall[0][1])
   const onGround = of('bus').filter((spot) => spot.x > 220 && spot.x < 310 && spot.z > -25 && spot.z < wallZ(spot.x))
   assert.equal(onGround.length, 8)
-  const gate = structure('main-gate')
-  assert.ok(of('motorbike').filter((spot) => Math.hypot(spot.x - gate.x, spot.z - gate.z) < 25).length >= 3)
   const flag = structure('blue-flag-2')
-  assert.ok(of('car').filter((spot) => Math.hypot(spot.x - flag.x, spot.z - flag.z) < 30).length >= 3)
+  assert.equal(of('car').filter((spot) => Math.hypot(spot.x - flag.x, spot.z - flag.z) < 30).length, 1)
+  const gate = structure('main-gate')
+  assert.ok(life.parking.every((spot) => Math.hypot(spot.x - gate.x, spot.z - gate.z) > 25), 'a vehicle stands by the gate')
 })
 
 test('groups gather round the obelisk and along the avenue; the courtyard paths are gone', () => {
@@ -153,7 +164,7 @@ test('groups gather round the obelisk and along the avenue; the courtyard paths 
 })
 
 test('every vehicle kind can be brought to a clear left-hand pose on a campus road', () => {
-  for (const kind of ['car', 'bicycle', 'motorbike', 'rickshaw', 'bus']) {
+  for (const kind of ['car', 'rickshaw', 'bus']) {
     for (const building of [...campus.buildings, ...campus.unnumberedBuildings]) {
       const pose = nearestRoadPose(life, building.anchor, 'campus', (candidate) => vehicleFits(world, kind, candidate))
       assert.ok(pose && vehicleFits(world, kind, pose), `${kind} near ${building.id}`)
