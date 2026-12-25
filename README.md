@@ -4,7 +4,7 @@ A browser-based 3D model of **Jeppiaar Engineering College, Chennai**, built fro
 
 ![JEC World campus overview](reports/visual-qa/phase-1/desktop-initial.png)
 
-> The live site <https://jec.aragulkumar.com/> (Vercel) still shows Phase 1. Later work is committed locally until the owner approves a push or deployment. See [`docs/STATUS.md`](docs/STATUS.md).
+> The live site <https://jec.aragulkumar.com/> (Vercel) shows the current build. Further changes are pushed or deployed only when the owner asks. See [`docs/STATUS.md`](docs/STATUS.md).
 
 ## Current model
 
