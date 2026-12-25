@@ -29,7 +29,8 @@ export const KERB_REPEAT_M = 2.4
 const hedges = (landmarks as unknown as { planting?: { hedges?: Vec2[][] } }).planting?.hedges ?? []
 const medians = landmarks.lines.filter((line) => line.kind === 'palm-median')
 const main = medians.find((line) => (line.widthM ?? 0) >= 3)
-const northWall = landmarks.lines.find((line) => line.kind === 'post-wall')
+/** The wall north of the avenue, west to east, in as many stretches as it has openings. */
+const northWalls = landmarks.lines.filter((line) => line.kind === 'post-wall')
 
 /** Unit vector along a two-point line, and the one to its right (south, for a west-to-east line). */
 function axes([[ax, az], [bx, bz]]: Vec2[]) {
@@ -57,8 +58,9 @@ export function carriageways(): Vec2[][] {
     return [ax + along[0] * t + aside[0] * out, az + along[1] * t + aside[1] * out]
   }
   const strips: Vec2[][] = []
-  if (northWall) {
-    const [a, b] = [northWall.points[0], northWall.points[northWall.points.length - 1]]
+  if (northWalls.length) {
+    const points = northWalls.flatMap((line) => line.points)
+    const [a, b] = [points[0], points[points.length - 1]]
     strips.push([a, b, edge(b, -1), edge(a, -1)])
   }
   const fence = fenceLine()
@@ -80,9 +82,9 @@ function kerb(kerbs: Mesher, a: Vec2, b: Vec2, top: number) {
 
 /** A tall pale palm with a green crown shaft and arching fronds. */
 function royalPalm(solid: Mesher, x: number, z: number, scale: number, turn: number, detail: boolean) {
-  const trunk: Vec2[] = detail ? [[0.2, 0], [0.27, 1.5], [0.19, 3.8], [0.15, 5.2]] : [[0.22, 0], [0.26, 1.6], [0.15, 5.2]]
-  solid.lathe(x, z, trunk.map(([r, y]): Vec2 => [r * scale, y * scale]), detail ? 6 : 5, TRUNK)
-  solid.cylinder(x, z, 5.2 * scale, 6.3 * scale, 0.17 * scale, 0.09 * scale, detail ? 6 : 5, SHAFT, false)
+  const trunk: Vec2[] = detail ? [[0.2, 0], [0.27, 1.5], [0.19, 3.8], [0.15, 5.2]] : [[0.24, 0], [0.15, 5.2]]
+  solid.lathe(x, z, trunk.map(([r, y]): Vec2 => [r * scale, y * scale]), detail ? 6 : 4, TRUNK)
+  solid.cylinder(x, z, 5.2 * scale, 6.3 * scale, 0.17 * scale, 0.09 * scale, detail ? 6 : 4, SHAFT, false)
   const fronds = detail ? 11 : 9
   for (let frond = 0; frond < fronds; frond += 1) {
     const angle = turn + (frond / fronds) * Math.PI * 2
@@ -143,7 +145,7 @@ function posts(points: Vec2[], spacing: number, post: (x: number, z: number) => 
 export function buildAvenue(solid: Mesher, ground: Mesher, kerbs: Mesher, detail: boolean) {
   for (const line of medians) median(line, solid, ground, kerbs, detail)
 
-  if (northWall) {
+  for (const northWall of northWalls) {
     const tall = northWall.heightM
     posts(
       northWall.points,
@@ -162,7 +164,7 @@ export function buildAvenue(solid: Mesher, ground: Mesher, kerbs: Mesher, detail
     for (let u = 0.6; u < length; u += detail ? 1.5 : 2.8) {
       const [size, out] = [0.55 + noise(bush, 1, 71) * 0.8, 0.5 + noise(bush, 2, 71) * 1.3]
       const [x, z] = [a[0] + along[0] * u + aside[0] * out, a[1] + along[1] * u + aside[1] * out]
-      const profile: Vec2[] = [[0.55, 0], [0.85, 0.55], [0.5, 1.15], [0, 1.4]]
+      const profile: Vec2[] = detail ? [[0.55, 0], [0.85, 0.55], [0.5, 1.15], [0, 1.4]] : [[0.6, 0], [0.82, 0.7], [0, 1.4]]
       solid.dome([x, 0.5 * size, z], 0.85 * size, 0.9 * size, () =>
         solid.lathe(x, z, profile.map(([r, y]): Vec2 => [r * size, y * size]), detail ? 6 : 4, WILD[bush % WILD.length]),
       )

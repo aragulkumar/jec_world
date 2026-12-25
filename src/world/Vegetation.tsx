@@ -15,7 +15,7 @@ import { campusTrees, noise, outsideTrees } from './foliage'
 import { openGround, roadClearance, roadFurniture, segmentDistance } from './furniture'
 import { useDisposable } from './resources'
 import { barkTexture, contactShade, leafClump } from './textures'
-import { bloomGeometry, frondGeometry, leafCrownGeometry, trunkGeometry, tuftGeometry } from './treeGeometry'
+import { bloomGeometry, farFrondGeometry, frondGeometry, leafCrownGeometry, trunkGeometry, tuftGeometry } from './treeGeometry'
 
 const GREENS = ['#57892f', '#6a9c36', '#7daa3e', '#4a7d33', '#8fb248', '#619632', '#9bac42', '#437032']
 const BLOOMS = ['#e0307a', '#c92a9b', '#ef5da0', '#f2f0ea', '#f08a24', '#d6224a']
@@ -25,10 +25,15 @@ const pick = <T,>(list: T[], value: number) => list[Math.floor(value * list.leng
 const CLOSE_ORBIT_M = 210
 /** The focus moves this far before the near set is rebuilt. */
 const REFRESH_M = 6
+/**
+ * On phones a tree far from the focus can still be close to the camera. Up to this many of the
+ * nearest ones in view, within this range of the camera, keep a round crown and a trunk.
+ */
+const ROUND = { trees: 380, range: 170, refreshM: 15, turn: 0.9 }
 
 const DETAIL = {
   high: { radius: 85, midRange: Infinity, trees: 220, trunkRange: Infinity, cards: 40, fronds: 12, tufts: 26, blooms: 34 },
-  low: { radius: 46, midRange: 120, trees: 46, trunkRange: 150, cards: 22, fronds: 9, tufts: 17, blooms: 16 },
+  low: { radius: 46, midRange: 120, trees: 46, trunkRange: 130, cards: 22, fronds: 9, tufts: 17, blooms: 16 },
 }
 
 interface Plant {
@@ -54,8 +59,10 @@ interface Plants {
 /** Outside trees this near the wall are drawn like campus trees, with trunks and round crowns. */
 const BESIDE_M = 60
 
-function beside(boundary: Vec2[], x: number, z: number): boolean {
-  return boundary.some((a, i) => segmentDistance(x, z, a, boundary[(i + 1) % boundary.length]) < BESIDE_M)
+const WOODS_M = 180
+
+function within(boundary: Vec2[], x: number, z: number, reach: number): boolean {
+  return boundary.some((a, i) => segmentDistance(x, z, a, boundary[(i + 1) % boundary.length]) < reach)
 }
 
 function plantList(campus: CampusData, buildings: Structure[], thin: boolean): Plants {
@@ -106,8 +113,8 @@ function plantList(campus: CampusData, buildings: Structure[], thin: boolean): P
       bloom: null,
     }))
   const outside = outsideTrees(campus.boundary)
-  const near = new Set(outside.filter((tree) => beside(campus.boundary, tree.x, tree.z)))
-  // Phones draw every second one.
+  const near = new Set(outside.filter((tree) => within(campus.boundary, tree.x, tree.z, BESIDE_M)))
+  // Phones draw every second one, and leave out the woods far from the wall.
   const edge = [...near].filter((_, index) => !thin || index % 2 === 0)
   broad.push(
     ...edge.map((tree): Plant => ({
@@ -122,7 +129,7 @@ function plantList(campus: CampusData, buildings: Structure[], thin: boolean): P
       bloom: null,
     })),
   )
-  const woods = outside.filter((tree) => !near.has(tree)).map((tree): Plant => ({
+  const woods = outside.filter((tree) => !near.has(tree) && (!thin || within(campus.boundary, tree.x, tree.z, WOODS_M))).map((tree): Plant => ({
     x: tree.x,
     z: tree.z,
     y: 3.3 * tree.scale,
@@ -219,20 +226,22 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
       const bark = barkTexture()
       const shadeMap = contactShade()
       const stem = (sides: number) => new THREE.CylinderGeometry(0.2, 0.32, 1, sides, 1, true).translate(0, 0.5, 0)
-      const palmCrown = frondGeometry(high ? 8 : 6)
+      const palmCrown = high ? frondGeometry(8) : farFrondGeometry(7)
       return {
         leaf,
         barkMap: bark,
         shadeMap,
         farTrunk: stem(high ? 5 : 3),
         farCrown: rounded(new THREE.IcosahedronGeometry(1, 0)),
-        lowCrown: rounded(farCrownGeometry()),
+        lowCrown: rounded(farCrownGeometry(high ? 5 : 4)),
+        // Phones draw distant bushes, a few pixels across, in the simplest form.
+        dotCrown: rounded(farCrownGeometry(high ? 5 : 3)),
         farPalm: palmCrown,
         nearTrunk: trunkGeometry(),
         nearPalmTrunk: stem(8),
         nearCrown: leafCrownGeometry(detail.cards),
         nearPalm: frondGeometry(detail.fronds),
-        bush: leafCrownGeometry(high ? 16 : 10),
+        bush: high ? leafCrownGeometry(16) : leafCrownGeometry(7, new THREE.OctahedronGeometry(0.4, 0)),
         bloom: bloomGeometry(detail.blooms),
         tuft: tuftGeometry(),
         shade: new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
@@ -254,12 +263,12 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
     const { broad, palms, woods, bushes } = plants
     const near = detail.trees
     return {
-      farTrunks: pool('tree-trunks', r.farTrunk, r.bark, broad.length + palms.length, false),
+      farTrunks: pool('tree-trunks', r.farTrunk, r.bark, broad.length + palms.length + woods.length, false),
       farCrowns: pool('tree-canopies', r.lowCrown, r.foliage, broad.length, high),
-      midCrowns: pool('mid-canopies', r.farCrown, r.foliage, broad.length, high),
+      midCrowns: pool('mid-canopies', r.farCrown, r.foliage, broad.length + woods.length, high),
       farPalms: pool('palm-crowns', r.farPalm, r.fronds, palms.length, high),
       woods: pool('woods', r.lowCrown, r.foliage, woods.length, false),
-      farBushes: pool('shrubs', high ? r.farCrown : r.lowCrown, r.foliage, bushes.length, false),
+      farBushes: pool('shrubs', high ? r.farCrown : r.dotCrown, r.foliage, bushes.length, false),
       trunks: pool('near-trunks', r.nearTrunk, r.bark, near, high),
       palmTrunks: pool('near-palm-trunks', r.nearPalmTrunk, r.bark, near, high),
       crowns: pool('near-canopies', r.nearCrown, r.leaves, near, high),
@@ -277,7 +286,8 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
     [meshes],
   )
 
-  const last = useRef<{ x: number; z: number; active: boolean; meshes: unknown } | null>(null)
+  const last = useRef<{ x: number; z: number; active: boolean; meshes: unknown; eye: THREE.Vector3; ahead: THREE.Vector3 } | null>(null)
+  const ahead = useMemo(() => new THREE.Vector3(), [])
   useEffect(() => {
     last.current = null
     invalidate()
@@ -292,8 +302,11 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
     const x = walking ? canopyView.head.value.x : target.x
     const z = walking ? canopyView.head.value.z : target.z
     const seen = last.current
-    if (seen && seen.active === active && (!active || Math.hypot(seen.x - x, seen.z - z) < REFRESH_M)) return
-    last.current = { x, z, active, meshes }
+    camera.getWorldDirection(ahead)
+    // Phones also follow the camera, for the round crowns close to it.
+    const turned = !high && seen !== null && (camera.position.distanceTo(seen.eye) > ROUND.refreshM || ahead.dot(seen.ahead) < ROUND.turn)
+    if (seen && !turned && seen.active === active && (!active || Math.hypot(seen.x - x, seen.z - z) < REFRESH_M)) return
+    last.current = { x, z, active, meshes, eye: camera.position.clone(), ahead: ahead.clone() }
     focusView.active = active
     focusView.x = x
     focusView.z = z
@@ -323,6 +336,25 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
     const trunkAlways = high
     const shadeTree = (plant: Plant, size: number) => add(m.shade, plant.x, 0.33, plant.z, 0, size, 1, size)
 
+    // Phones draw every second tree of the distant woods.
+    const woods = high ? plants.woods : plants.woods.filter((_, index) => index % 2 === 0)
+    const round = new Set(
+      high
+        ? []
+        : [...plants.broad, ...woods]
+            .filter((plant) => !nearSet.has(plant) && distance(plant) >= detail.midRange)
+            .map((plant) => {
+              const [dx, dy, dz] = [plant.x - camera.position.x, plant.y - camera.position.y, plant.z - camera.position.z]
+              const d = Math.hypot(dx, dy, dz)
+              const inView = dx * ahead.x + dy * ahead.y + dz * ahead.z > d * 0.5
+              return [inView ? d : Infinity, plant] as const
+            })
+            .filter(([d]) => d < ROUND.range)
+            .sort((a, b) => a[0] - b[0])
+            .slice(0, ROUND.trees)
+            .map(([, plant]) => plant),
+    )
+
     for (const plant of plants.broad) {
       if (nearSet.has(plant)) {
         add(m.trunks, plant.x, 0, plant.z, plant.yaw, plant.girth, plant.y, plant.girth)
@@ -331,9 +363,9 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
         if (!high) shadeTree(plant, plant.rx * 1.25)
       } else {
         // Rounder crowns in the middle distance, where the outline still shows.
-        const crowns = high || distance(plant) < detail.midRange ? m.midCrowns : m.farCrowns
+        const crowns = high || distance(plant) < detail.midRange || round.has(plant) ? m.midCrowns : m.farCrowns
         add(crowns, plant.x, plant.y, plant.z, plant.yaw, plant.rx, plant.ry, plant.rx, plant.color)
-        if (trunkAlways || distance(plant) < detail.trunkRange) {
+        if (trunkAlways || distance(plant) < detail.trunkRange || round.has(plant)) {
           add(m.farTrunks, plant.x, 0, plant.z, 0, plant.girth, plant.y, plant.girth)
         }
       }
@@ -350,10 +382,11 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
         }
       }
     }
-    // Phones thin the distant woods; every campus tree stays because it is solid.
-    plants.woods.forEach((plant, index) => {
-      if (high || index % 2 === 0) add(m.woods, plant.x, plant.y, plant.z, plant.yaw, plant.rx, plant.ry, plant.rx, plant.color)
-    })
+    // Every campus tree stays because it is solid.
+    for (const plant of woods) {
+      add(round.has(plant) ? m.midCrowns : m.woods, plant.x, plant.y, plant.z, plant.yaw, plant.rx, plant.ry, plant.rx, plant.color)
+      if (round.has(plant)) add(m.farTrunks, plant.x, 0, plant.z, 0, plant.girth, plant.y, plant.girth)
+    }
     plants.bushes.forEach((plant, index) => {
       const d = distance(plant)
       if (d < detail.radius * 0.75) {
@@ -413,14 +446,18 @@ function rounded(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   return geometry
 }
 
-/** A lumpy ten-sided crown: round from above at a third of the triangles of an icosahedron. */
-function farCrownGeometry(): THREE.BufferGeometry {
-  const ring = [1, 0.82, 1.08, 0.86, 0.98].map((radius, index) => {
-    const angle = (index / 5) * Math.PI * 2
-    return [Math.cos(angle) * radius, (index % 2) * 0.16 - 0.1, Math.sin(angle) * radius]
+/**
+ * A lumpy crown of two cones over a ring of `sides` points: round enough from above at a fraction of
+ * the triangles of an icosahedron. Fewer sides are drawn wider, to cover the same ground.
+ */
+function farCrownGeometry(sides: number): THREE.BufferGeometry {
+  const wide = sides >= 5 ? 1 : sides === 4 ? 1.08 : 1.2
+  const ring = [1, 0.82, 1.08, 0.86, 0.98].slice(0, sides).map((radius, index) => {
+    const angle = (index / sides) * Math.PI * 2
+    return [Math.cos(angle) * radius * wide, (index % 2) * 0.16 - 0.1, Math.sin(angle) * radius * wide]
   })
   const positions = ring.flatMap((point, index) => {
-    const next = ring[(index + 1) % 5]
+    const next = ring[(index + 1) % sides]
     return [0, 0.95, 0, ...next, ...point, 0, -0.7, 0, ...point, ...next]
   })
   const geometry = new THREE.BufferGeometry()
