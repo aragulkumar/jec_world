@@ -48,8 +48,8 @@ test('no surroundings polygon covers any part of the campus', () => {
   assert.deepEqual(covered, [])
 })
 
-test('footprints withheld from the campus are not drawn as surroundings', () => {
-  // way/1067904812 and the owner-excluded ways are inside the boundary.
+test('owner-excluded footprints inside the campus are not drawn as surroundings', () => {
+  // way/1067904812 is in the larger extract, inside the boundary.
   const osm = readFileSync(resolve(import.meta.dirname, '../data/source/map.osm'), 'utf8')
   assert.ok(osm.includes('<way id="1067904812"'))
   assert.equal(campus.buildings.length, 18)

@@ -27,7 +27,7 @@ The local `SSN_3D/` clone is an architectural reference only. It is ignored by g
 | --- | ---: | --- |
 | Building footprints | **18** | 16 closed ways plus 2 multipolygon relations (`relation/14231039`, `relation/14231040`) with courtyards preserved as holes. |
 | Numbered buildings | **18** | Numbers 1–9, 12–16, 18–21 from the owner file. |
-| Owner-excluded footprints | 3 | `way/1067904818` (~227.9 m²), `way/1067904831` (~264.4 m²), `way/1067904832` (~126.7 m²). Not drawn, listed or numbered. |
+| Owner-excluded footprints | 4 | `way/1067904812` (~772.6 m², present only in the larger extract), `way/1067904818` (~227.9 m²), `way/1067904831` (~264.4 m²), `way/1067904832` (~126.7 m²). Not drawn, listed or numbered. |
 | Service roads | 29 | Ways intersecting the boundary; 3 are clipped at the boundary. |
 | Footways | 6 | All inside the boundary. |
 | Running-track area | 1 | `way/1067904833`, ~11,864 m². |
@@ -35,20 +35,16 @@ The local `SSN_3D/` clone is an architectural reference only. It is ignored by g
 | Parks | 2 | `way/1067904835`, `way/1067904838`. |
 | Grass areas | 4 | `way/1067904800`–`1067904803`. |
 
-Outside buildings and other outside features are excluded from `campus.json` (they appear only as surroundings, below). Multipolygon members are assembled into closed rings before polygon union and courtyard difference; the feature is then intersected with the boundary. Road and track lines are split at boundary crossings and only the inside sub-segments are kept. All generated vertices satisfy the inside-or-on-boundary check in `tests/data.test.mjs`. `campus.meta.counts.excludedBuildings` records the three owner-excluded IDs.
+Outside buildings and other outside features are excluded from `campus.json` (they appear only as surroundings, below). Multipolygon members are assembled into closed rings before polygon union and courtyard difference; the feature is then intersected with the boundary. Road and track lines are split at boundary crossings and only the inside sub-segments are kept. All generated vertices satisfy the inside-or-on-boundary check in `tests/data.test.mjs`. `campus.meta.counts.excludedBuildings` records the four owner-excluded IDs.
 
 ## Surroundings outside the boundary
 
 `data/generated/surroundings.json` holds building footprints (with courtyard holes), roads by OSM class, water and wetland, green land use and leisure areas, and railway lines. Geometry is clipped to the extract's `<bounds>` rectangle, the campus boundary polygon is cut out, coordinates use the campus frame rounded to 0.1 m (a cut edge may differ from the boundary by under 0.1 m), and no names or ids are written. It is context only: it is not numbered, not walkable campus and carries no heights, so any height shown there is a display estimate.
 
-## Withheld footprint awaiting an owner decision
-
-The larger extract adds one way inside the boundary that the first extract did not have: [`way/1067904812`](https://www.openstreetmap.org/way/1067904812) (`building=university`, about 773 m², near x -326, z 34). It is not in the owner-approved inventory of 18, so it is not drawn, listed or numbered (`UNAPPROVED_BUILDING_IDS` in `scripts/normalize-campus.mjs`). This is not an owner exclusion.
-
 ## Building numbers, unknowns and exclusions
 
 - The owner-approved inventory is **18 buildings**. Building numbers **10, 11 and 17 are intentionally unused** and must never be assigned.
-- `way/1067904818`, `way/1067904831` and `way/1067904832` are explicitly excluded by owner decision. They have no entries in `data/buildings.json` and do not appear in the generated world.
+- `way/1067904818`, `way/1067904831` and `way/1067904832` are explicitly excluded by owner decision, as is [`way/1067904812`](https://www.openstreetmap.org/way/1067904812) (`building=university`, inside the boundary, added by the larger extract; decided 2026-12-25, no number). All four are omitted from the campus and from the surroundings. They have no entries in `data/buildings.json` and do not appear in the generated world.
 - Of the 18 numbered entries, 8 have blank names and 7 have `floors: null`. Names and floors remain unknown until the owner supplies them.
 - All 11 supplied floor values are 3. The owner-approved default for `floors: null` is 3 floors; the viewer marks these heights as estimated. No confirmed floor count is inferred from imagery or assumptions.
 

@@ -37,6 +37,7 @@
       "buildingWays": 16,
       "buildingRelations": 2,
       "excludedBuildings": [
+        "way/1067904812",
         "way/1067904818",
         "way/1067904831",
         "way/1067904832"
