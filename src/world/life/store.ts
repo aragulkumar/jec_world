@@ -24,7 +24,7 @@ export const PAINTS: Record<VehicleKind, string[]> = {
   bicycle: ['#1f6fae', '#b3372f', '#33805a'],
   motorbike: ['#b3261e', '#1f1f24', '#1d4f91', '#6b6f75'],
   rickshaw: ['#f2b705'],
-  bus: ['#f0b323'],
+  bus: ['#f7a816'],
 }
 
 /** Static obstacles: walls, trunks, posts, furniture. */
