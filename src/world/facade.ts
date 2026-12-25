@@ -24,6 +24,10 @@ const FALLBACK_STYLE: FacadeStyle = {
 const COMPASS: Record<'N' | 'E' | 'S' | 'W', Vec2> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }
 
 const PORTICO_DEPTH_M = 5.5
+const PLINTH = '#8a7f72'
+const DOOR = '#6b3f26'
+/** Window heads sit this far above each floor, under the sunshade. */
+const SHADE_M = 2.8
 const PORTICO_HEIGHT_M = 4.2
 const BAY_PROJECTION_M = 0.7
 const BAY_RAISE_M = 3
@@ -237,6 +241,35 @@ class MeshBuilder {
   }
 }
 
+/** Double door with a frame, a slab canopy and two shallow steps. */
+function addDoor(builder: MeshBuilder, edge: Edge, style: FacadeStyle) {
+  const mid = edge.length / 2
+  builder.box(edge, mid - 1.3, mid + 1.3, 0, 2.75, 0, 0.22, style.trim)
+  builder.box(edge, mid - 1.1, mid - 0.03, 0, 2.55, 0.22, 0.28, DOOR)
+  builder.box(edge, mid + 0.03, mid + 1.1, 0, 2.55, 0.22, 0.28, DOOR)
+  builder.box(edge, mid - 2, mid + 2, 2.9, 3.12, 0, 1.5, style.trim)
+  builder.box(edge, mid - 1.9, mid + 1.9, 0, 0.14, 0, 1.6, '#b9b2a4')
+  builder.box(edge, mid - 1.6, mid + 1.6, 0.14, 0.28, 0, 1.1, '#c6bfb1')
+}
+
+/** A stair head on the roof, the first of a few spots that fits well inside the outline. */
+function addStairHead(builder: MeshBuilder, polygon: Ring[], wall: Edge, roofY: number, style: FacadeStyle) {
+  const { ux, uz, nx, nz, length } = wall
+  for (const [along, inward] of [[0.18, 5], [0.8, 5], [0.3, 7], [0.65, 8], [0.5, 11]]) {
+    const [cx, cz] = wallPoint(wall, length * along, -inward)
+    const fits = [[0, 0], [-2.8, -2.6], [2.8, -2.6], [2.8, 2.6], [-2.8, 2.6]].every(([du, dd]) =>
+      inRoof([cx + ux * du + nx * dd, cz + uz * du + nz * dd], polygon),
+    )
+    if (!fits) continue
+    // A frame centred on the spot, facing the same way as the wall.
+    const local: Edge = { ax: cx - ux * 2, az: cz - uz * 2, ux, uz, nx, nz, length: 4 }
+    builder.box(local, 0, 4, roofY, roofY + 2.6, -1.8, 1.8, style.wall)
+    builder.box(local, -0.2, 4.2, roofY + 2.6, roofY + 2.85, -2, 2, style.trim)
+    builder.box(local, 1.4, 2.6, roofY, roofY + 2, 1.8, 1.86, DOOR)
+    return
+  }
+}
+
 /** Stable pseudo-random choice of which windows are lit after dark. */
 function isLit(x: number, y: number, z: number): boolean {
   const value = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453
@@ -323,6 +356,11 @@ function buildFacade(building: BuildingView): FacadeModel {
       }
     }
 
+    // Buildings without a portico get one estimated door on their longest wall.
+    const doorEdge = entrance === null && polygon === building.geometry.polygons[0] && longest.length > 8 ? longest : null
+
+    addStairHead(builder, polygon, longest, roofY, style)
+
     polygon.forEach((ring, ringIndex) => {
       for (const edge of ringEdges(ring, ringIndex > 0)) {
         const { length, nx, nz } = edge
@@ -331,7 +369,10 @@ function buildFacade(building: BuildingView): FacadeModel {
         builder.quad([ax, 0, az], [bx, 0, bz], [bx, height, bz], [ax, height, az], [nx, 0, nz], style.wall)
         if (length < 1.5) continue
 
-        builder.box(edge, 0, length, 0, 0.45, 0, 0.18, style.trim)
+        const hasDoor =
+          doorEdge !== null && ringIndex === 0 && Math.abs(edge.ax - doorEdge.ax) + Math.abs(edge.az - doorEdge.az) < 0.01
+        builder.box(edge, 0, length, 0, 0.6, 0, 0.2, PLINTH)
+        if (hasDoor) addDoor(builder, edge, style)
         for (let floor = 1; floor <= floors; floor += 1) {
           const y = floor * FLOOR_HEIGHT_M
           builder.box(edge, 0, length, y - 0.14, y + 0.14, 0, 0.16, style.trim)
@@ -343,6 +384,12 @@ function buildFacade(building: BuildingView): FacadeModel {
         builder.quad([ix, roofY, iz], [jx, roofY, jz], [jx, height, jz], [ix, height, iz], [-nx, 0, -nz], style.wall)
         if (length < 3) continue
 
+        // Continuous concrete sunshade over each row of windows.
+        for (let floor = 0; floor < floors; floor += 1) {
+          const y = floor * FLOOR_HEIGHT_M + SHADE_M
+          builder.box(edge, 0, length, y, y + 0.1, 0, 0.55, style.wall)
+        }
+
         const bays = Math.max(1, Math.round(length / style.bayM))
         const spacing = length / bays
         const isFront =
@@ -352,7 +399,8 @@ function buildFacade(building: BuildingView): FacadeModel {
         for (let bay = 0; bay < bays; bay += 1) {
           const centre = (bay + 0.5) * spacing
           if (isFront && Math.abs(centre - length / 2) < centralHalf + spacing * 0.3) continue
-          for (let floor = 0; floor < floors; floor += 1) addWindows(edge, centre, spacing, 0, floor)
+          const atDoor = hasDoor && Math.abs(centre - length / 2) < spacing * 0.5 + 1.6
+          for (let floor = atDoor ? 1 : 0; floor < floors; floor += 1) addWindows(edge, centre, spacing, 0, floor)
         }
 
         for (let line = 0; line <= bays; line += 1) {

@@ -35,9 +35,9 @@ function openingGeometry(arched: boolean, segments: number): THREE.BufferGeometr
   return new THREE.ShapeGeometry(shape, 1)
 }
 
-function finialGeometry(): THREE.BufferGeometry {
+function finialGeometry(fine: boolean): THREE.BufferGeometry {
   // A small square turret with a domed cap, seen on the roof line in the reference photos.
-  const profile = [
+  const full = [
     [0.42, 0],
     [0.42, 0.9],
     [0.62, 1.05],
@@ -45,7 +45,9 @@ function finialGeometry(): THREE.BufferGeometry {
     [0.3, 1.55],
     [0.07, 1.75],
     [0.04, 2.15],
-  ].map(([x, y]) => new THREE.Vector2(x, y))
+  ]
+  // Phones keep the silhouette with a third of the triangles.
+  const profile = (fine ? full : [full[0], full[2], full[4], full[6]]).map(([x, y]) => new THREE.Vector2(x, y))
   return new THREE.LatheGeometry(profile, 4)
 }
 
@@ -141,17 +143,17 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
     }, []),
   )
 
-  const segments = quality === 'high' ? 6 : 3
+  const segments = quality === 'high' ? 6 : 2
   const shapes = useDisposable(
     useMemo(
       () => ({
         arched: openingGeometry(true, segments),
         square: openingGeometry(false, segments),
-        finial: finialGeometry(),
+        finial: finialGeometry(quality === 'high'),
         unit: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
         tank: new THREE.CylinderGeometry(0.8, 0.8, 1, 8).translate(0, 0.5, 0),
       }),
-      [segments],
+      [quality, segments],
     ),
   )
 
