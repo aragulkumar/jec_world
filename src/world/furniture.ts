@@ -1,0 +1,180 @@
+/**
+ * Where the estimated street furniture stands: benches, bins and flowering bushes beside the
+ * mapped roads, and the openings in the compound wall. Shared by drawing and walk collision.
+ */
+import type { BuildingView, CampusData, Vec2 } from '../data/campus'
+import { siteDetails } from '../data/siteDetails'
+import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M } from './config'
+import { noise } from './foliage'
+
+export interface Placement {
+  x: number
+  z: number
+  /** faces local +Z towards the road */
+  yaw: number
+}
+
+export interface RoadFurniture {
+  benches: Placement[]
+  bins: Placement[]
+  bushes: { x: number; z: number; scale: number; tint: number }[]
+}
+
+export function segmentDistance(x: number, z: number, [ax, az]: Vec2, [bx, bz]: Vec2): number {
+  const [dx, dz] = [bx - ax, bz - az]
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
+  return Math.hypot(x - ax - dx * t, z - az - dz * t)
+}
+
+export function inRing(x: number, z: number, ring: Vec2[]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const [xi, zi] = ring[i]
+    const [xj, zj] = ring[j]
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
+  }
+  return inside
+}
+
+export const roadWidth = (kind: string) => ROAD_WIDTH_M[kind] ?? DEFAULT_ROAD_WIDTH_M
+
+/** Distance from a point to the edge of the nearest road; negative on the road. */
+export function roadClearance(campus: CampusData, x: number, z: number, skip?: string): number {
+  let best = Infinity
+  for (const road of campus.roads) {
+    if (road.id === skip) continue
+    const half = roadWidth(road.kind) / 2
+    for (let index = 1; index < road.points.length; index += 1) {
+      best = Math.min(best, segmentDistance(x, z, road.points[index - 1], road.points[index]) - half)
+    }
+  }
+  return best
+}
+
+/** Metres from every footprint and the boundary. */
+export function openGround(campus: CampusData, buildings: BuildingView[], x: number, z: number, margin: number): boolean {
+  if (!inRing(x, z, campus.boundary)) return false
+  const ring = campus.boundary
+  if (ring.some((point, index) => segmentDistance(x, z, point, ring[(index + 1) % ring.length]) < margin)) return false
+  return !buildings.some((building) =>
+    building.geometry.polygons.some(
+      (polygon) =>
+        inRing(x, z, polygon[0]) ||
+        polygon[0].some((point, index) => segmentDistance(x, z, point, polygon[0][(index + 1) % polygon[0].length]) < margin),
+    ),
+  )
+}
+
+const cache = new WeakMap<CampusData, RoadFurniture>()
+
+export function roadFurniture(campus: CampusData, buildings: BuildingView[]): RoadFurniture {
+  const cached = cache.get(campus)
+  if (cached) return cached
+  const benches: Placement[] = []
+  const bins: Placement[] = []
+  const bushes: RoadFurniture['bushes'] = []
+  const posts = [...siteDetails.trees, ...siteDetails.lamps, ...siteDetails.gates, siteDetails.spawn]
+  const free = (x: number, z: number, gap: number) =>
+    openGround(campus, buildings, x, z, 2) &&
+    roadClearance(campus, x, z) > 0.9 &&
+    !posts.some((post) => Math.hypot(post.x - x, post.z - z) < gap) &&
+    !benches.some((bench) => Math.hypot(bench.x - x, bench.z - z) < gap)
+
+  let bay = 0
+  let patch = 0
+  for (const road of campus.roads) {
+    if (road.kind !== 'service') continue
+    const half = roadWidth(road.kind) / 2
+    let along = 0
+    let nextBench = 18
+    let nextPatch = 6
+    for (let index = 1; index < road.points.length; index += 1) {
+      const [ax, az] = road.points[index - 1]
+      const [bx, bz] = road.points[index]
+      const length = Math.hypot(bx - ax, bz - az)
+      if (length < 0.1) continue
+      const [ux, uz] = [(bx - ax) / length, (bz - az) / length]
+      const at = (distance: number, side: number, out: number): Vec2 => {
+        const u = distance - along
+        return [ax + ux * u - uz * side * (half + out), az + uz * u + ux * side * (half + out)]
+      }
+      const yawTo = (side: number) => Math.atan2(uz * side, -ux * side)
+
+      for (; nextBench < along + length; nextBench += 46) {
+        const side = bay % 2 === 0 ? 1 : -1
+        bay += 1
+        const [x, z] = at(nextBench, side, 1.7)
+        if (!free(x, z, 3)) continue
+        const yaw = yawTo(side)
+        benches.push({ x, z, yaw })
+        const [px, pz] = at(nextBench + 2, side, 1.6)
+        if (free(px, pz, 1.2)) bins.push({ x: px, z: pz, yaw })
+      }
+      for (; nextPatch < along + length; nextPatch += 19) {
+        const side = noise(patch, 1, 41) > 0.5 ? 1 : -1
+        patch += 1
+        const tint = noise(patch, 2, 41)
+        for (let bush = 0; bush < 4; bush += 1) {
+          const [x, z] = at(Math.min(along + length, nextPatch + bush * 1.3), side, 2.6 + noise(patch, bush, 42))
+          if (free(x, z, 1.6)) bushes.push({ x, z, tint, scale: 0.75 + noise(patch, bush, 43) * 0.5 })
+        }
+      }
+      along += length
+    }
+  }
+  const result = { benches, bins, bushes }
+  cache.set(campus, result)
+  return result
+}
+
+/** Walk-mode circles: two along each bench, one per bin. */
+export function furnitureObstacles(campus: CampusData, buildings: BuildingView[]) {
+  const { benches, bins } = roadFurniture(campus, buildings)
+  return [
+    ...benches.flatMap((bench) =>
+      [-0.5, 0.5].map((offset) => ({
+        x: bench.x + Math.cos(bench.yaw) * offset,
+        z: bench.z - Math.sin(bench.yaw) * offset,
+        r: 0.45,
+      })),
+    ),
+    ...bins.map((bin) => ({ x: bin.x, z: bin.z, r: 0.32 })),
+  ]
+}
+
+export interface WallRun {
+  /** start and end along one boundary segment */
+  a: Vec2
+  b: Vec2
+  gate: boolean
+}
+
+/** Splits the boundary into solid wall and gate openings, where a road crosses or reaches it. */
+export function wallRuns(campus: CampusData): WallRun[] {
+  const runs: WallRun[] = []
+  const ring = campus.boundary
+  ring.forEach((start, index) => {
+    const end = ring[(index + 1) % ring.length]
+    const length = Math.hypot(end[0] - start[0], end[1] - start[1])
+    const pieces = Math.max(1, Math.ceil(length / 0.8))
+    const point = (piece: number): Vec2 => [
+      start[0] + ((end[0] - start[0]) * piece) / pieces,
+      start[1] + ((end[1] - start[1]) * piece) / pieces,
+    ]
+    let from = 0
+    let open = false
+    for (let piece = 0; piece <= pieces; piece += 1) {
+      const [x, z] = point(Math.min(pieces, piece + 0.5))
+      const gate =
+        piece < pieces &&
+        (roadClearance(campus, x, z) < 1.3 || siteDetails.gates.some((node) => Math.hypot(node.x - x, node.z - z) < 4.5))
+      if (piece === 0) open = gate
+      else if (gate !== open || piece === pieces) {
+        runs.push({ a: point(from), b: point(piece), gate: open })
+        from = piece
+        open = gate
+      }
+    }
+  })
+  return runs
+}

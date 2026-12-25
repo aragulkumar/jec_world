@@ -9,8 +9,9 @@ import { siteDetails } from '../data/siteDetails'
 import { canopyView } from './canopy'
 import { runtimeState } from './debug'
 import { facadeFor } from './facade'
+import { furnitureObstacles } from './furniture'
 import { campusTrees } from './foliage'
-import { poseStudent, Student, type StudentRig } from './Student'
+import { createPeople, STUDENT_LOOK } from './people'
 import { clearFraction, wallSegments } from './walkCamera'
 import { walkStart } from './walkStart'
 
@@ -50,6 +51,7 @@ function collisionWorld(campus: CampusData, buildings: BuildingView[]): Collisio
       ...siteDetails.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
       ...campusTrees(campus, buildings).map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
       ...siteDetails.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
+      ...furnitureObstacles(campus, buildings),
       ...buildings.flatMap((building) => facadeFor(building).obstacles),
     ],
   }
@@ -73,8 +75,8 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
   const invalidate = useThree((state) => state.invalidate)
   const world = useMemo(() => collisionWorld(campus, buildings), [campus, buildings])
   const walls = useMemo(() => wallSegments(buildings), [buildings])
-  const group = useRef<THREE.Group>(null)
-  const rig = useRef<Partial<StudentRig>>({})
+  const student = useMemo(() => createPeople(1, true), [])
+  useEffect(() => () => student.dispose(), [student])
   const statusCallback = useRef(onWalkStatus)
   statusCallback.current = onWalkStatus
   // Read when walking begins; selecting another building mid-walk must not move the student.
@@ -290,11 +292,10 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
     walk.stride += travelled * (run ? 1.7 : 2.6)
     const wanted = travelled > 0.001 ? (run ? 1.25 : 1) : 0
     walk.amount += (wanted - walk.amount) * Math.min(1, dt * 10)
-    poseStudent(rig.current, walk.stride, walk.amount)
 
     const [x, z] = walk.position
-    group.current?.position.set(x, 0, z)
-    group.current?.rotation.set(0, Math.PI - walk.heading, 0)
+    student.set(0, STUDENT_LOOK, { x, z, heading: walk.heading, phase: walk.stride, amount: walk.amount })
+    student.commit(1)
 
     // Follow camera: pulled in immediately by a wall, eased back out afterwards.
     const { head, eye } = scratch
@@ -307,6 +308,8 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
     camera.position.y = Math.max(0.7, camera.position.y)
     camera.lookAt(head)
     camera.updateMatrixWorld()
+    // The planting reads this on the following frame, so ask for one when walking begins.
+    if (canopyView.active.value === 0) invalidate()
     canopyView.active.value = 1
     canopyView.head.value.copy(head)
 
@@ -315,8 +318,8 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
   })
 
   return (
-    <group ref={group} name="student">
-      <Student rig={rig} />
+    <group name="student">
+      <primitive object={student.group} dispose={null} />
     </group>
   )
 }

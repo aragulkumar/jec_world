@@ -90,9 +90,17 @@ float grainNoise(vec2 p) {
   return mix(mix(grainHash(i), grainHash(i + vec2(1.0, 0.0)), f.x), mix(grainHash(i + vec2(0.0, 1.0)), grainHash(i + 1.0), f.x), f.y);
 }`
 
-/** Mottles the upward faces of a material (ground, roofs, roads) without any texture. */
-export function addGrain<T extends THREE.Material>(material: T, strength: number): T {
+/**
+ * Mottles the upward faces of a material (ground, roofs, roads). `detail` adds a tiling multiplier
+ * texture mapped by world position, which gives blades and grit up close and mips away with distance.
+ */
+export function addGrain<T extends THREE.Material>(
+  material: T,
+  strength: number,
+  detail?: { map: THREE.Texture; tileM: number },
+): T {
   material.onBeforeCompile = (shader) => {
+    if (detail) shader.uniforms.detailMap = { value: detail.map }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGrainPosition;\nvarying float vGrainUp;')
       .replace(
@@ -100,16 +108,17 @@ export function addGrain<T extends THREE.Material>(material: T, strength: number
         '#include <project_vertex>\nvGrainPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGrainUp = objectNormal.y;',
       )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${GRAIN}`)
+      .replace('#include <common>', `#include <common>\n${detail ? 'uniform sampler2D detailMap;\n' : ''}${GRAIN}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         if (vGrainUp > 0.5) {
           float grain = grainNoise(vGrainPosition.xz * 0.16) * 0.6 + grainNoise(vGrainPosition.xz * 1.3) * 0.4;
           diffuseColor.rgb *= 1.0 + (grain - 0.5) * ${strength.toFixed(3)};
+        ${detail ? `  diffuseColor.rgb *= texture2D(detailMap, vGrainPosition.xz / ${detail.tileM.toFixed(2)}).rgb * 2.0;` : ''}
         }`,
       )
   }
-  material.customProgramCacheKey = () => `grain-${strength}`
+  material.customProgramCacheKey = () => `grain-${strength}-${detail ? detail.tileM : 0}`
   return material
 }

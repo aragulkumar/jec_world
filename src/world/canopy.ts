@@ -10,7 +10,8 @@ export const canopyView = {
   head: { value: new THREE.Vector3() },
 }
 
-export function clearForCamera<T extends THREE.Material>(material: T): T {
+/** `spread` scales an instance's width up to the crown it carries, so trunks fold with their leaves. */
+export function clearForCamera<T extends THREE.Material>(material: T, spread = 1): T {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.canopyActive = canopyView.active
     shader.uniforms.canopyHead = canopyView.head
@@ -25,11 +26,11 @@ export function clearForCamera<T extends THREE.Material>(material: T): T {
           vec3 sight = canopyHead - cameraPosition;
           float along = clamp(dot(crown - cameraPosition, sight) / max(dot(sight, sight), 0.001), 0.0, 1.0);
           // Ground distance to the sight line, against the crown's own radius.
-          if (distance(crown.xz, (cameraPosition + sight * along).xz) < length(instanceMatrix[0].xyz) + 0.7) transformed *= 0.0;
+          if (distance(crown.xz, (cameraPosition + sight * along).xz) < length(instanceMatrix[0].xyz) * ${spread.toFixed(1)} + 0.7) transformed *= 0.0;
         }
         #endif`,
       )
   }
-  material.customProgramCacheKey = () => 'canopy'
+  material.customProgramCacheKey = () => `canopy-${spread}`
   return material
 }

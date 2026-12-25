@@ -22,13 +22,15 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 
 | Part | What it does |
 | --- | --- |
-| Facades | Procedural arched windows, pilasters, floor bands, parapets, finials, porticos and signs, driven by `data/appearance.json` (see [`APPEARANCE.md`](APPEARANCE.md)). |
-| Scenery | Trees, shrubs, lamps, gates and wetland from `data/generated/site-details.json`, built by `scripts/generate-site-details.mjs`. |
-| Extra tree cover | `src/world/foliage.ts` scatters further trees from a fixed seed, on open campus ground (solid in walk mode) and as woods outside. |
+| Facades | Procedural arched windows, concrete sunshades, pilasters, floor bands, plinths, parapets, finials, porticos, estimated doors and roof stair heads, driven by `data/appearance.json` (see [`APPEARANCE.md`](APPEARANCE.md)). |
+| Scenery | Lamps, gates and wetland from `data/generated/site-details.json`, built by `scripts/generate-site-details.mjs`. |
+| Planting | `src/world/Vegetation.tsx`: site trees and shrubs, further trees from a fixed seed (`foliage.ts`), woods outside. Each has a cheap distant form; those near the walker or a close orbit view are swapped for trunks with limbs and leaf-card crowns, with flowering bushes and grass tufts. |
+| Streets | `src/world/Streets.tsx`: dashed centre line, raised yellow and black kerbs, a compound wall along the boundary with closed grille gates where roads meet it, benches and bins (`furniture.ts`, solid in walk mode). |
+| People | `src/world/people.ts`: one original rounded character with colour, hair and clothing variants (`personLook(index)`), drawn as instanced parts so a crowd costs ten draw calls and about 500 triangles a person. `createPeople(capacity, fine)`: crowds should leave `fine` off; the one student uses it. |
 | Surroundings | Unlabelled, non-selectable OpenStreetMap buildings, roads, water, green areas and railway from `data/generated/surroundings.json`, fading into the sky at the edge of the extract. |
-| Ground and roofs | A procedural patchwork texture and grain (`src/world/ground.ts`), kerbed roads, parapets, rooftop units and water tanks. |
-| Lighting | Warm morning, sunset and night (`day`, `dusk`, `night` in code). Lit windows and lamp glow at night, without a light per lamp. |
-| Walk mode | Original low-poly student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. Walking starts in front of the selected building, otherwise near the viewed spot. Trees that would block the camera are hidden. |
+| Ground and roofs | A procedural patchwork texture, grain, and canvas-drawn grass and asphalt detail (`src/world/ground.ts`, `textures.ts`), rooftop units and water tanks. |
+| Lighting | Warm morning, sunset and night (`day`, `dusk`, `night` in code). Lit windows and lamp glow at night, without a light per lamp. On high detail the sun shadow covers the whole campus from afar and narrows to 80 m around the viewer up close; low detail uses soft contact shade. |
+| Walk mode | Original rounded student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. Walking starts in front of the selected building, otherwise near the viewed spot. Trees that would block the camera are hidden. Benches, bins and trunks are solid; bushes, kerbs and grass are not. The boundary stops the walker at the wall and its gates. |
 | Camera | Orbit controls, fly-to the selected building, framing that stays clear of open panels. |
 | Diagnostics | `?debug` exposes camera, draw counts, mode and walk position for QA. |
 
@@ -47,7 +49,7 @@ Full list: [`DATA-PROVENANCE.md`](DATA-PROVENANCE.md).
 - **Mapped**: boundary, footprints and courtyards, roads, footways, park, grass and track outlines, two gates, wetland, and the surrounding footprints, roads, water, green areas and railway.
 - **Owner-supplied**: building numbers, available names, supplied floor counts.
 - **Photo-guided**: the look of buildings 13 and 20 (building 20 is an assumption about which block the photos show).
-- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, lamps, paving, field patchwork, rooftop units and tanks, heights of surrounding buildings (a uniform 5 m), floor heights, widths and colours.
+- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, flowers, grass tufts, lamps, kerbs, road markings, the compound wall and gate grilles, benches, bins, doors, sunshades, stair heads, paving, field patchwork, rooftop units and tanks, heights of surrounding buildings (a uniform 5 m), floor heights, widths and colours.
 
 ## Current limits
 
