@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Lighting } from '../contracts'
 import type { Vec2 } from '../data/campus'
 import { surroundings, type SurroundingRoadClass } from '../data/surroundings'
-import { SKY } from './Atmosphere'
+import { SKY } from './skyPresets'
 import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
 import { landTexture, landUv } from './ground'
 import { useDisposable } from './resources'
@@ -160,7 +160,7 @@ export function Surroundings({ boundary, lighting }: { boundary: Vec2[]; lightin
 
   useEffect(() => {
     // The shader mixes after colour-space conversion, so the uniform is given in sRGB.
-    sky.value.set(SKY[lighting]).convertLinearToSRGB()
+    sky.value.set(SKY[lighting].horizon).convertLinearToSRGB()
     invalidate()
   }, [invalidate, lighting, sky])
 

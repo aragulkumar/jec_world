@@ -12,6 +12,27 @@ Updated: 2026-12-25
 - Open: floors for Block 4 (photo shows G+3, data says 3); 8 buildings have no name; no landmarks supplied; written permission for the college logo not recorded.
 - Not tested: a real phone, and the photo gallery (no photos published).
 
+## In progress: moving campus and campus video (local commits only, nothing pushed since `1f64f19`)
+
+The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built in its own worktree, reviewed, merged to `main` and checked there with the data tests, a build and screenshots. The browser suite runs again on `main` when all parts are in.
+
+| Part | State |
+| --- | --- |
+| Walk here on phones, minimap and full map, sound (off until turned on) | Merged. Sound has not been listened to by a person. |
+| Driving: car, college bus, auto-rickshaw, motorbike, bicycle | Merged. Checked with keys and touch; 7 browser tests in `tests/e2e/drive.spec.ts`. |
+| 36 parked vehicles that can be driven | Merged |
+| 80 students walking, standing and sitting | Merged |
+| Main gate with sign and guard house | Merged |
+| Plaza: turf, dome, channel, globe tower, letters, flags | Merged; small corrections open |
+| Planting as in the video | Merged |
+| Building 9 (EC Department) as in the video | Merged; its back is not visible in the video and stays a guess |
+| Daylight like the video, sky with clouds, stars at night | Merged |
+| Sports grounds, avenue, pale concrete roads | Being built |
+| Other building fronts, Blue Building, University Building | Being built |
+| Traffic, opening flight, "Fly over" tour, pigeons | Being built |
+
+Not checked yet: a real phone, and the full browser suite on the merged result.
+
 The sections below are history.
 
 ## Phase overview

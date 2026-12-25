@@ -338,10 +338,10 @@ export function createPeople(capacity: number, detail: PeopleDetail): People {
         armR = -swing * 0.75
         y += Math.abs(Math.cos(at.phase)) * 0.045 * at.amount
       } else if (kind === 'sit') {
-        // On the ground, shins folded back.
-        hipL = hipR = -1.62
-        kneeL = kneeR = 2.4
-        armL = armR = -0.55
+        // On the ground with knees drawn up, arms resting forward on them.
+        hipL = hipR = -2.2
+        kneeL = kneeR = 2.6
+        armL = armR = -0.9
         y += 0.14 - HIP_Y * look.height
       } else if (kind === 'ride') {
         hipL = hipR = -1.4

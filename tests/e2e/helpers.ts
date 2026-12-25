@@ -29,8 +29,10 @@ export const PHONE: BrowserContextOptions = {
 }
 export const LANDSCAPE: BrowserContextOptions = { ...PHONE, viewport: { width: 844, height: 390 } }
 
-export function reportDir(phase: number): string {
-  const dir = fileURLToPath(new URL(`../../reports/visual-qa/phase-${phase}`, import.meta.url))
+/** A phase number, or the name of a later feature. */
+export function reportDir(phase: number | string): string {
+  const name = typeof phase === 'number' ? `phase-${phase}` : phase
+  const dir = fileURLToPath(new URL(`../../reports/visual-qa/${name}`, import.meta.url))
   mkdirSync(dir, { recursive: true })
   return dir
 }

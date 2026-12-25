@@ -3,50 +3,16 @@ import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { Lighting, Quality } from '../contracts'
 import { focusView } from './focus'
+import { Sky } from './Sky'
+import { SKY } from './skyPresets'
 
 /** Half-width of the area the sun shadow covers: the whole campus, or the close view. */
 const WIDE_M = 620
 const CLOSE_M = 80
 
-const PRESETS: Record<
-  Lighting,
-  { sky: string; hemiSky: string; hemiGround: string; hemi: number; sun: string; sunIntensity: number; sunPosition: [number, number, number] }
-> = {
-  // Low, warm morning sun: long shadows and golden walls.
-  day: {
-    sky: '#d9e0dc',
-    hemiSky: '#e8edf6',
-    hemiGround: '#b7a686',
-    hemi: 1.25,
-    sun: '#ffdca6',
-    sunIntensity: 2.7,
-    sunPosition: [520, 290, 250],
-  },
-  dusk: {
-    sky: '#e5ab84',
-    hemiSky: '#d8bccb',
-    hemiGround: '#7a6c60',
-    hemi: 1.3,
-    sun: '#ff9a55',
-    sunIntensity: 2.3,
-    sunPosition: [-620, 220, 180],
-  },
-  night: {
-    sky: '#0d1830',
-    hemiSky: '#6f86bd',
-    hemiGround: '#1c2230',
-    hemi: 1.2,
-    sun: '#93aee6',
-    sunIntensity: 0.45,
-    sunPosition: [260, 520, -200],
-  },
-}
-
-export const SKY: Record<Lighting, string> = { day: PRESETS.day.sky, dusk: PRESETS.dusk.sky, night: PRESETS.night.sky }
-
 export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality: Quality }) {
   const invalidate = useThree((state) => state.invalidate)
-  const preset = PRESETS[lighting]
+  const preset = SKY[lighting]
   const sun = useRef<THREE.DirectionalLight>(null)
 
   const fitted = useRef('')
@@ -83,12 +49,13 @@ export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality:
 
   return (
     <>
-      <color attach="background" args={[preset.sky]} />
+      <color attach="background" args={[preset.horizon]} />
+      <Sky lighting={lighting} />
       <hemisphereLight args={[preset.hemiSky, preset.hemiGround, preset.hemi]} />
       {/* Soft fill from the opposite side so shaded white facades still read as white. */}
       <directionalLight
         position={[-preset.sunPosition[0], preset.sunPosition[1] * 0.6, -preset.sunPosition[2]]}
-        intensity={preset.sunIntensity * 0.42}
+        intensity={preset.sunIntensity * preset.fill}
         color={preset.hemiSky}
       />
       <directionalLight
