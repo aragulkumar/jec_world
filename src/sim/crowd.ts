@@ -13,6 +13,8 @@ const RADIUS = 0.25
 const SPACING = 0.55
 /** Radians of stride per metre walked: one full cycle every 1.4 m. */
 const STRIDE = (Math.PI * 2) / 1.4
+/** Plaza walks draw more people per metre than the pavement beside a road. */
+const FOOT_DRAW = 4
 
 export interface CrowdPerson {
   x: number
@@ -37,6 +39,8 @@ interface Path {
   zs: number[]
   at: number[]
   length: number
+  /** how likely a walker is to start here */
+  weight: number
   next: Path[]
   reverse: Path | null
 }
@@ -63,7 +67,7 @@ function buildPaths(life: LifeData, obstacles: Obstacles): Path[] {
     // Just off the carriageway, on the left of the direction of travel.
     const offset = edge.use === 'vehicle' ? edge.widthM / 2 + 0.5 : 0.35
     const make = (points: [number, number][]): Path => {
-      const path: Path = { xs: [], zs: [], at: [], length: 0, next: [], reverse: null }
+      const path: Path = { xs: [], zs: [], at: [], length: 0, weight: 0, next: [], reverse: null }
       for (let i = 1; i < points.length; i += 1) {
         const [ax, az] = points[i - 1]
         const [bx, bz] = points[i]
@@ -85,6 +89,7 @@ function buildPaths(life: LifeData, obstacles: Obstacles): Path[] {
           path.at.push(path.length)
         }
       }
+      path.weight = path.length * (edge.use === 'foot' ? FOOT_DRAW : 1)
       return path
     }
     const forward = make(edge.points)
@@ -126,14 +131,14 @@ export function createCrowd(
   const random = createRandom(seed)
   const obstacles = createObstacles(world)
   const paths = buildPaths(life, obstacles)
-  const total = paths.reduce((sum, path) => sum + path.length, 0)
+  const total = paths.reduce((sum, path) => sum + path.weight, 0)
   const target = { x: 0, z: 0 }
   const agents: Agent[] = []
   let carry = 0
 
   const anyPath = () => {
     let at = random() * total
-    for (const path of paths) if ((at -= path.length) <= 0) return path
+    for (const path of paths) if ((at -= path.weight) <= 0) return path
     return paths[paths.length - 1]
   }
   const agent = (x: number, z: number, heading: number, pose: CrowdPerson['pose']): Agent => ({
