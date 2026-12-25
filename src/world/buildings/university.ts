@@ -24,15 +24,15 @@ const LETTERS = { from: 95.5, to: 117, heightM: 1.45 }
 /** Openings of the white walls come in groups of three between flat piers. */
 const GROUP_M = 4.8
 
-const GOLD: Finish = { color: '#d9b878' }
+const GOLD: Finish = { color: '#d9b878', surface: 'metal' }
 const PEACH: Finish = { color: '#ecc7b2', wear: 0.25 }
-const CONCRETE: Finish = { color: '#a5a19b', wear: 0.35 }
-const DARK: Finish = { color: '#191b1d' }
-const GREEN: Finish = { color: '#143d2b' }
-const PLAIN_WHITE: Finish = { color: '#fbfbf9' }
+const CONCRETE: Finish = { color: '#a5a19b', wear: 0.35, surface: 'concrete' }
+const DARK: Finish = { color: '#191b1d', surface: 'metal' }
+const GREEN: Finish = { color: '#143d2b', surface: 'metal' }
+const PLAIN_WHITE: Finish = { color: '#fbfbf9', surface: 'metal' }
 const COLUMN: Finish = { color: '#f4f3f0' }
-const GLAZING: Finish = { color: '#6c8586' }
-const BOARD: Finish = { color: '#7fb4c0' }
+const GLAZING: Finish = { color: '#6c8586', surface: 'metal' }
+const BOARD: Finish = { color: '#7fb4c0', surface: 'metal' }
 
 export function buildUniversity(id: string, polygons: MultiPolygon, style: FacadeStyle, parts: Parts, fine: boolean) {
   const { solid, obstacles, signs } = parts
@@ -42,7 +42,7 @@ export function buildUniversity(id: string, polygons: MultiPolygon, style: Facad
   const [outer, court] = polygons[0]
   const pink: Finish = { color: style.wall, wear: 0.05 }
   const white: Finish = { color: style.side ?? style.wall, wear: 0.1 }
-  const roof: Finish = { color: style.roof, wear: 0.45 }
+  const roof: Finish = { color: style.roof, wear: 0.45, surface: 'roof' }
 
   // East front.
   const south = SLOT.from + SLOT.south * SLOT.bay
@@ -119,7 +119,7 @@ export function buildUniversity(id: string, polygons: MultiPolygon, style: Facad
     solid.wall(front, from, p0, glassY, topY, GLAZING, glass, depth)
     solid.wall(front, p1, to, glassY, topY, GLAZING, { ...glass, from: p1 }, depth)
     solid.box(front, [from, to], [underY, glassY], [0, depth + 0.15], COLUMN, { bottom: true, top: false })
-    solid.box(front, [from, to], [topY, topY + 0.12], [0, depth + 0.1], { color: '#94908a', wear: 0.5 })
+    solid.box(front, [from, to], [topY, topY + 0.12], [0, depth + 0.1], { color: '#94908a', wear: 0.5, surface: 'roof' })
     // Bare concrete floors at both ends.
     const sides: Frame[] = [frameBetween(onWall(front, from, 0), onWall(front, from, depth)), frameBetween(onWall(front, to, depth), onWall(front, to, 0))]
     for (const frame of sides) {

@@ -4,14 +4,15 @@
  *   node scripts/qa/audit.mjs --out reports/visual-qa/realism/after
  *   node scripts/qa/audit.mjs --dist /path/to/old/dist --out reports/visual-qa/realism/before
  *
- * Options: --dist <folder> (dist), --gpu gl|vulkan|swiftshader (gl), --only 04,07, --low, --png.
+ * Options: --dist <folder> (dist), --gpu gl|vulkan|swiftshader (gl), --only 04,07, --low, --png,
+ * --pages <count> (4): how many pages take pictures at the same time.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DESKTOP, frames, launch, openCampus, options, PHONE, serve, setLight } from './browser.mjs'
 import { AUDIT_VIEWS } from './views.mjs'
 
-const { dist = 'dist', out = 'test-results/audit', gpu = 'gl', only, low, png } = options()
+const { dist = 'dist', out = 'test-results/audit', gpu = 'gl', only, low, png, pages = 4 } = options()
 mkdirSync(out, { recursive: true })
 const wanted = only ? String(only).split(',') : null
 const views = AUDIT_VIEWS.filter((view) => !wanted || wanted.some((prefix) => view.name.startsWith(prefix)))
@@ -50,11 +51,12 @@ async function capture(group, device) {
   await context.close()
 }
 
+/** Deals the views out in turn, so that every page gets a share of the slow ones. */
+const desktop = views.filter((view) => !view.phone)
+const hands = Array.from({ length: Math.max(1, Number(pages) - 1) }, (_, hand) => desktop.filter((_, index) => index % Math.max(1, Number(pages) - 1) === hand))
+
 try {
-  await Promise.all([
-    capture(views.filter((view) => !view.phone), DESKTOP),
-    capture(views.filter((view) => view.phone), PHONE),
-  ])
+  await Promise.all([...hands.map((group) => capture(group, DESKTOP)), capture(views.filter((view) => view.phone), PHONE)])
 } finally {
   await browser.close()
   server.close()

@@ -2,11 +2,13 @@
 import type { LandmarkStructure } from '../../contracts'
 import { localX } from './layout'
 import { addLettering } from './letters'
+import type { Finish } from '../materials/kinds'
 import type { Mesher } from './mesher'
 
-const STONE = '#464a4e'
-const TREAD = '#5c6165'
-const RED = '#c4291c'
+/** Dark polished stone, paler where it is walked on (k_016.8). */
+const STONE: Finish = { color: '#4d5154', surface: 'stone', wear: 0.5 }
+const TREAD: Finish = { color: '#74797b', surface: 'stone', wear: 0.45 }
+const RED: Finish = { color: '#c4291c', surface: 'paint', wear: 0.2 }
 
 /** Height of the platform under a point, or the ground. */
 export function floorUnder(structures: LandmarkStructure[], x: number, z: number): number {
@@ -32,7 +34,7 @@ export function buildPlatform(item: LandmarkStructure, mesher: Mesher) {
   })
 }
 
-export function buildLetterSign(item: LandmarkStructure, glow: Mesher, foot: number) {
+export function buildLetterSign(item: LandmarkStructure, glow: Mesher, foot: number, detail: boolean) {
   glow.at(item.x, item.z, item.heading, () => {
     addLettering(glow, item.text ?? '', {
       widthM: item.widthM,
@@ -40,7 +42,8 @@ export function buildLetterSign(item: LandmarkStructure, glow: Mesher, foot: num
       depthM: item.depthM,
       foot,
       back: -item.depthM / 2,
-      color: RED,
+      look: RED,
+      bevel: detail,
     })
   })
 }

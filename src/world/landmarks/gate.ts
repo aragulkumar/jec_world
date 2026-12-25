@@ -1,21 +1,23 @@
 /** The main gate: ribbed white pillars, a flat beam, the name in red letters and open iron leaves. */
-import * as THREE from 'three'
 import type { LandmarkStructure } from '../../contracts'
 import type { Vec2 } from '../../data/campus'
 import { gateLayout, type GateLeaf } from './layout'
 import { addLettering } from './letters'
+import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
 
-const WHITE = '#e8e6de'
-const TRIM = '#f2f0e8'
-const FRAME = '#bdbab1'
-const DOOR = '#2b2a28'
-const IRON = '#1c1c20'
-const GOLD = '#c99a2e'
-const RED = '#c4291c'
-const STEP = '#8d8a82'
-const POT = '#a95831'
-const LEAF = '#3f6d2b'
+/** The pillars are clad in ribbed white sheet, the beam is plastered (k_001.8, k_055.0). */
+const CLADDING: Finish = { color: '#e4e4e0', surface: 'metal', wear: 0.6 }
+const BEAM: Finish = { color: '#e8e6de', wear: 0.5 }
+const TRIM: Finish = { color: '#f2f0e8', wear: 0.45 }
+const FRAME: Finish = { color: '#bdbab1', surface: 'metal', wear: 0.4 }
+const DOOR: Finish = { color: '#2b2a28', surface: 'paint', wear: 0.3 }
+const IRON: Finish = { color: '#26262a', surface: 'paint', wear: 0.4 }
+const GOLD: Finish = { color: '#d2a23a', surface: 'steel', wear: 0.2 }
+const RED: Finish = { color: '#c4291c', surface: 'paint', wear: 0.3 }
+const STEP: Finish = { color: '#8d8a82', surface: 'concrete', wear: 0.5 }
+const POT: Finish = { color: '#a95831', wear: 0.4 }
+const LEAF: Finish = { color: '#3f6d2b', surface: 'leaf' }
 
 /** A wall face folded into narrow vertical ribs. */
 function ribbed(mesher: Mesher, from: Vec2, to: Vec2, out: Vec2, height: number, pitch: number) {
@@ -28,7 +30,7 @@ function ribbed(mesher: Mesher, from: Vec2, to: Vec2, out: Vec2, height: number,
   for (let tooth = 0; tooth < teeth; tooth += 1) {
     const fold = [at(tooth, 0), at(tooth + 0.5, 0.055), at(tooth + 1, 0)]
     for (const [a, b] of [fold.slice(0, 2), fold.slice(1)]) {
-      mesher.face([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], height, b[1]], [a[0], height, a[1]], [out[0], 0, out[1]], WHITE)
+      mesher.face([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], height, b[1]], [a[0], height, a[1]], [out[0], 0, out[1]], CLADDING, [-1, 0, -1, 0])
     }
   }
 }
@@ -38,9 +40,10 @@ function door(mesher: Mesher, x: number, z: number, sill: number) {
   mesher.box(x - 0.7, x + 0.7, sill + 2.2, sill + 2.36, z, z + 0.12, FRAME, true)
 }
 
-function planter(mesher: Mesher, x: number, y: number, z: number, bush: THREE.BufferGeometry) {
-  mesher.cylinder(x, z, y, y + 0.42, 0.18, 0.27, 6, POT)
-  mesher.add(bush, x, y + 0.66, z, LEAF)
+function planter(mesher: Mesher, x: number, y: number, z: number, detail: boolean) {
+  mesher.lathe(x, z, [[0.18, y], [0.25, y + 0.36], [0.29, y + 0.36], [0.29, y + 0.42], [0.22, y + 0.42]], detail ? 14 : 6, POT)
+  const bush = [[0.2, 0.36], [0.33, 0.52], [0.36, 0.72], [0.24, 0.94], [0, 1.02]]
+  mesher.lathe(x, z, bush.map(([r, up]) => [r, y + up] as const), detail ? 10 : 5, LEAF, true)
 }
 
 function leaf(mesher: Mesher, { hinge, along, length }: GateLeaf, detail: boolean) {
@@ -53,14 +56,14 @@ function leaf(mesher: Mesher, { hinge, along, length }: GateLeaf, detail: boolea
   const top = (t: number) => 4.15 + 0.65 * Math.sin((t / length) * (Math.PI / 2))
   mesher.bar(at(0.07, 0), at(0.07, top(0) + 0.18), 0.16, IRON)
   mesher.bar(at(length, 0.08), at(length, top(length) + 0.12), 0.12, IRON)
-  for (const [height, thick, color] of [
+  for (const [height, thick, look] of [
     [0.25, 0.1, IRON],
     [1.45, 0.09, IRON],
     [1.62, 0.13, GOLD],
     [1.8, 0.09, IRON],
     [3.55, 0.09, IRON],
   ] as const) {
-    mesher.bar(at(0, height), at(length, height), thick, color)
+    mesher.bar(at(0, height), at(length, height), thick, look)
   }
   const spans = 5
   for (let span = 0; span < spans; span += 1) {
@@ -109,7 +112,6 @@ export function buildGate(gate: LandmarkStructure, solid: Mesher, glow: Mesher, 
   const front = gate.depthM / 2
   const letterHeight = gate.heightM * 0.25
   const lettersWide = gate.widthM * 0.43
-  const bush = new THREE.IcosahedronGeometry(0.34, 0)
 
   solid.at(gate.x, gate.z, gate.heading, () => {
     const pitch = detail ? 0.32 : 0.55
@@ -119,7 +121,7 @@ export function buildGate(gate: LandmarkStructure, solid: Mesher, glow: Mesher, 
       ribbed(solid, [x0, -front], [x0, front], [-1, 0], clear, pitch)
       ribbed(solid, [x1, front], [x1, -front], [1, 0], clear, pitch)
     }
-    solid.box(-half - 0.45, half + 0.45, clear, gate.heightM - 0.16, -front - 0.2, front + 0.2, WHITE, true)
+    solid.box(-half - 0.45, half + 0.45, clear, gate.heightM - 0.16, -front - 0.2, front + 0.2, BEAM, true)
     solid.box(-half - 0.6, half + 0.6, gate.heightM - 0.16, gate.heightM, -front - 0.35, front + 0.35, TRIM, true)
 
     // Small lamps along the beam, under the letters.
@@ -139,8 +141,8 @@ export function buildGate(gate: LandmarkStructure, solid: Mesher, glow: Mesher, 
       solid.box(porch - wide, porch + wide, step * 0.15, (step + 1) * 0.15, front, front + 1.25 - step * 0.4, STEP)
     }
     for (const side of [-1, 1]) {
-      planter(solid, porch + side * 1.05, 0.3, front + 0.62, bush)
-      planter(solid, porch + side * 1.78, 0, front + 0.75, bush)
+      planter(solid, porch + side * 1.05, 0.3, front + 0.62, detail)
+      planter(solid, porch + side * 1.78, 0, front + 0.75, detail)
     }
 
     for (const each of leaves) leaf(solid, each, detail)
@@ -153,8 +155,8 @@ export function buildGate(gate: LandmarkStructure, solid: Mesher, glow: Mesher, 
       depthM: 0.36,
       foot: gate.heightM,
       back: front - 0.42,
-      color: RED,
+      look: RED,
+      bevel: detail,
     })
   })
-  bush.dispose()
 }

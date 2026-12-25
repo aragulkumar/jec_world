@@ -8,18 +8,22 @@ import type { LandmarkLine } from '../../contracts'
 import type { Vec2 } from '../../data/campus'
 import { landmarks, medianPalms } from '../../data/landmarks'
 import { noise } from '../foliage'
+import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
 
+const leaf = (color: string): Finish => ({ color, surface: 'leaf' })
+
 const GRASS = '#57853a'
-const TRUNK = '#b6ae9c'
-const SHAFT = '#739a44'
-const FRONDS = ['#4b7a2c', '#5d8f35', '#6d9c3c']
+const TRUNK: Finish = { color: '#b6ae9c', surface: 'wood', wear: 0.4 }
+const SHAFT: Finish = { color: '#739a44', surface: 'paint' }
+const FRONDS = ['#4b7a2c', '#5d8f35', '#6d9c3c'].map(leaf)
 /** Undersides are lit only by the ground, so they are painted lighter to stay green. */
-const UNDERSIDE = '#a9cf62'
-const WALL = '#e8e6de'
-const POST = '#34373b'
-const VERGE_KERB = '#b4b1a9'
-const WILD = ['#4f7a30', '#618a34', '#3f6a2a', '#759a3c']
+const UNDERSIDE = leaf('#a9cf62')
+const WALL: Finish = { color: '#e8e6de', wear: 0.55 }
+const POST: Finish = { color: '#3c3f43', wear: 0.4 }
+const VERGE_KERB: Finish = { color: '#b4b1a9', surface: 'concrete', wear: 0.5 }
+const STRIPES: Finish = { color: '#ffffff', surface: 'concrete', wear: 0.45 }
+const WILD = ['#4f7a30', '#618a34', '#3f6a2a', '#759a3c'].map(leaf)
 const VERGE_KERB_M = 0.22
 
 const KERB_M = 0.26
@@ -75,16 +79,16 @@ function kerb(kerbs: Mesher, a: Vec2, b: Vec2, top: number) {
   const u = length / KERB_REPEAT_M
   const uv = [[0, 0], [u, 0], [u, 1], [0, 1]] as [[number, number], [number, number], [number, number], [number, number]]
   const at = (p: Vec2, side: number, y: number): Point => [p[0] + nx * side, y, p[1] + nz * side]
-  kerbs.quad(at(a, 1, top), at(b, 1, top), at(b, -1, top), at(a, -1, top), '#ffffff', uv)
-  kerbs.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, top), at(a, 1, top), '#ffffff', uv)
-  kerbs.quad(at(b, -1, 0), at(a, -1, 0), at(a, -1, top), at(b, -1, top), '#ffffff', [uv[1], uv[0], uv[3], uv[2]])
+  kerbs.quad(at(a, 1, top), at(b, 1, top), at(b, -1, top), at(a, -1, top), STRIPES, uv, [1, 1, 1, 1])
+  kerbs.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, top), at(a, 1, top), STRIPES, uv, [-1, 1, 1, 1])
+  kerbs.quad(at(b, -1, 0), at(a, -1, 0), at(a, -1, top), at(b, -1, top), STRIPES, [uv[1], uv[0], uv[3], uv[2]], [-1, 1, 1, 1])
 }
 
 /** A tall pale palm with a green crown shaft and arching fronds. */
 function royalPalm(solid: Mesher, x: number, z: number, scale: number, turn: number, detail: boolean) {
   const trunk: Vec2[] = detail ? [[0.2, 0], [0.27, 1.5], [0.19, 3.8], [0.15, 5.2]] : [[0.24, 0], [0.15, 5.2]]
-  solid.lathe(x, z, trunk.map(([r, y]): Vec2 => [r * scale, y * scale]), detail ? 6 : 4, TRUNK)
-  solid.cylinder(x, z, 5.2 * scale, 6.3 * scale, 0.17 * scale, 0.09 * scale, detail ? 6 : 4, SHAFT, false)
+  solid.lathe(x, z, trunk.map(([r, y]): Vec2 => [r * scale, y * scale]), detail ? 8 : 4, TRUNK)
+  solid.cylinder(x, z, 5.2 * scale, 6.3 * scale, 0.17 * scale, 0.09 * scale, detail ? 8 : 4, SHAFT, false)
   const fronds = detail ? 11 : 9
   for (let frond = 0; frond < fronds; frond += 1) {
     const angle = turn + (frond / fronds) * Math.PI * 2
@@ -165,9 +169,7 @@ export function buildAvenue(solid: Mesher, ground: Mesher, kerbs: Mesher, detail
       const [size, out] = [0.55 + noise(bush, 1, 71) * 0.8, 0.5 + noise(bush, 2, 71) * 1.3]
       const [x, z] = [a[0] + along[0] * u + aside[0] * out, a[1] + along[1] * u + aside[1] * out]
       const profile: Vec2[] = detail ? [[0.55, 0], [0.85, 0.55], [0.5, 1.15], [0, 1.4]] : [[0.6, 0], [0.82, 0.7], [0, 1.4]]
-      solid.dome([x, 0.5 * size, z], 0.85 * size, 0.9 * size, () =>
-        solid.lathe(x, z, profile.map(([r, y]): Vec2 => [r * size, y * size]), detail ? 6 : 4, WILD[bush % WILD.length]),
-      )
+      solid.lathe(x, z, profile.map(([r, y]): Vec2 => [r * size, y * size]), detail ? 8 : 4, WILD[bush % WILD.length], true)
       bush += 1
     }
   })

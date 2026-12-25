@@ -44,13 +44,12 @@ export function blendedGround(ground: Mesher, area: Plot, cells: number, y: numb
     const east = (column / cells - 0.5) * area.wide
     const north = (row / cells - 0.5) * area.tall
     const [x, z] = area.at(east, north)
-    return { at: [x, y, z] as Point, color: colorAt(east, north) }
+    return { at: [x, y, z] as Point, look: colorAt(east, north) }
   }
   for (let column = 0; column < cells; column += 1) {
     for (let row = 0; row < cells; row += 1) {
       const [a, b, c, d] = [corner(column, row), corner(column + 1, row), corner(column + 1, row + 1), corner(column, row + 1)]
-      // West to east, then north: counter-clockwise seen from above.
-      for (const vertex of [a, b, c, a, c, d]) ground.point(vertex.at, vertex.color)
+      ground.blended([a, b, c, d], [0, 1, 0])
     }
   }
 }

@@ -15,13 +15,13 @@ const ROOF_Y = 8.25
 const BAND = [4.85, 8.05] as const
 const SHOP = [1.1, 4.1] as const
 
-const TEAL: Finish = { color: '#3d6b6e' }
-const DARK: Finish = { color: '#1c2226' }
-const MULLION: Finish = { color: '#25303a' }
+const TEAL: Finish = { color: '#3d6b6e', surface: 'metal' }
+const DARK: Finish = { color: '#1c2226', surface: 'metal' }
+const MULLION: Finish = { color: '#25303a', surface: 'metal' }
 const WHITE: Finish = { color: '#eef0ef', wear: 0.06 }
 const TURF: Finish = { color: '#2f6136' }
-const STEP: Finish = { color: '#a7a49d', wear: 0.2 }
-const AWNING: Finish = { color: '#86b3b4', wear: 0.1 }
+const STEP: Finish = { color: '#a7a49d', wear: 0.2, surface: 'stone' }
+const AWNING: Finish = { color: '#86b3b4', wear: 0.1, surface: 'metal' }
 const POSTERS = ['#a8323a', '#c1542f', '#d3b23f', '#2f4f45', '#3c5a94', '#dc9a35']
 
 export function buildGlasshouse(part: 'shops' | 'annex', polygons: MultiPolygon, style: FacadeStyle, parts: Parts) {
@@ -38,7 +38,7 @@ export function buildGlasshouse(part: 'shops' | 'annex', polygons: MultiPolygon,
   if (part === 'shops') shops()
   else annex()
 
-  solid.roof(polygons[0], ROOF_Y, { color: style.roof, wear: 0.5 })
+  solid.roof(polygons[0], ROOF_Y, { color: style.roof, wear: 0.5, surface: 'roof' })
   for (const edge of ringEdges(polygons[0][0], false)) {
     const frame = frameOf(edge)
     parapet(solid, frame, 0, frame.length, ROOF_Y, TOP_Y, panels, panels)

@@ -1,13 +1,14 @@
 /** The tall tapered obelisk, tiled pale blue, carrying a globe of bent wire. */
 import type { LandmarkStructure } from '../../contracts'
+import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
 
-const TILE = '#a3c3d0'
-const GROUT = '#5f7d8b'
-const PLINTH = '#54535a'
-const COLLAR = '#2f353a'
-const STEEL = '#8d959d'
-const GOLD = '#c99a2e'
+const TILE: Finish = { color: '#a3c3d0', surface: 'tile', wear: 0.2 }
+const GROUT: Finish = { color: '#5f7d8b', surface: 'concrete' }
+const PLINTH: Finish = { color: '#6d6c70', surface: 'stone', wear: 0.4 }
+const COLLAR: Finish = { color: '#2f353a', surface: 'paint', wear: 0.2 }
+const STEEL: Finish = { color: '#a4abb2', surface: 'steel', wear: 0.2 }
+const GOLD: Finish = { color: '#d2a23a', surface: 'steel' }
 
 export function buildObelisk(item: LandmarkStructure, mesher: Mesher, detail: boolean) {
   const radius = (item.globeM ?? item.widthM * 0.7) / 2
@@ -25,7 +26,7 @@ export function buildObelisk(item: LandmarkStructure, mesher: Mesher, detail: bo
       const on = (s: number, y: number, d: number): Point =>
         side === 0 ? [s, y, d] : side === 1 ? [d, y, -s] : side === 2 ? [-s, y, -d] : [-d, y, s]
       const out = on(0, 0.2, 1)
-      mesher.face(on(-base, foot, base), on(base, foot, base), on(crown, head, crown), on(-crown, head, crown), out, TILE)
+      mesher.face(on(-base, foot, base), on(base, foot, base), on(crown, head, crown), on(-crown, head, crown), out, TILE, [-1, 1, 1, 1])
       for (let y = foot + 1.3; y < head - 0.4; y += detail ? 1.3 : 2.6) {
         const [a, b] = [half(y), half(y + 0.07)]
         mesher.face(on(-a, y, a + 0.012), on(a, y, a + 0.012), on(b, y + 0.07, b + 0.012), on(-b, y + 0.07, b + 0.012), out, GROUT)
@@ -38,9 +39,9 @@ export function buildObelisk(item: LandmarkStructure, mesher: Mesher, detail: bo
     // Meridians and parallels of the globe.
     const meridians = detail ? 4 : 3
     const steps = detail ? 14 : 10
-    const ring = (point: (angle: number) => Point, color: string, thick: number) => {
+    const ring = (point: (angle: number) => Point, finish: Finish, thick: number) => {
       for (let step = 0; step < steps; step += 1) {
-        mesher.bar(point((step / steps) * Math.PI * 2), point(((step + 1) / steps) * Math.PI * 2), thick, color)
+        mesher.bar(point((step / steps) * Math.PI * 2), point(((step + 1) / steps) * Math.PI * 2), thick, finish)
       }
     }
     for (let index = 0; index < meridians; index += 1) {

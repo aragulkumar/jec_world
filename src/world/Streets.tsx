@@ -1,10 +1,10 @@
 /** Compound wall, benches and bins. Placement is estimated. The roads are plain, unmarked concrete. */
 import { useMemo } from 'react'
-import * as THREE from 'three'
 import type { Quality } from '../contracts'
 import type { Structure, CampusData } from '../data/campus'
 import { roadFurniture, type Placement } from './furniture'
 import { Instances } from './Instances'
+import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
 import { benchGeometry, binGeometry, wallGeometry } from './streetGeometry'
 
@@ -14,10 +14,10 @@ export function Streets({ campus, buildings, quality }: { campus: CampusData; bu
   const resources = useDisposable(
     useMemo(
       () => ({
-        wall: wallGeometry(campus, quality === 'high' ? 5 : 9),
-        bench: benchGeometry(),
-        bin: binGeometry(),
-        painted: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+        wall: wallGeometry(campus, quality === 'high'),
+        bench: benchGeometry(quality === 'high'),
+        bin: binGeometry(quality === 'high'),
+        painted: surfaceMaterial({ vertexColors: true }, { panel: true }),
       }),
       [campus, quality],
     ),

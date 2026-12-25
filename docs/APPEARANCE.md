@@ -27,6 +27,8 @@ The photos are private references in `references/private/` (git-ignored, never p
 
 The porch is its own field on purpose: `portico` also clears a wide forecourt of trees in the generated site details, and in the video trees stand close to these porches.
 
+How strongly rain and dirt show (`wear`, 0 fresh to 0.9 streaked) is set per part of each model in `src/world/buildings/`; an end wall can bring its own in the data. It is read by eye. The older style fields `glass`, `arched`, `pilasters` and `finials` are still checked but no longer drawn from: each model decides these itself (`arcade.finials` for the roof turrets).
+
 ### Assumptions to confirm with the owner
 
 - The "main block" photos show building **20**. Nothing in the photos or OSM states this.

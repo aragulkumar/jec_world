@@ -13,6 +13,7 @@ import { Landmarks } from './landmarks/Landmarks'
 import { Driver } from './life/Driver'
 import { Life } from './life/Life'
 import { createLifeStore } from './life/store'
+import { SurfaceMaps } from './materials/SurfaceMaps'
 import { Pigeons } from './motion/Pigeons'
 import { Picker } from './Picker'
 import { Scenery } from './Scenery'
@@ -38,6 +39,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
   const selected = buildings.find((building) => building.id === selectedId)
   return (
     <>
+      <SurfaceMaps quality={quality} />
       <Atmosphere lighting={lighting} quality={quality} />
       <Surroundings boundary={campus.boundary} lighting={lighting} />
       <GroundLayers campus={campus} />

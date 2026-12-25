@@ -46,6 +46,10 @@ Low detail meets the phone targets (< 100 draw calls, < 150,000 triangles). High
 
 Low detail meets the phone targets (< 100 draw calls, < 150,000 triangles). These figures replace the Phase 3 measurements above.
 
+## Realism programme
+
+Measured with `pnpm qa:bench` before the programme and after each phase; the tables are in [`REALISM.md`](REALISM.md). The phone limits (150,000 triangles, 110 draw calls) stay and are checked by `tests/e2e/budget.spec.ts`.
+
 ## Targets
 
 | Area | Target | Phase | Status |

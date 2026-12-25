@@ -4,12 +4,13 @@
  * The college flag is drawn plain with a round gold disc, not with the college's emblem.
  */
 import type { LandmarkStructure } from '../../contracts'
+import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
 import { WIND } from './motionShaders'
 
-const POLE = '#e6e7e4'
-const COLLAR = '#3a3d42'
-const KNOB = '#c99a2e'
+const POLE: Finish = { color: '#e6e7e4', surface: 'paint', wear: 0.2 }
+const COLLAR: Finish = { color: '#3a3d42', surface: 'paint', wear: 0.3 }
+const KNOB: Finish = { color: '#d2a23a', surface: 'steel' }
 
 const SAFFRON = '#f28a20'
 const WHITE = '#f4f4f0'
@@ -36,23 +37,15 @@ export function buildFlag(item: LandmarkStructure, solid: Mesher, cloth: Mesher,
     top - v * tall - u * u * tall * 0.34,
     item.z + dz * (thick + u * wide) + dx * off,
   ]
-  const tri = (corners: [number, number][], color: string, off = 0) => {
-    // One triangle at a time, so that each vertex gets its own place along the fly.
-    for (const [u, v] of corners) {
-      cloth.motion = [u, phase, ripple]
-      cloth.point(at(u, v, off), color)
-    }
-  }
-  const quad = (u0: number, u1: number, v0: number, v1: number, color: string, off = 0) => {
-    tri([[u0, v1], [u1, v1], [u1, v0]], color, off)
-    tri([[u0, v1], [u1, v0], [u0, v0]], color, off)
-  }
+  /** A piece of cloth; each corner carries its own place along the fly. */
+  const piece = (corners: [number, number][], look: string, off = 0) =>
+    cloth.blended(corners.map(([u, v]) => ({ at: at(u, v, off), look, motion: [u, phase, ripple] })), [-dz, 0, dx])
 
   const columns = detail ? 14 : 8
   const bands = item.flag === 'india' ? [SAFFRON, WHITE, GREEN] : [DARK, DARK, DARK]
   for (let column = 0; column < columns; column += 1) {
     const [u0, u1] = [column / columns, (column + 1) / columns]
-    bands.forEach((color, band) => quad(u0, u1, band / 3, (band + 1) / 3, color))
+    bands.forEach((color, band) => piece([[u0, (band + 1) / 3], [u1, (band + 1) / 3], [u1, band / 3], [u0, band / 3]], color))
   }
 
   // India's wheel, or the plain gold disc, on both faces.
@@ -64,13 +57,11 @@ export function buildFlag(item: LandmarkStructure, solid: Mesher, cloth: Mesher,
     for (let side = 0; side < sides; side += 1) {
       const [a, b] = [(side / sides) * Math.PI * 2, ((side + 1) / sides) * Math.PI * 2]
       if (!india) {
-        tri([[0.5, 0.5], ring(a, radius), ring(b, radius)], EMBLEM, off)
+        piece([[0.5, 0.5], ring(a, radius), ring(b, radius)], EMBLEM, off)
         continue
       }
-      tri([ring(a, radius), ring(b, radius), ring(b, radius * 0.72)], NAVY, off)
-      tri([ring(a, radius), ring(b, radius * 0.72), ring(a, radius * 0.72)], NAVY, off)
-      if (side % 2 === 0) tri([[0.5, 0.5], ring(a - 0.07, radius * 0.75), ring(a + 0.07, radius * 0.75)], NAVY, off)
+      piece([ring(a, radius), ring(b, radius), ring(b, radius * 0.72), ring(a, radius * 0.72)], NAVY, off)
+      if (side % 2 === 0) piece([[0.5, 0.5], ring(a - 0.07, radius * 0.75), ring(a + 0.07, radius * 0.75)], NAVY, off)
     }
   }
-  cloth.motion = [0, 0, 0]
 }

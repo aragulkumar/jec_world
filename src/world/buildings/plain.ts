@@ -11,9 +11,9 @@ import type { Finish } from './solid'
 
 export type PlainModel = 'hostel' | 'hall' | 'block' | 'kiosk'
 
-const DARK: Finish = { color: '#2a2f31' }
-const SHADE: Finish = { color: '#a19c93', wear: 0.4 }
-const STAIN: Finish = { color: '#8f8a82', wear: 0.8 }
+const DARK: Finish = { color: '#2a2f31', surface: 'metal' }
+const SHADE: Finish = { color: '#a19c93', wear: 0.4, surface: 'concrete' }
+const STAIN: Finish = { color: '#8f8a82', wear: 0.8, surface: 'concrete' }
 
 /** Openings that divide a wall into whole bays of about `bay` metres. */
 const rows = (name: 'window' | 'smallPair' | 'hallArch', x0: number, x1: number, bay: number, level?: number) => {
@@ -21,21 +21,31 @@ const rows = (name: 'window' | 'smallPair' | 'hallArch', x0: number, x1: number,
   return { name, bay: width, from: x0, level }
 }
 
-export function buildPlain(model: PlainModel, polygons: MultiPolygon, style: FacadeStyle, parts: Parts, fine: boolean) {
+/** `model` is one of the above, or for a building without a recorded look just the height to draw it at. */
+export function buildPlain(model: PlainModel | number, polygons: MultiPolygon, style: FacadeStyle, parts: Parts, fine: boolean) {
   const { solid, obstacles } = parts
   const eastEdge = facingEdge(polygons, 'E')
   if (!eastEdge) return
   const east = frameOf(eastEdge)
   const wall: Finish = { color: style.wall, wear: 0.15 }
   const trim: Finish = { color: style.trim, wear: 0.2 }
-  const roof: Finish = { color: style.roof, wear: 0.7 }
+  const roof: Finish = { color: style.roof, wear: 0.7, surface: 'roof' }
   const outer = polygons[0].flatMap((ring, index) => ringEdges(ring, index > 0).map((edge) => ({ frame: frameOf(edge), court: index > 0 })))
   const facing = (frame: Frame, other: Frame) => frame.nx * other.nx + frame.nz * other.nz
 
   if (model === 'hostel') hostel()
   else if (model === 'hall') hall()
   else if (model === 'block') block()
-  else kiosk()
+  else if (model === 'kiosk') kiosk()
+  else boxed(model)
+
+  function boxed(top: number) {
+    solid.roof(polygons[0], top - 0.8, roof)
+    for (const { frame } of outer) {
+      solid.wall(frame, 0, frame.length, 0, top, wall, rows('window', 0, frame.length, 4.8))
+      parapet(solid, frame, 0, frame.length, top - 0.8, top, wall, trim)
+    }
+  }
 
   /** Three low storeys. East side (1.8 s, 52.8 s) as seen; south side roughly; the rest is a guess. */
   function hostel() {
@@ -108,8 +118,8 @@ export function buildPlain(model: PlainModel, polygons: MultiPolygon, style: Fac
   /** East and north sides as in 22.4 s and 24.6 s, the south side roughly, the west side a guess. */
   function kiosk() {
     const [slab, roofY] = [3.35, 3.6]
-    const frame4: Finish = { color: '#d9dcd8' }
-    const glass: Finish = { color: '#35585a' }
+    const frame4: Finish = { color: '#d9dcd8', surface: 'metal' }
+    const glass: Finish = { color: '#35585a', surface: 'metal' }
     const windowAt = (frame: Frame, x: number, width: number, y0: number, y1: number, panes: number) => {
       solid.box(frame, [x, x + width], [y0, y1], [0, 0.06], frame4)
       const pane = (width - 0.1) / panes
@@ -155,10 +165,13 @@ export function buildPlain(model: PlainModel, polygons: MultiPolygon, style: Fac
       const angle = (index / 6) * Math.PI * 2
       solid.column(x + Math.cos(angle) * 2.5, z + Math.sin(angle) * 2.5, 0.24, roofY, eave, fine ? 10 : 6, { color: '#c39a45', wear: 0.2 })
     }
-    const dome = Array.from({ length: 6 }, (_, index): [number, number] => {
-      const angle = (index / 5) * (Math.PI / 2)
-      return [3.1 * Math.cos(angle), eave + 0.3 + 2.1 * Math.sin(angle)]
+    const steps = fine ? 8 : 5
+    const dome = Array.from({ length: steps + 1 }, (_, index): [number, number] => {
+      const angle = (index / steps) * (Math.PI / 2)
+      return [index === steps ? 0 : 3.1 * Math.cos(angle), eave + 0.3 + 2.1 * Math.sin(angle)]
     })
-    solid.lathe(x, z, [[0, eave + 0.02], [3.2, eave], [3.2, eave + 0.3], ...dome.slice(0, 5), [0, eave + 2.4]], fine ? 24 : 12, { color: '#eceeed', wear: 0.12 })
+    const white: Finish = { color: '#eceeed', wear: 0.3 }
+    solid.lathe(x, z, [[0, eave + 0.02], [3.2, eave], [3.2, eave + 0.3], [3.1, eave + 0.3]], fine ? 32 : 12, white)
+    solid.lathe(x, z, dome, fine ? 32 : 12, white, true)
   }
 }

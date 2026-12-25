@@ -1,36 +1,59 @@
 /**
- * Collects flat-shaded, vertex-coloured triangles into one geometry, so a whole set of landmarks
- * costs a single draw call. Parts are written in a local frame: +Z is the way a structure faces
- * (the `heading` of its data), +X is to the right of someone looking at that front, +Y is up.
+ * Collects coloured faces into one geometry, so a whole set of landmarks costs a single draw call.
+ * Parts are written in a local frame: +Z is the way a structure faces (the `heading` of its data),
+ * +X is to the right of someone looking at that front, +Y is up.
  */
 import * as THREE from 'three'
+import type { Finish } from '../materials/kinds'
+import { NO_EDGES, SurfaceMesh, type Edges, type Point } from '../materials/surfaceMesh'
 
-export type Point = [number, number, number]
+export type { Point } from '../materials/surfaceMesh'
 export type Flat = [number, number]
+/** A colour alone means matt painted plaster. */
+export type Look = string | Finish
 
-export class Mesher {
-  private readonly positions: number[] = []
-  private readonly colors: number[] = []
+/** A corner with its own colour and movement. */
+export interface Corner {
+  at: Point
+  look: Look
+  motion?: Point
+}
+
+interface Data {
+  /** takes texture coordinates */
+  uv?: boolean
+  /** takes `motion`, for the animated materials */
+  motion?: boolean
+  /** drawn by a material that knows nothing of kinds and edges */
+  bare?: boolean
+}
+
+const finishOf = (look: Look): Finish => (typeof look === 'string' ? { color: look } : look)
+
+const cross = (u: Point, v: Point): Point => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const unit = (v: Point): Point => {
+  const length = Math.hypot(...v) || 1
+  return [v[0] / length, v[1] / length, v[2] / length]
+}
+const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const UP: Point = [0, 1, 0]
+
+export class Mesher extends SurfaceMesh {
   private readonly uvs: number[] = []
   private readonly extra: number[] = []
-  private readonly color = new THREE.Color()
-  /** Vertex ranges given smooth normals, as of an ellipsoid about their centre. */
-  private readonly domes: { from: number; to: number; centre: Point; across: number; up: number }[] = []
   private x = 0
   private z = 0
   private cos = 1
   private sin = 0
-  /** Optional per-vertex data for the animated materials; applies to triangles added next. */
-  motion: [number, number, number] = [0, 0, 0]
+  /** Optional per-vertex data for the animated materials; applies to faces added next. */
+  motion: Point = [0, 0, 0]
 
-  private readonly attributes: { uv?: boolean; motion?: boolean }
+  private readonly data: Data
 
-  constructor(attributes: { uv?: boolean; motion?: boolean } = {}) {
-    this.attributes = attributes
-  }
-
-  get triangles(): number {
-    return this.positions.length / 9
+  constructor(data: Data = {}) {
+    super()
+    this.data = data
   }
 
   /** Draws `parts` in the frame of a structure at (x, z) whose front faces `heading`. */
@@ -46,190 +69,177 @@ export class Mesher {
     return this
   }
 
-  /** Shades the triangles added by `parts` as a round dome, `across` wide and `up` high from its centre. */
-  dome([x, y, z]: Point, across: number, up: number, parts: () => void): this {
-    const from = this.positions.length / 3
-    parts()
-    const centre: Point = [this.x + x * this.cos + z * this.sin, y, this.z - x * this.sin + z * this.cos]
-    this.domes.push({ from, to: this.positions.length / 3, centre, across, up })
+  protected override vertex([x, y, z]: Point, [nx, ny, nz]: Point, finish: Finish, edges: Edges, coords?: readonly number[]) {
+    const { cos, sin } = this
+    super.vertex([this.x + x * cos + z * sin, y, this.z - x * sin + z * cos], [nx * cos + nz * sin, ny, nz * cos - nx * sin], finish, edges)
+    if (this.data.uv) this.uvs.push(coords?.[0] ?? 0, coords?.[1] ?? 0)
+    if (this.data.motion) this.extra.push(...this.motion)
+  }
+
+  /** A triangle, counter-clockwise seen from outside. */
+  tri(a: Point, b: Point, c: Point, look: Look, uv?: [Flat, Flat, Flat]): this {
+    this.polygon([a, b, c], unit(cross(minus(b, a), minus(c, a))), finishOf(look), undefined, uv)
     return this
   }
 
-  private push([x, y, z]: Point, u: number, v: number) {
-    this.positions.push(this.x + x * this.cos + z * this.sin, y, this.z - x * this.sin + z * this.cos)
-    this.colors.push(this.color.r, this.color.g, this.color.b)
-    if (this.attributes.uv) this.uvs.push(u, v)
-    if (this.attributes.motion) this.extra.push(...this.motion)
-  }
-
-  /** One vertex at a time, for callers that change `motion` between vertices. Three make a triangle. */
-  point(at: Point, color: string): this {
-    this.color.set(color)
-    this.push(at, 0, 0)
+  /** A flat four-cornered face, counter-clockwise seen from outside. */
+  quad(a: Point, b: Point, c: Point, d: Point, look: Look, uv?: [Flat, Flat, Flat, Flat], edges?: Edges): this {
+    this.polygon([a, b, c, d], unit(cross(minus(c, a), minus(d, b))), finishOf(look), edges, uv)
     return this
   }
 
-  /** One triangle, counter-clockwise seen from outside. */
-  tri(a: Point, b: Point, c: Point, color: string, uv?: [Flat, Flat, Flat]): this {
-    this.color.set(color)
-    this.push(a, uv?.[0][0] ?? 0, uv?.[0][1] ?? 0)
-    this.push(b, uv?.[1][0] ?? 0, uv?.[1][1] ?? 0)
-    this.push(c, uv?.[2][0] ?? 0, uv?.[2][1] ?? 0)
+  /** A quad with its corners in either order, facing towards `out`. */
+  face(a: Point, b: Point, c: Point, d: Point, out: Point, look: Look, edges?: Edges): this {
+    const normal = unit(cross(minus(c, a), minus(d, b)))
+    this.polygon([a, b, c, d], dot(normal, out) < 0 ? [-normal[0], -normal[1], -normal[2]] : normal, finishOf(look), edges)
     return this
   }
 
-  quad(a: Point, b: Point, c: Point, d: Point, color: string, uv?: [Flat, Flat, Flat, Flat]): this {
-    this.tri(a, b, c, color, uv && [uv[0], uv[1], uv[2]])
-    this.tri(a, c, d, color, uv && [uv[0], uv[2], uv[3]])
+  /** A triangle with its corners in either order, facing towards `out`. */
+  faceTri(a: Point, b: Point, c: Point, out: Point, look: Look): this {
+    const normal = unit(cross(minus(b, a), minus(c, a)))
+    this.polygon([a, b, c], dot(normal, out) < 0 ? [-normal[0], -normal[1], -normal[2]] : normal, finishOf(look))
     return this
   }
 
-  /** A quad wound so that it faces towards `out`. */
-  face(a: Point, b: Point, c: Point, d: Point, out: Point, color: string): this {
-    const u: Point = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
-    const v: Point = [d[0] - b[0], d[1] - b[1], d[2] - b[2]]
-    const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-    return normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] >= 0
-      ? this.quad(a, b, c, d, color)
-      : this.quad(a, d, c, b, color)
+  /** A level or hanging face whose corners differ in colour or movement. */
+  blended(corners: Corner[], normal: Point): this {
+    const held = this.motion
+    const [a, b, c] = corners.map((corner) => corner.at)
+    const forward = dot(cross(minus(b, a), minus(c, a)), normal) >= 0
+    const first = this.vertices
+    for (const { at, look, motion } of corners) {
+      this.motion = motion ?? held
+      this.vertex(at, normal, finishOf(look), NO_EDGES)
+    }
+    for (let index = 2; index < corners.length; index += 1) this.triangle(first, first + index - (forward ? 1 : 0), first + index - (forward ? 0 : 1))
+    this.motion = held
+    return this
   }
 
-  /** A flat polygon at height y, facing up. */
-  flat(ring: Flat[], y: number, color: string): this {
-    const contour = ring.map(([x, z]) => new THREE.Vector2(x, z))
-    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(contour, [])) {
-      const [a, b, c] = [ring[i], ring[j], ring[k]]
-      const up = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) >= 0
-      this.tri([a[0], y, a[1]], up ? [b[0], y, b[1]] : [c[0], y, c[1]], up ? [c[0], y, c[1]] : [b[0], y, b[1]], color)
+  /** A flat polygon at height y, facing up. `rim` rounds its edges, for four corners. */
+  flat(ring: Flat[], y: number, look: Look, rim = false): this {
+    const finish = finishOf(look)
+    const place = ([x, z]: Flat): Point => [x, y, z]
+    if (ring.length === 4) this.polygon(ring.map(place), UP, finish, rim ? [1, 1, 1, 1] : undefined)
+    else {
+      const contour = ring.map(([x, z]) => new THREE.Vector2(x, z))
+      for (const corners of THREE.ShapeUtils.triangulateShape(contour, [])) this.polygon(corners.map((index) => place(ring[index])), UP, finish)
     }
     return this
   }
 
-  /** An axis-aligned box in the local frame. The underside is left out unless asked for. */
-  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string, bottom = false): this {
-    this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], color)
-    this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], color)
-    this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], color)
-    this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], color)
-    this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], color)
-    if (bottom) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], color)
+  /** An axis-aligned box in the local frame. The underside is left out, as standing on something, unless asked for. */
+  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, look: Look, bottom = false): this {
+    const finish = finishOf(look)
+    const sides: Edges = [bottom ? 1 : -1, 1, 1, 1]
+    const all: Edges = [1, 1, 1, 1]
+    this.polygon([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], UP, finish, all)
+    this.polygon([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], finish, sides)
+    this.polygon([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1], finish, sides)
+    this.polygon([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], finish, sides)
+    this.polygon([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], finish, sides)
+    if (bottom) this.polygon([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], finish, all)
     return this
   }
 
   /** An extruded polygon: sides and top. */
-  prism(ring: Flat[], y0: number, y1: number, color: string, top = color): this {
-    let area = 0
-    ring.forEach(([x, z], index) => {
+  prism(ring: Flat[], y0: number, y1: number, look: Look, top: Look = look): this {
+    const turn = ring.reduce((sum, [x, z], index) => {
       const [nx, nz] = ring[(index + 1) % ring.length]
-      area += x * nz - nx * z
-    })
-    const sign = area >= 0 ? 1 : -1
+      return sum + x * nz - nx * z
+    }, 0)
+    const sign = turn >= 0 ? 1 : -1
+    const finish = finishOf(look)
     ring.forEach(([ax, az], index) => {
       const [bx, bz] = ring[(index + 1) % ring.length]
-      this.face([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], [sign * (bz - az), 0, -sign * (bx - ax)], color)
+      const normal = unit([sign * (bz - az), 0, -sign * (bx - ax)])
+      this.polygon([[ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az]], normal, finish, [-1, 1, 1, 1])
     })
-    return this.flat(ring, y1, top)
+    return this.flat(ring, y1, top, true)
   }
 
   /** A square-section bar between two points, without end caps. */
-  bar(a: Point, b: Point, thickness: number, color: string): this {
-    const along = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-    if (along.lengthSq() < 1e-8) return this
-    along.normalize()
-    const side = new THREE.Vector3(0, 1, 0).cross(along)
-    if (side.lengthSq() < 1e-6) side.set(1, 0, 0)
-    side.normalize().multiplyScalar(thickness / 2)
-    const lift = along.clone().cross(side).normalize().multiplyScalar(thickness / 2)
+  bar(a: Point, b: Point, thickness: number, look: Look): this {
+    const run = minus(b, a)
+    if (dot(run, run) < 1e-8) return this
+    const along = unit(run)
+    const level = cross(UP, along)
+    const side = dot(level, level) < 1e-6 ? ([1, 0, 0] as Point) : unit(level)
+    const lift = unit(cross(along, side))
+    const half = thickness / 2
     const corner = (p: Point, s: number, l: number): Point => [
-      p[0] + side.x * s + lift.x * l,
-      p[1] + side.y * s + lift.y * l,
-      p[2] + side.z * s + lift.z * l,
+      p[0] + (side[0] * s + lift[0] * l) * half,
+      p[1] + (side[1] * s + lift[1] * l) * half,
+      p[2] + (side[2] * s + lift[2] * l) * half,
     ]
-    const ring = [
-      [1, 1],
-      [-1, 1],
-      [-1, -1],
-      [1, -1],
-    ]
+    const ring = [[1, 1], [-1, 1], [-1, -1], [1, -1]]
+    const finish = finishOf(look)
     ring.forEach(([s0, l0], index) => {
       const [s1, l1] = ring[(index + 1) % 4]
-      const out: Point = [
-        side.x * (s0 + s1) + lift.x * (l0 + l1),
-        side.y * (s0 + s1) + lift.y * (l0 + l1),
-        side.z * (s0 + s1) + lift.z * (l0 + l1),
-      ]
-      this.face(corner(a, s0, l0), corner(a, s1, l1), corner(b, s1, l1), corner(b, s0, l0), out, color)
+      const [s, l] = [(s0 + s1) / 2, (l0 + l1) / 2]
+      const out: Point = [side[0] * s + lift[0] * l, side[1] * s + lift[1] * l, side[2] * s + lift[2] * l]
+      this.polygon([corner(a, s0, l0), corner(a, s1, l1), corner(b, s1, l1), corner(b, s0, l0)], out, finish, [0, 1, 0, 1])
     })
+    return this
+  }
+
+  /** A square body on (x, z) from a profile of [half width, height] pairs, bottom to top. */
+  block(x: number, z: number, profile: readonly Readonly<Flat>[], look: Look): this {
+    const finish = finishOf(look)
+    /** Whether the profile turns outwards (1) or inwards (-1) at a point. */
+    const turn = (point: number) => {
+      if (point === 0) return -1
+      if (point === profile.length - 1) return 1
+      const [[r0, y0], [r1, y1], [r2, y2]] = profile.slice(point - 1, point + 2)
+      return (r1 - r0) * (y2 - y1) - (y1 - y0) * (r2 - r1) > 0 ? 1 : -1
+    }
+    for (let band = 1; band < profile.length; band += 1) {
+      const [r0, y0] = profile[band - 1]
+      const [r1, y1] = profile[band]
+      const edges: Edges = [turn(band - 1), 1, turn(band), 1]
+      const [out, up] = [y1 - y0, r0 - r1]
+      const length = Math.hypot(out, up) || 1
+      for (const [nx, nz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+        const corner = (r: number, y: number, side: number): Point => [x + nx * r + nz * r * side, y, z + nz * r - nx * r * side]
+        const normal: Point = [(nx * out) / length, up / length, (nz * out) / length]
+        if (r1 < 0.001) this.polygon([corner(r0, y0, -1), corner(r0, y0, 1), [x, y1, z]], normal, finish)
+        else this.polygon([corner(r0, y0, -1), corner(r0, y0, 1), corner(r1, y1, 1), corner(r1, y1, -1)], normal, finish, edges)
+      }
+    }
     return this
   }
 
   /** A tapered round column; `cap` closes the top. */
-  cylinder(x: number, z: number, y0: number, y1: number, r0: number, r1: number, sides: number, color: string, cap = true): this {
-    for (let side = 0; side < sides; side += 1) {
-      const a = (side / sides) * Math.PI * 2
-      const b = ((side + 1) / sides) * Math.PI * 2
-      const at = (angle: number, radius: number, y: number): Point => [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius]
-      const out: Point = [Math.cos((a + b) / 2), 0, Math.sin((a + b) / 2)]
-      this.face(at(a, r0, y0), at(b, r0, y0), at(b, r1, y1), at(a, r1, y1), out, color)
-      if (cap && r1 > 0) this.tri([x, y1, z], at(b, r1, y1), at(a, r1, y1), color)
-    }
+  cylinder(x: number, z: number, y0: number, y1: number, r0: number, r1: number, sides: number, look: Look, cap = true): this {
+    const finish = finishOf(look)
+    this.revolve(x, z, [[r0, y0], [r1, y1]], sides, finish, { ends: [-1, cap ? 1 : -1] })
+    if (cap && r1 > 0) this.round(x, y1, z, r1, sides, finish)
     return this
   }
 
-  /** A surface of revolution from a profile of [radius, height] pairs, bottom to top. */
-  lathe(x: number, z: number, profile: Flat[], sides: number, color: string): this {
-    for (let index = 1; index < profile.length; index += 1) {
-      const [r0, y0] = profile[index - 1]
-      const [r1, y1] = profile[index]
-      for (let side = 0; side < sides; side += 1) {
-        const a = (side / sides) * Math.PI * 2
-        const b = ((side + 1) / sides) * Math.PI * 2
-        const at = (angle: number, radius: number, y: number): Point => [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius]
-        const mid = (a + b) / 2
-        const out: Point = [Math.cos(mid) * (y1 - y0), r0 - r1, Math.sin(mid) * (y1 - y0)]
-        if (r1 < 1e-4) this.faceTri(at(a, r0, y0), at(b, r0, y0), [x, y1, z], out, color)
-        else this.face(at(a, r0, y0), at(b, r0, y0), at(b, r1, y1), at(a, r1, y1), out, color)
-      }
-    }
+  /** A surface of revolution from a profile of [radius, height] pairs, bottom to top. `smooth` rounds it upwards too. */
+  lathe(x: number, z: number, profile: readonly Readonly<Flat>[], sides: number, look: Look, smooth = false): this {
+    this.revolve(x, z, profile, sides, finishOf(look), { smooth })
     return this
   }
 
-  /** A triangle wound so that it faces towards `out`. */
-  faceTri(a: Point, b: Point, c: Point, out: Point, color: string): this {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
-    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
-    const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-    return normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] >= 0 ? this.tri(a, b, c, color) : this.tri(a, c, b, color)
+  /** A level disc round (x, z). */
+  disc(x: number, y: number, z: number, radius: number, sides: number, look: Look, up = true): this {
+    this.round(x, y, z, radius, sides, finishOf(look), up)
+    return this
   }
 
-  /** Takes over the triangles of a non-indexed geometry, moved by (dx, dy, dz) in the local frame. */
-  add(geometry: THREE.BufferGeometry, dx: number, dy: number, dz: number, color: string): this {
-    const source = geometry.index ? geometry.toNonIndexed() : geometry
-    const position = source.getAttribute('position')
-    const point = (i: number): Point => [position.getX(i) + dx, position.getY(i) + dy, position.getZ(i) + dz]
-    for (let i = 0; i + 2 < position.count; i += 3) this.tri(point(i), point(i + 1), point(i + 2), color)
-    if (source !== geometry) source.dispose()
+  /** Takes over a ready geometry, moved by (dx, dy, dz) in the local frame. */
+  add(geometry: THREE.BufferGeometry, dx: number, dy: number, dz: number, look: Look): this {
+    this.copy(geometry, dx, dy, dz, finishOf(look))
     return this
   }
 
   geometry(): THREE.BufferGeometry {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3))
-    if (this.attributes.uv) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
-    if (this.attributes.motion) geometry.setAttribute('motion', new THREE.Float32BufferAttribute(this.extra, 3))
-    // Not indexed, so this gives one normal per face: crisp edges.
-    geometry.computeVertexNormals()
-    const position = geometry.getAttribute('position')
-    const normal = geometry.getAttribute('normal')
-    const vector = new THREE.Vector3()
-    for (const { from, to, centre, across, up } of this.domes) {
-      for (let i = from; i < to; i += 1) {
-        vector.set((position.getX(i) - centre[0]) / across ** 2, (position.getY(i) - centre[1]) / up ** 2, (position.getZ(i) - centre[2]) / across ** 2).normalize()
-        normal.setXYZ(i, vector.x, vector.y, vector.z)
-      }
-    }
-    geometry.computeBoundingSphere()
+    const geometry = this.pack(this.data.bare)
+    if (this.data.uv) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
+    if (this.data.motion) geometry.setAttribute('motion', new THREE.Float32BufferAttribute(this.extra, 3))
     return geometry
   }
 }

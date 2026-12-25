@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import type { Lighting, Quality } from '../../contracts'
 import type { CampusData } from '../../data/campus'
 import { addGrain } from '../ground'
+import { surfaceMaterial } from '../materials/surfaceShader'
 import { useDisposable } from '../resources'
 import { buildLandmarks } from './build'
 import { Motion } from './Motion'
@@ -49,19 +50,6 @@ function kerbTexture() {
 
 const SIGN_GLOW: Record<Lighting, number> = { day: 0, dusk: 0.35, night: 0.8 }
 
-/** Signs and lamp heads keep their own colour when they light up after dark. */
-function glowingPaint() {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 })
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;',
-    )
-  }
-  material.customProgramCacheKey = () => 'landmark-glow'
-  return material
-}
-
 export function Landmarks({ campus, lighting, quality }: { campus: CampusData; lighting: Lighting; quality: Quality }) {
   const invalidate = useThree((state) => state.invalidate)
   const detail = quality === 'high'
@@ -70,14 +58,14 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
   const materials = useDisposable(
     useMemo(
       () => ({
-        solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }),
-        glow: glowingPaint(),
+        solid: surfaceMaterial({ vertexColors: true }, { panel: true }),
+        glow: surfaceMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0 }, { panel: true, glows: true }),
         ground: addGrain(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.24),
         water: sprayMaterial(),
         cloth: clothMaterial(),
         // Blended rather than cut out, so a distant net fades to a faint screen instead of shimmering.
         net: new THREE.MeshLambertMaterial({ vertexColors: true, alphaMap: mesh, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-        kerbs: new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.85 }),
+        kerbs: surfaceMaterial({ vertexColors: true, map: stripes }, { panel: true }),
       }),
       [mesh, stripes],
     ),

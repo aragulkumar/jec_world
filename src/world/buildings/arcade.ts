@@ -7,9 +7,9 @@
 import type { ArcadeEnd, ArcadeLook, ArcadeRun, FacadeStyle, Facing } from '../../contracts'
 import type { MultiPolygon, Vec2 } from '../../data/campus'
 import { at, facingEdge, frameBetween, frameOf, mix, onWall, ringEdges, type Frame, type Point } from './frames'
-import type { OpeningName } from './openings'
+import { OPENINGS, type OpeningName } from './openings'
 import { gable, parapet, porch, yawOf, type Parts } from './parts'
-import type { Finish, Openings } from './solid'
+import type { Edges, Finish, Openings } from './solid'
 
 const OPPOSITE: Record<Facing, Facing> = { N: 'S', S: 'N', E: 'W', W: 'E' }
 
@@ -22,11 +22,11 @@ const PILASTER = { width: 0.5, proud: 0.3 }
 const SETBACK_M = 3.6
 /** Wall between the front corner and the first arch of an end wall. */
 const CORNER_M = 0.35
-const DOOR: Finish = { color: '#3a2c24' }
+const DOOR: Finish = { color: '#3a2c24', surface: 'metal' }
 const GABLE_COPING: Finish = { color: '#8d8478', wear: 0.1 }
-const BOARD: Finish = { color: '#6f7db8' }
-const SHADE: Finish = { color: '#d6d1c8', wear: 0.3 }
-const TANK: Finish = { color: '#f1f1ee' }
+const BOARD: Finish = { color: '#6f7db8', surface: 'metal' }
+const SHADE: Finish = { color: '#d6d1c8', wear: 0.3, surface: 'concrete' }
+const TANK: Finish = { color: '#f1f1ee', surface: 'metal' }
 
 export interface ArcadeBlock {
   id: string
@@ -37,6 +37,8 @@ export interface ArcadeBlock {
   style: FacadeStyle
   look: ArcadeLook
   fine: boolean
+  /** close enough to see that the sills stand out of the wall */
+  near?: boolean
 }
 
 interface Run extends ArcadeRun {
@@ -81,7 +83,7 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
     for (const part of stepped(block, block.look.stepAfter)) buildArcade(part, parts)
     return
   }
-  const { look, style, levels, levelM, fine } = block
+  const { look, style, levels, levelM, fine, near = false } = block
   const { solid, finials } = parts
   const frontEdge = facingEdge(block.polygons, look.front)
   const rearEdge = facingEdge(block.polygons, OPPOSITE[look.front])
@@ -101,7 +103,7 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
   const bay = front.length / total
   const rearBay = rear.length / total
   const seed = block.number * 5
-  const [pair, sidePair]: [OpeningName, OpeningName] = look.arches === 'tall' ? ['tallArcade', 'tallArches'] : ['arcade', 'arches']
+  const [pair, sidePair]: ['arcade' | 'tallArcade', OpeningName] = look.arches === 'tall' ? ['tallArcade', 'tallArches'] : ['arcade', 'arches']
   /** One opening per bay and level. */
   const rows = (name: OpeningName, width: number, from: number, shift = 0): Openings => ({ name, bay: width, from, floor: base, level: levelM, seed: seed + shift })
 
@@ -111,7 +113,27 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
   const side: Finish = { color: style.side ?? style.wall, wear: 0.06 }
   const back: Finish = look.back ? { color: look.back.wall, wear: 0.12 } : { color: style.rear ?? style.wall, wear: 0.3 }
   const backPilaster: Finish = look.back ? { color: look.back.pilaster, wear: 0.05 } : back
-  const roof: Finish = { color: style.roof, wear: 0.25 }
+  const roof: Finish = { color: style.roof, wear: 0.25, surface: 'roof' }
+
+  /** Edges of a wall that ends under a coping, or runs on into a gable. */
+  const under = (run: Run, y0 = 0, coped = run.tower !== 'gable'): Edges => [y0 < 0.01 ? -1 : 0, 0, coped ? -1 : 0, 0]
+
+  /** Front wall with rows of arches; close up their sills are solid, where the shader only draws them. */
+  const arches = (run: Run, x0: number, x1: number, y0: number, y1: number, edges?: Edges) => {
+    solid.wall(front, x0, x1, y0, y1, wall, rows(pair, bay, 0), 0, edges)
+    if (!near) return
+    const { width, gap, sill, ledge, level } = OPENINGS[pair]
+    for (let index = Math.round(x0 / bay); (index + 0.5) * bay < x1; index += 1) {
+      for (let floorY = base; floorY + levelM * 0.5 < Math.min(y1, run.top); floorY += levelM) {
+        if (floorY + levelM * 0.5 < y0) continue
+        const top = floorY + (sill * levelM) / level
+        for (const side of [-1, 1]) {
+          const centre = (index + 0.5) * bay + (side * (gap + width)) / 2
+          solid.box(front, [centre - width / 2 - 0.1, centre + width / 2 + 0.1], [top - ledge, top + 0.012], [0, 0.085], trim, { bottom: true })
+        }
+      }
+    }
+  }
 
   let first = 0
   const runs: Run[] = look.runs.map((run) => {
@@ -130,26 +152,26 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
       const half = total % 2 === 0 ? 2 : 1.5
       const [d0, d1] = [(total / 2 - half) * bay, (total / 2 + half) * bay]
       const sill = base + levelM
-      solid.wall(front, x0, x1, sill, run.top, wall, rows(pair, bay, 0))
-      solid.wall(front, x0, d0, 0, sill, wall, rows(pair, bay, 0))
+      arches(run, x0, x1, sill, run.top, under(run, sill))
+      arches(run, x0, d0, 0, sill)
       solid.wall(front, d0, d1, 0, sill, wall, { name: 'portal', bay, from: d0, floor: base, seed })
-      solid.wall(front, d1, x1, 0, sill, wall, rows(pair, bay, 0))
+      arches(run, d1, x1, 0, sill)
       continue
     }
     if (!behindPorch && run.door === undefined) {
-      solid.wall(front, x0, x1, 0, run.top, wall, rows(pair, bay, 0))
+      arches(run, x0, x1, 0, run.top, under(run))
       continue
     }
     const upstairs = base + levelM
-    solid.wall(front, x0, x1, upstairs, run.top, wall, rows(pair, bay, 0))
+    arches(run, x0, x1, upstairs, run.top, under(run, upstairs))
     if (behindPorch) {
       solid.wall(front, x0, x1, 0, upstairs, wall, { name: 'portal', bay, from: x0, floor: base, seed })
       continue
     }
     const door = x0 + (run.door ?? 0) * bay
-    solid.wall(front, x0, door, 0, upstairs, wall, rows(pair, bay, 0))
+    arches(run, x0, door, 0, upstairs)
     solid.wall(front, door, door + bay, 0, upstairs, wall, { name: 'doorway', bay, from: door, seed })
-    solid.wall(front, door + bay, x1, 0, upstairs, wall, rows(pair, bay, 0))
+    arches(run, door + bay, x1, 0, upstairs)
     if (run.doorFrame === 'box') {
       for (const x of [door + 0.25, door + bay - 0.55]) solid.box(front, [x, x + 0.3], [0, 3.55], [0, 1], side, { top: false })
       solid.box(front, [door + 0.1, door + bay - 0.1], [3.55, 3.85], [0, 1.15], trim, { bottom: true })
@@ -170,11 +192,11 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
   for (const run of runs) {
     const [x0, x1] = [rear.length * (1 - run.f1), rear.length * (1 - run.f0)]
     if (!look.back) {
-      solid.wall(rear, x0, x1, 0, run.rearTop, back, rows('window', rearBay, 0, 9))
+      solid.wall(rear, x0, x1, 0, run.rearTop, back, rows('backWindow', rearBay, 0, 9), 0, under(run, 0, true))
       continue
     }
-    if (!run.tower) solid.wall(rear, x0, x1, 0, run.top, back, rows('slit', rearBay, 0, 9))
-    solid.wall(rear, x0, x1, run.top, run.rearTop, back)
+    if (!run.tower) solid.wall(rear, x0, x1, 0, run.top, back, rows('slit', rearBay, 0, 9), 0, under(run, 0, run.rearTop === run.top))
+    solid.wall(rear, x0, x1, run.top, run.rearTop, back, undefined, 0, under(run, run.top, true))
     for (let index = 0; index < run.bays; index += 1) {
       const { name, shade } = shaded(run, index)
       const from = x0 + index * rearBay
@@ -198,7 +220,7 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
       const centre = Math.min(Math.max(index * spacing, half), frame.length - half)
       const beside = runs.filter((run) => line >= run.first && line <= run.first + run.bays)
       const top = Math.max(...beside.map((run) => (atFront ? run.top : run.rearTop)))
-      solid.box(frame, [centre - half, centre + half], [0, top + 0.02], [0, PILASTER.proud], finish)
+      solid.box(frame, [centre - half, centre + half], [0, top + 0.02], [0, PILASTER.proud], finish, { flush: index === 0 ? 'left' : index === total ? 'right' : undefined })
       if (!turrets || beside.length > 1 || beside[0].tower) continue
       const [x, z] = onWall(frame, centre, -0.05)
       finials.push({ x, y: top, z, yaw: yawOf(frame), color: style.trim })
@@ -217,20 +239,21 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
       const count = Math.round(frame.length / 1.6)
       const stripe = frame.length / count
       for (let index = 0; index < count; index += 1) {
-        solid.wall(frame, index * stripe, (index + 1) * stripe, 0, run.top, index % 2 === 0 ? { color: end.stripes, wear: 0.05 } : finish)
+        solid.wall(frame, index * stripe, (index + 1) * stripe, 0, run.top, index % 2 === 0 ? { color: end.stripes, wear: 0.05 } : finish, undefined, 0, under(run, 0, true))
       }
       continue
     }
     if (!end.arches) {
-      solid.wall(frame, 0, frame.length, 0, run.top, finish)
+      solid.wall(frame, 0, frame.length, 0, run.top, finish, undefined, 0, under(run, 0, true))
       continue
     }
-    solid.wall(frame, 0, atFront, 0, run.top, finish)
-    solid.wall(frame, atFront, atFront + bay, 0, run.top, finish, rows(sidePair, bay, atFront, 3))
-    solid.wall(frame, atFront + bay, frame.length, 0, run.top, finish)
+    const edges = under(run, 0, true)
+    solid.wall(frame, 0, atFront, 0, run.top, finish, undefined, 0, edges)
+    solid.wall(frame, atFront, atFront + bay, 0, run.top, finish, rows(sidePair, bay, atFront, 3), 0, edges)
+    solid.wall(frame, atFront + bay, frame.length, 0, run.top, finish, undefined, 0, edges)
   }
 
-  const flat = (corners: Vec2[], y: number, wear = 0.25) => solid.face(corners.map(([x, z]): Point => [x, y, z]), [0, 1, 0], { ...roof, wear })
+  const flat = (corners: Vec2[], y: number, wear = 0.25) => solid.face(corners.map(([x, z]): Point => [x, y, z]), [0, 1, 0], { ...roof, wear }, [-1, -1, -1, -1])
 
   runs.forEach((run, index) => {
     /** Point on the block at either side of the run, from the front (0) to the back (1). */
@@ -272,15 +295,16 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
       if (!neighbour) continue
       if (look.towerSides === 'arches') {
         const [a0, a1] = stretch(CORNER_M, CORNER_M + bay)
-        solid.wall(frame, 0, a0, roofY, run.top, side)
-        solid.wall(frame, a0, a1, roofY, run.top, side, rows(sidePair, bay, a0, index))
-        solid.wall(frame, a1, length, roofY, run.top, side)
+        const edges: Edges = [-1, 0, -1, 0]
+        solid.wall(frame, 0, a0, roofY, run.top, side, undefined, 0, edges)
+        solid.wall(frame, a0, a1, roofY, run.top, side, rows(sidePair, bay, a0, index), 0, edges)
+        solid.wall(frame, a1, length, roofY, run.top, side, undefined, 0, edges)
       } else {
         // The way out onto the main roof, under a small slab.
-        solid.wall(frame, 0, length, roofY, run.top, side)
+        solid.wall(frame, 0, length, roofY, run.top, side, undefined, 0, [-1, 0, -1, 0])
         const [d0, d1] = stretch(2.4, 3.4)
         const corners: [number, number][] = [[d0, roofY], [d1, roofY], [d1, roofY + 2.1], [d0, roofY + 2.1]]
-        solid.face(corners.map(([x, y]) => at(frame, x, y, 0.03)), [frame.nx, 0, frame.nz], DOOR)
+        solid.face(corners.map(([x, y]) => at(frame, x, y, 0.03)), [frame.nx, 0, frame.nz], DOOR, [-1, 1, 1, 1])
         solid.box(frame, [d0 - 0.3, d1 + 0.3], [roofY + 2.25, roofY + 2.36], [0, 0.6], side, { bottom: true })
       }
       if (run.stair && inward) outsideStair(frame, fromFront(10, length), fromFront(4, length), deck)
@@ -311,7 +335,7 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
       // The back wall already reaches this high.
       if (index === 2) return
       const openings = index === 0 && tall ? { ...rows('roomArches', bay, 0, 7), floor: run.top } : undefined
-      solid.wall(frame, 0, frame.length, index === 0 ? deck : run.top, top, side, openings)
+      solid.wall(frame, 0, frame.length, index === 0 ? deck : run.top, top, side, openings, 0, [index === 0 ? -1 : 0, 1, -1, 1])
     })
     if (!room.open || !tall) return
     for (const share of [0.16, 0.34, 0.66, 0.84]) {
@@ -329,7 +353,7 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
     corners.forEach((corner, index) => {
       const frame = frameBetween(corner, corners[(index + 1) % 4])
       const windows = Math.max(1, Math.round(frame.length / 3.4))
-      solid.wall(frame, 0, frame.length, roofY, top, side, index === 0 ? { name: 'window', bay: frame.length / windows, from: 0, floor: roofY, level: levelM, seed } : undefined)
+      solid.wall(frame, 0, frame.length, roofY, top, side, index === 0 ? { name: 'window', bay: frame.length / windows, from: 0, floor: roofY, level: levelM, seed } : undefined, 0, [-1, 1, -1, 1])
       solid.box(frame, [-0.3, frame.length + 0.3], [top, top + 0.16], [-0.3, 0.35], SHADE, { back: true, bottom: true })
     })
   }
@@ -344,7 +368,7 @@ export function buildArcade(block: ArcadeBlock, parts: Parts) {
       deckY: base + levelM - 0.35,
       columns: columns.map((column) => column * bay),
       round: round ?? false,
-      finish: { column: pilaster, slab: trim, deck: { color: '#a8997f', wear: 0.35 }, floor: { color: '#bdb6a7', wear: 0.1 } },
+      finish: { column: pilaster, slab: trim, deck: { color: '#a8997f', wear: 0.35, surface: 'roof' }, floor: { color: '#bdb6a7', wear: 0.1, surface: 'stone' } },
       sign,
       board,
       fine,

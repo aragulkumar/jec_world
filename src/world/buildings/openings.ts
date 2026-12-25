@@ -31,6 +31,10 @@ export interface Opening {
   shade: number
   /** height of the cladding panels round the opening, for their level joints */
   joints?: number
+  /** height of the thin moulding that runs along the wall where the arches begin to curve */
+  band?: number
+  /** half the width of the pilasters on the bay lines; the wall beside them lies in their shade */
+  pier?: number
 }
 
 const ARCH: Opening = {
@@ -66,6 +70,8 @@ const WINDOW: Opening = {
 }
 
 const TALL: Opening = { ...ARCH, width: 1.16, height: 2.15, rise: 0.58, gap: 0.32 }
+/** Seen in the photo of building 13, and drawn on the other blocks of its family. */
+const MOULDING = { band: 0.09, pier: 0.25 }
 const DOORWAY: Opening = { ...ARCH, width: 2.5, height: 3.2, sill: 0, gap: 0, level: 60, rise: 0.12, behind: 'void', inner: '#7d756a', depth: 4, ledge: 0 }
 
 /** Height of a pane and of a cladding panel on the Blue Building. */
@@ -77,23 +83,24 @@ const PANE: Opening = {
 
 export const OPENINGS = {
   /** pair of round arches opening onto a corridor, on every arcade block */
-  arcade: ARCH,
+  arcade: { ...ARCH, ...MOULDING },
   /** the same pair in an end wall with a dark room behind, and in a roof room, where daylight comes in from above */
   arches: { ...ARCH, behind: 'void', inner: '#8b8780' },
   roomArches: { ...ARCH, behind: 'void', inner: '#d3dadc' },
   /** the taller arches of buildings 13 and 14 */
-  tallArcade: TALL,
+  tallArcade: { ...TALL, ...MOULDING },
   tallArches: { ...TALL, behind: 'void', inner: '#8b8780' },
-  /** classroom window under a thin shade, on the back of the arcade blocks */
+  /** classroom window under a thin shade, and the same between the pilasters on the back of the arcade blocks */
   window: WINDOW,
+  backWindow: { ...WINDOW, pier: 0.25 },
   /** small window under a deep shade, on the maroon side of building 15; the shade itself is geometry */
-  slit: { ...WINDOW, width: 0.95, height: 1.15, sill: 1.05, shade: 0, inner: '#30373b', trim: '#5d504d' },
+  slit: { ...WINDOW, width: 0.95, height: 1.15, sill: 1.05, shade: 0, inner: '#30373b', trim: '#5d504d', pier: 0.17 },
   /** wide louvred panel between the windows of a tower */
-  louvre: { ...WINDOW, width: 1.75, height: 0.62, sill: 1.6, behind: 'void', inner: '#453a38', reveal: 0.1, depth: 0.3, shade: 0 },
+  louvre: { ...WINDOW, width: 1.75, height: 0.62, sill: 1.6, behind: 'void', inner: '#453a38', reveal: 0.1, depth: 0.3, shade: 0, pier: 0.17 },
   /** ground-floor doorway in a tower bay; the level is out of reach so that it never repeats */
-  doorway: DOORWAY,
+  doorway: { ...DOORWAY, pier: 0.25 },
   /** open bays behind a porch, with the rooms of the corridor in view */
-  portal: { ...DOORWAY, width: 2.75, height: 3.05, rise: 0.4, behind: 'corridor', inner: ARCH.inner, depth: ARCH.depth },
+  portal: { ...DOORWAY, width: 2.75, height: 3.05, rise: 0.4, behind: 'corridor', inner: ARCH.inner, depth: ARCH.depth, pier: 0.25 },
   /** Blue Building: panes of the glass wall, the slots and arches of its white frames, and the glass of its tower */
   pane: PANE,
   glassSlot: { ...PANE, width: 1.46, height: 11.3, sill: 0.25, level: 60, reveal: 1.25, joints: PANE_M },
@@ -145,7 +152,7 @@ export function openingTable(): THREE.Vector4[] {
       new THREE.Vector4(item.level, radius, item.reveal, { corridor: 0, glass: 1, void: 2, curtain: 3 }[item.behind]),
       new THREE.Vector4(...inner, item.depth),
       new THREE.Vector4(...trim, item.ledge),
-      new THREE.Vector4(item.shade, item.joints ?? 0, 0, 0),
+      new THREE.Vector4(item.shade, item.joints ?? 0, item.band ?? 0, item.pier ?? 0),
     ]
   })
 }
