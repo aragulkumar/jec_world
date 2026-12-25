@@ -10,6 +10,11 @@ A browser-based 3D model of **Jeppiaar Engineering College, Chennai**, built fro
 
 - 18 campus buildings with facades, windows and roof detail; names on the map for those the owner has named.
 - Building search and directory, details panel, camera fly-to, and walking with collision.
+- "Fly over" tour of the campus with place names, and an opening flight.
+- Driving with keys or touch: car, college bus, auto-rickshaw, motorbike and bicycle.
+- Students, traffic, a convoy of college buses, pigeons, waving flags and fountains. These are illustrative.
+- Main gate, avenue, plaza and sports courts modelled after a video supplied by the owner; the video itself is not in this repository. Sides it does not show are estimates.
+- Minimap, full map, and sound that stays off until turned on.
 - Morning, sunset and night lighting; high and low detail.
 - Real surroundings from OpenStreetMap, drawn as plain unlabelled context.
 - Trees, lamps, ground texture and facade detail are estimates, not surveyed.

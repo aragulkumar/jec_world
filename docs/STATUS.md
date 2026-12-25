@@ -12,9 +12,9 @@ Updated: 2026-12-25
 - Open: floors for Block 4 (photo shows G+3, data says 3); 7 buildings have no name (Building 12 was named by the owner on 2026-12-25); no landmarks supplied; written permission for the college logo not recorded.
 - Not tested: a real phone, and the photo gallery (no photos published).
 
-## In progress: moving campus and campus video (local commits only, nothing pushed since `1f64f19`)
+## Moving campus and campus video (pushed and deployed on 2026-12-26 at the owner's request)
 
-The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built in its own worktree, reviewed, merged to `main` and checked there with the data tests, a build and screenshots. The browser suite runs again on `main` when all parts are in.
+The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built in its own worktree, reviewed, merged to `main` and checked there with the data tests, a build and screenshots. The browser suite ran again on `main` when all parts were in.
 
 | Part | State |
 | --- | --- |
@@ -38,7 +38,7 @@ The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built 
 | Buildings 1, 18, 21 as far as the video shows them | Merged; 19 is marked estimated except its roof, and sides not visible in the video stay a guess |
 | Pigeons, convoy of three college buses | Merged |
 
-Full browser suite, 2026-12-25: 61 of 62 passed on `101f55e`; the campus wall test failed because its path ran into the plaza channel. With that test corrected, and after the last wall and paving changes, driving, traffic and people, walking, labels and camera, and phone budget were repeated on `58d7e0b`: 25 of 25 passed. Phone detail stays within 150,000 triangles and 110 draw calls.
+Full run before the push, on `1b00a8c`: 88 of 88 data tests and 71 of 71 browser tests passed, including nine for the opening and the "Fly over" tour. A clean clone installed and built to the same files. Phone detail stays within 150,000 triangles and 110 draw calls.
 
 Not checked yet: a real phone, and the sound by ear.
 
