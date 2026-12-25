@@ -51,15 +51,25 @@ export const distance = (a: number[], b: number[]) => Math.hypot(...a.map((value
  */
 export async function waitForStill(page: Page) {
   await page.waitForTimeout(1500)
+  // Badges also move when only the optical centre shifts (focus framing), which the camera position does not show.
+  const badges = () =>
+    page
+      .locator('[data-testid="building-label"]')
+      .evaluateAll((list) => list.flatMap((item) => [item.getBoundingClientRect().x, item.getBoundingClientRect().y]))
+  // A pixel of tolerance: orbit damping keeps creeping by fractions of a pixel for a long time.
+  const same = (a: number[], b: number[]) => a.length === b.length && a.every((value, index) => Math.abs(value - b[index]) < 1)
   let last = await snapshot(page)
+  let placed = await badges()
   let still = 0
   await expect
     .poll(
       async () => {
         await page.waitForTimeout(500)
         const next = await snapshot(page)
-        still = distance(next.camera.position, last.camera.position) < 0.3 ? still + 1 : 0
+        const nowPlaced = await badges()
+        still = distance(next.camera.position, last.camera.position) < 0.3 && same(nowPlaced, placed) ? still + 1 : 0
         last = next
+        placed = nowPlaced
         return still
       },
       { timeout: 30_000, intervals: [100] },

@@ -62,6 +62,8 @@ test('clicking a building mesh selects it and clicking empty ground clears it', 
   await waitForStill(page)
   await page.getByTestId('close-details').click()
   await expect(details(page)).toBeHidden()
+  // Closing eases the optical centre back from beside the panel to the screen centre.
+  await waitForStill(page)
 
   // The fly-to leaves the building centred, so the screen centre is on its mesh.
   const centre = { x: 720, y: 450 }

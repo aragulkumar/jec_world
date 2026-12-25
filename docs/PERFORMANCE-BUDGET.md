@@ -43,7 +43,7 @@ Low detail meets the phone targets (< 100 draw calls, < 150,000 triangles). High
 | Initial compressed JS + CSS + fonts | ≤ 1.2 MB; ideally ≤ 0.6 MB | 5 | 0.37 MB — met for Phase 1; hold after detail phases |
 | Steady-state draw calls | < 100 on phone quality | 3–5 | 84 for the 18-building massing baseline; re-measure after every Phase 2/3 batch |
 | Rendered triangles | < 150,000 on phone quality | 3–5 | 1,277 for the massing baseline |
-| Device pixel ratio | ≤ 1.75, adaptive reduction on slow frames | 5 | 1.75 cap in Phase 1; adaptive not yet added |
+| Device pixel ratio | ≤ 1.75, adaptive reduction on slow frames | 5 | Capped at 1.75 on high detail and 1.25 on low detail; adaptive reduction not added |
 | Shadow cost | One 2048² map desktop; lower size or disabled on phone quality | 5 | 2048² in Phase 1 |
 | Repeated detail | Instanced windows, trees, lamps; merged static meshes; LODs for foliage | 3–5 | Not started |
 | External requests | None at runtime | 1–5 | None |
