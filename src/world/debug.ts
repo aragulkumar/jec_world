@@ -21,4 +21,6 @@ export const runtimeState = {
   drive: null as DriveStatus | null,
   /** built on request, so nothing is allocated per frame */
   life: null as null | (() => LifeSnapshot),
+  /** asks the moving layer to take traffic and people away, or bring them back */
+  quiet: null as null | ((quiet: boolean) => void),
 }

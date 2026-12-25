@@ -12,6 +12,40 @@ import { useDisposable } from '../resources'
 import { buildLandmarks } from './build'
 import { clothMaterial, sprayMaterial } from './motion'
 
+/** One square of netting, used as an alpha map: white threads on black. */
+function netTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 32
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D
+  context.fillStyle = '#000000'
+  context.fillRect(0, 0, 32, 32)
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, 32, 3)
+  context.fillRect(0, 0, 3, 32)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.anisotropy = 4
+  return texture
+}
+
+/** One repeat of the avenue's kerb paint: a dark green block and a cream one. */
+function kerbTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 2
+  canvas.height = 1
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D
+  context.fillStyle = '#2f5a3a'
+  context.fillRect(0, 0, 1, 1)
+  context.fillStyle = '#e4dfc4'
+  context.fillRect(1, 0, 1, 1)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.magFilter = THREE.NearestFilter
+  texture.anisotropy = 4
+  return texture
+}
+
 const SIGN_GLOW: Record<Lighting, number> = { day: 0, dusk: 0.35, night: 0.8 }
 
 /** Signs and lamp heads keep their own colour when they light up after dark. */
@@ -31,6 +65,7 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
   const invalidate = useThree((state) => state.invalidate)
   const detail = quality === 'high'
   const geometry = useDisposable(useMemo(() => buildLandmarks(campus, detail), [campus, detail]))
+  const [mesh, stripes] = useDisposable(useMemo(() => [netTexture(), kerbTexture()], []))
   const materials = useDisposable(
     useMemo(
       () => ({
@@ -39,8 +74,11 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
         ground: addGrain(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.24),
         water: sprayMaterial(),
         cloth: clothMaterial(),
+        // Blended rather than cut out, so a distant net fades to a faint screen instead of shimmering.
+        net: new THREE.MeshLambertMaterial({ vertexColors: true, alphaMap: mesh, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+        kerbs: new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.85 }),
       }),
-      [],
+      [mesh, stripes],
     ),
   )
 
@@ -56,6 +94,8 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
       <mesh name="landmarks-glow" geometry={geometry.glow} material={materials.glow} castShadow dispose={null} />
       <mesh name="landmarks-water" geometry={geometry.water} material={materials.water} dispose={null} />
       <mesh name="landmarks-flags" geometry={geometry.cloth} material={materials.cloth} castShadow={detail} dispose={null} />
+      <mesh name="landmarks-nets" geometry={geometry.net} material={materials.net} dispose={null} />
+      <mesh name="landmarks-kerbs" geometry={geometry.kerbs} material={materials.kerbs} receiveShadow dispose={null} />
     </group>
   )
 }

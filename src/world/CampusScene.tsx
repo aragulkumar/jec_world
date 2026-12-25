@@ -64,7 +64,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
         />
       )}
       {driving && <Driver drive={drive} store={life} buildings={buildings} lighting={lighting} from={startPoint} />}
-      <Life store={life} lighting={lighting} quality={quality} />
+      <Life store={life} lighting={lighting} quality={quality} mode={mode} />
       {(walking || driving) && selected && <Beacon building={selected} />}
       {/* After the camera owners, so badges are projected from this frame's camera. */}
       <LabelProjector buildings={buildings} only={walking || driving ? selectedId : undefined} labelElements={labelElements} />
