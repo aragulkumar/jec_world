@@ -14,6 +14,8 @@ export class Mesher {
   private readonly uvs: number[] = []
   private readonly extra: number[] = []
   private readonly color = new THREE.Color()
+  /** Vertex ranges given smooth normals, as of an ellipsoid about their centre. */
+  private readonly domes: { from: number; to: number; centre: Point; across: number; up: number }[] = []
   private x = 0
   private z = 0
   private cos = 1
@@ -41,6 +43,15 @@ export class Mesher {
     this.sin = Math.sin(yaw)
     parts()
     ;[this.x, this.z, this.cos, this.sin] = saved
+    return this
+  }
+
+  /** Shades the triangles added by `parts` as a round dome, `across` wide and `up` high from its centre. */
+  dome([x, y, z]: Point, across: number, up: number, parts: () => void): this {
+    const from = this.positions.length / 3
+    parts()
+    const centre: Point = [this.x + x * this.cos + z * this.sin, y, this.z - x * this.sin + z * this.cos]
+    this.domes.push({ from, to: this.positions.length / 3, centre, across, up })
     return this
   }
 
@@ -209,6 +220,15 @@ export class Mesher {
     if (this.attributes.motion) geometry.setAttribute('motion', new THREE.Float32BufferAttribute(this.extra, 3))
     // Not indexed, so this gives one normal per face: crisp edges.
     geometry.computeVertexNormals()
+    const position = geometry.getAttribute('position')
+    const normal = geometry.getAttribute('normal')
+    const vector = new THREE.Vector3()
+    for (const { from, to, centre, across, up } of this.domes) {
+      for (let i = from; i < to; i += 1) {
+        vector.set((position.getX(i) - centre[0]) / across ** 2, (position.getY(i) - centre[1]) / up ** 2, (position.getZ(i) - centre[2]) / across ** 2).normalize()
+        normal.setXYZ(i, vector.x, vector.y, vector.z)
+      }
+    }
     geometry.computeBoundingSphere()
     return geometry
   }

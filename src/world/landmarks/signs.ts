@@ -4,8 +4,8 @@ import { localX } from './layout'
 import { addLettering } from './letters'
 import type { Mesher } from './mesher'
 
-const STONE = '#4c4b51'
-const TREAD = '#66646b'
+const STONE = '#464a4e'
+const TREAD = '#5c6165'
 const RED = '#c4291c'
 
 /** Height of the platform under a point, or the ground. */
