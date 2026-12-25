@@ -116,22 +116,7 @@
       {"kind": "bus", "x": 295.0, "z": 14.9, "heading": -2.958},
       {"kind": "bus", "x": 299.5, "z": 14.5, "heading": -2.958},
       {"kind": "car", "x": 133.4, "z": 6.5, "heading": -2.944},
-      {"kind": "car", "x": 137.3, "z": 7.3, "heading": -2.944},
-      {"kind": "car", "x": 141.2, "z": 8.1, "heading": -2.944},
-      {"kind": "car", "x": 145.1, "z": 8.8, "heading": -2.944},
-      {"kind": "car", "x": -96.1, "z": -31.7, "heading": 0.198},
-      {"kind": "car", "x": -98.1, "z": -21.9, "heading": 0.198},
-      {"kind": "car", "x": -104.0, "z": 7.5, "heading": 0.198},
-      {"kind": "car", "x": -106.0, "z": 17.3, "heading": 0.198},
-      {"kind": "motorbike", "x": 336.0, "z": 27.0, "heading": 3.14},
-      {"kind": "motorbike", "x": 338.0, "z": 27.4, "heading": 3.14},
-      {"kind": "motorbike", "x": 340.0, "z": 27.8, "heading": 3.14},
-      {"kind": "motorbike", "x": 342.0, "z": 28.2, "heading": 3.14},
-      {"kind": "motorbike", "x": -30.3, "z": 49.4, "heading": -2.944},
-      {"kind": "motorbike", "x": 28.4, "z": 61.7, "heading": -2.944},
-      {"kind": "motorbike", "x": -13.8, "z": -32.5, "heading": 0.198},
-      {"kind": "motorbike", "x": 44.6, "z": -18.7, "heading": 0.198},
-      {"kind": "rickshaw", "x": 345.0, "z": 22.0, "heading": -1.37}
+      {"kind": "car", "x": -98.1, "z": -21.9, "heading": 0.198}
     ],
     "gatherings": [
       {"x": 2.5, "z": 25.9, "count": 4, "pose": "stand"},

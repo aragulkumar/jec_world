@@ -2,18 +2,18 @@
 /**
  * Road graph from the mapped roads, plus ESTIMATED parking spots and gatherings.
  * Walks, groups and the places where vehicles stand follow the owner's campus video
- * (data/landmarks.json); nothing about parked vehicles or people is surveyed.
+ * (data/landmarks.json); nothing about parked vehicles or people is surveyed. Which
+ * vehicles stand inside is the owner's rule: the college's buses and two cars.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { landmarkSolids } from '../src/data/landmarks.ts'
 import { vehicleCircles, vehicleFits, VEHICLE_SPECS } from '../src/sim/vehicle.ts'
-import { inForecourt, inMultiPolygon, pointInRing, porchAreas, porticoForecourts, ringDistance, segmentDistance, footprints } from './site-geometry.mjs'
+import { inForecourt, inMultiPolygon, pointInRing, porchAreas, ringDistance, segmentDistance, footprints } from './site-geometry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT_PATH = resolve(ROOT, 'data/generated/life.json')
-const SEED = 20261226
 const NEARBY_M = 150
 const MERGE_M = 0.8
 const SNAP_M = 1.2
@@ -21,24 +21,11 @@ const STUB_M = 6
 /** Matches the ribbons the viewer draws. */
 const CAMPUS_WIDTH = { service: 4.6, footway: 1.8 }
 const OUTSIDE_WIDTH = { primary: 11, primary_link: 7, tertiary: 8, residential: 5.5, living_street: 5, service: 3.5, footway: 1.8 }
-/** Scattered beside campus roads, away from the plaza; the rest is listed in landmarks.json. */
-const PARKING = { rickshaw: 3, bicycle: 8 }
 /** Half a bus: a road that passes nearer than this to something solid cannot be driven. */
 const DRIVE_CLEAR_M = 1.3
 
 const round = (value) => Math.round(value * 100) / 100
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
-
-function random(seed) {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let value = state
-    value = Math.imul(value ^ (value >>> 15), value | 1)
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
-  }
-}
 
 /** Distance from a point to the nearest solid landmark; 0 inside one. */
 function solidDistance(point, solids) {
@@ -231,9 +218,7 @@ export function buildLife() {
   const marks = read('data/landmarks.json')
   const obstacles = landmarkSolids()
   const { nodes, edges } = buildGraph(campus, surroundings, marks, obstacles)
-  const next = random(SEED)
 
-  const forecourts = porticoForecourts(campus, appearance)
   const porches = porchAreas(campus, appearance)
   const inPorch = (spot) => footprint(spot).some((p) => porches.some((porch) => inForecourt(p, porch)))
   const openAreas = [...campus.areas.filter((area) => area.kind === 'track'), ...details.wetlands]
@@ -253,44 +238,13 @@ export function buildLife() {
   }
   const lines = [...campus.roads, ...campus.trackLines]
   const lineWidth = (line) => CAMPUS_WIDTH[line.kind] ?? 3
-  const nearBuilding = (point, margin) =>
-    footprints(campus).some((building) => building.polygons.some((rings) => rings.some((ring) => ringDistance(point, ring) < margin)))
   const offRoads = (point, margin) =>
     lines.every((line) =>
       line.points.slice(1).every((b, i) => segmentDistance(point, line.points[i], b) >= lineWidth(line) / 2 + margin),
     )
 
-  const candidates = []
-  for (const edge of edges) {
-    if (edge.use !== 'vehicle' || edge.area !== 'campus') continue
-    for (let i = 1; i < edge.points.length; i += 1) {
-      const a = edge.points[i - 1]
-      const b = edge.points[i]
-      const length = dist(a, b)
-      const dx = (b[0] - a[0]) / length
-      const dz = (b[1] - a[1]) / length
-      for (let s = 4; s < length - 4; s += 3) {
-        for (const side of [1, -1]) {
-          // Parked facing the way the traffic beside it flows (left-hand).
-          const heading = Math.atan2(side * dx, -side * dz)
-          candidates.push({ x: a[0] + dx * s, z: a[1] + dz * s, nx: side * dz, nz: -side * dx, heading, half: edge.widthM / 2, order: next() })
-        }
-      }
-    }
-  }
-  candidates.sort((a, b) => a.order - b.order)
-
   const parking = []
   const numbers = {}
-  const crowded = (spot) =>
-    parking.some(
-      (other) =>
-        Math.hypot(other.x - spot.x, other.z - spot.z) < (VEHICLE_SPECS[other.kind].lengthM + VEHICLE_SPECS[spot.kind].lengthM) / 2 + 1,
-    )
-  const park = (spot) => {
-    numbers[spot.kind] = (numbers[spot.kind] ?? 0) + 1
-    parking.push({ id: `parked-${spot.kind}-${numbers[spot.kind]}`, ...spot })
-  }
   // Where the video shows vehicles standing. Rows are close, so only real overlaps count.
   for (const spot of marks.life.parking) {
     const others = parking.flatMap(vehicleCircles)
@@ -298,33 +252,8 @@ export function buildLife() {
     if (!clear || inPorch(spot) || !footprint(spot).every((p) => offRoads(p, 0.15))) {
       throw new Error(`The listed ${spot.kind} at ${spot.x}, ${spot.z} does not fit there`)
     }
-    park(spot)
-  }
-  // The paved plaza and the landmarks' ground stay free of scattered parking.
-  const reserved = [...marks.clearings, ...marks.surfaces.map((surface) => surface.polygon)]
-  for (const [kind, wanted] of Object.entries(PARKING)) {
-    const spec = VEHICLE_SPECS[kind]
-    let found = 0
-    for (const candidate of candidates) {
-      if (found === wanted) break
-      for (let extra = 0.25; extra <= 1.75; extra += 0.5) {
-        const offset = candidate.half + spec.widthM / 2 + extra
-        const spot = { kind, x: round(candidate.x + candidate.nx * offset), z: round(candidate.z + candidate.nz * offset), heading: Math.round(candidate.heading * 1000) / 1000 }
-        const samples = footprint(spot)
-        // Stays near the road: scenery the viewer adds itself starts 6 m out.
-        if (offset + spec.widthM / 2 > 5.8) break
-        if (inPorch(spot)) continue
-        if (!samples.every((p) => offRoads(p, 0.15) && !nearBuilding(p, 1) && !forecourts.some((court) => inForecourt(p, court)))) continue
-        if (samples.some((p) => reserved.some((ring) => pointInRing(p, ring)))) continue
-        if (details.gates.some((gate) => Math.hypot(gate.x - spot.x, gate.z - spot.z) < 8 + spec.lengthM / 2)) continue
-        if (Math.hypot(details.spawn.x - spot.x, details.spawn.z - spot.z) < 8) continue
-        if (!vehicleFits(world, kind, spot) || crowded(spot)) continue
-        park(spot)
-        found += 1
-        break
-      }
-    }
-    if (found < wanted) throw new Error(`Only ${found} of ${wanted} ${kind} parking spots are clear`)
+    numbers[spot.kind] = (numbers[spot.kind] ?? 0) + 1
+    parking.push({ id: `parked-${spot.kind}-${numbers[spot.kind]}`, ...spot })
   }
 
   const parked = parking.flatMap(vehicleCircles)
