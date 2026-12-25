@@ -113,7 +113,7 @@ export class VehicleRenderer {
           polygonOffsetUnits: -4,
         }),
       ),
-      capacity,
+      capacity * 3,
     )
     // Body, window band and roof in unit size, for vehicles too far away to show shape.
     this.far = mesh(
@@ -129,6 +129,22 @@ export class VehicleRenderer {
     mesh.setMatrixAt(mesh.count, transform)
     if (hex) mesh.setColorAt(mesh.count, this.color.set(hex))
     mesh.count += 1
+  }
+
+  /** A soft patch on the ground; also used under people, between `update` and `commit`. */
+  shadow(x: number, y: number, z: number, width: number, length: number, heading = 0) {
+    this.quaternion.setFromEuler(this.euler.set(0, Math.PI - heading, 0))
+    this.matrix.compose(this.position.set(x, y + 0.02, z), this.quaternion, this.scale.set(width, 1, length))
+    this.add(this.shade, this.matrix)
+  }
+
+  commit() {
+    for (const child of this.group.children) {
+      const mesh = child as THREE.InstancedMesh
+      mesh.visible = mesh.count > 0
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
   }
 
   update(vehicles: Iterable<FleetVehicle>, { viewer, detailM, dark, dt, riderOf, inView, budget, lead }: VehicleScene) {
@@ -148,11 +164,9 @@ export class VehicleRenderer {
       this.tracks.set(vehicle.id, track)
       track.rolled += vehicle.speed * dt
       track.y += (ground - track.y) * Math.min(1, dt * 10)
+      this.shadow(vehicle.x, track.y, vehicle.z, spec.widthM * 1.5, spec.lengthM * 1.2, vehicle.heading)
       this.quaternion.setFromEuler(this.euler.set(0, Math.PI - vehicle.heading, 0))
       this.root.compose(this.position.set(vehicle.x, track.y, vehicle.z), this.quaternion, this.scale.set(1, 1, 1))
-
-      this.local.makeScale(spec.widthM * 1.5, 1, spec.lengthM * 1.2).setPosition(0, 0.02, 0)
-      this.add(this.shade, this.matrix.multiplyMatrices(this.root, this.local))
 
       const rider = kind.model.seat ? riderOf(vehicle) : null
       const cost = kind.cost + (rider ? SEATED : 0)
@@ -187,12 +201,6 @@ export class VehicleRenderer {
         const pose = { x: seat.x, y: seat.y, z: seat.z, heading: vehicle.heading, phase: track.rolled * 2.4, amount: 0, kind: model.seat.pose }
         rider.crowd.add(rider.look, pose)
       }
-    }
-    for (const child of this.group.children) {
-      const mesh = child as THREE.InstancedMesh
-      mesh.visible = mesh.count > 0
-      mesh.instanceMatrix.needsUpdate = true
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     }
   }
 
