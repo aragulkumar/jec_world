@@ -18,6 +18,8 @@
     "test:data": "node --test tests/data.test.mjs tests/buildings-validator.test.mjs tests/details.test.mjs tests/collision.test.mjs tests/search.test.mjs tests/surroundings.test.mjs tests/vehicle.test.mjs tests/life.test.mjs tests/traffic.test.mjs tests/crowd.test.mjs tests/landmarks.test.mjs tests/flight.test.mjs tests/birds.test.mjs",
     "test:e2e": "pnpm build && playwright test",
     "test": "pnpm data:check && pnpm data:validate && pnpm test:data && pnpm build && playwright test",
+    "qa:audit": "node scripts/qa/audit.mjs",
+    "qa:bench": "node scripts/qa/bench.mjs",
     "qa:phase1": "pnpm build && playwright test tests/e2e/phase1.spec.ts",
     "qa:phase2": "pnpm build && playwright test tests/e2e/phase2.spec.ts"
   },
