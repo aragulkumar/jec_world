@@ -50,7 +50,7 @@ test('ten simulated minutes: no overlaps, everyone keeps moving, nobody enters a
       if (step % 15 === 0) {
         assert.deepEqual(overlaps(traffic.vehicles), [], `seed ${seed} step ${step}`)
         for (const v of traffic.vehicles) {
-          assert.ok(!campus.buildings.some((b) => inMultiPolygon([v.x, v.z], b.polygons)), `${v.id} in a building`)
+          assert.ok(![...campus.buildings, ...campus.unnumberedBuildings].some((b) => inMultiPolygon([v.x, v.z], b.polygons)), `${v.id} in a building`)
         }
       }
     }

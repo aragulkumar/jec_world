@@ -61,6 +61,7 @@ export interface CampusData {
       buildings: number
       buildingWays: number
       buildingRelations: number
+      unnumberedBuildings: number
       excludedBuildings: string[]
       roads: number
       roadKinds: Record<string, number>
@@ -72,6 +73,8 @@ export interface CampusData {
   }
   boundary: Ring
   buildings: GeneratedBuilding[]
+  /** drawn and solid, but without a number, name, label or entry in any list */
+  unnumberedBuildings: GeneratedBuilding[]
   roads: GeneratedRoad[]
   trackLines: GeneratedTrackLine[]
   areas: GeneratedArea[]
@@ -106,16 +109,22 @@ export interface BuildingsFile {
   buildings: BuildingRecord[]
 }
 
-export interface BuildingView {
+/** Anything drawn as a building and solid to walkers, vehicles, planting and the camera. */
+export interface Structure {
   id: string
   geometry: GeneratedBuilding
+  /** null for the glass building by the avenue, which the owner left without a number */
+  number: number | null
+  floors: number
+  /** top of the drawn model: labels float above it and the camera frames it */
+  heightM: number
+}
+
+export interface BuildingView extends Structure {
   record: BuildingRecord
   number: number
   name: string
-  floors: number
   floorsEstimated: boolean
-  /** top of the drawn model: labels float above it and the camera frames it */
-  heightM: number
 }
 
 export interface CampusSummary {
@@ -129,6 +138,15 @@ export interface CampusSummary {
 export const campus = generatedCampus as unknown as CampusData
 export const buildingsFile = generatedBuildings as unknown as BuildingsFile
 export const assumedFloors = buildingsFile.defaults.assumedFloors
+
+/** The glass building by the avenue. Lists, labels, search and selection never see it. */
+export const unnumberedStructures: Structure[] = campus.unnumberedBuildings.map((geometry) => ({
+  id: geometry.id,
+  geometry,
+  number: null,
+  floors: 2,
+  heightM: drawnTopM(geometry.id) ?? 2 * FLOOR_HEIGHT_M + PARAPET_HEIGHT_M,
+}))
 
 export function buildBuildingViews(): BuildingView[] {
   const records = new Map(buildingsFile.buildings.map((record) => [record.osm_id, record]))

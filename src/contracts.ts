@@ -172,7 +172,7 @@ export interface ArcadeLook {
   /** one-storey porch in the middle of the front; `columns` are bays from its left end */
   porch?: { bays: number; depthM: number; columns: number[]; round?: boolean; sign?: string }
 }
-export type BuildingModel = 'blue' | 'university'
+export type BuildingModel = 'blue' | 'university' | 'shops' | 'annex'
 export interface BuildingAppearance {
   style: string
   evidence: EvidenceLevel

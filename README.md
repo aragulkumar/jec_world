@@ -13,7 +13,7 @@ A browser-based 3D model of **Jeppiaar Engineering College, Chennai**, built fro
 - Morning, sunset and night lighting; high and low detail.
 - Real surroundings from OpenStreetMap, drawn as plain unlabelled context.
 - Trees, lamps, ground texture and facade detail are estimates, not surveyed.
-- Four footprints are excluded by owner decision (`way/1067904812`, `way/1067904818`, `way/1067904831`, `way/1067904832`). Building numbers 10, 11 and 17 are unused.
+- Two footprints are excluded by owner decision (`way/1067904812`, `way/1067904818`). The glass building north of the avenue (`way/1067904831` and `way/1067904832`) is drawn without a number, name or label. Building numbers 10, 11 and 17 are unused.
 
 ## Quick start
 
@@ -63,7 +63,7 @@ pnpm test
 
 - **Geographic source**: owner-supplied OSM extract at `data/source/map.osm`. Campus data is the geometry inside boundary `way/1067904862`; geometry outside it is surroundings only. Coordinates are projected to EPSG:32644 and stored in metres with `+X` east, `+Y` up, `-Z` grid north.
 - **Editable building file**: [`data/buildings.json`](data/buildings.json) is the single file for building numbers, names, floors, removal flags and photo references. It currently has 18 entries. Entries with blank names or `null` floors stay unknown.
-- **Owner exclusions**: `way/1067904812`, `way/1067904818`, `way/1067904831`, `way/1067904832` are excluded in the normalizer; numbers 10, 11 and 17 are unused and must never be assigned.
+- **Owner exclusions**: `way/1067904812` and `way/1067904818` are excluded in the normalizer; `way/1067904831` and `way/1067904832` are drawn unnumbered and unnamed; numbers 10, 11 and 17 are unused and must never be assigned.
 - **Display estimates**: unknown floors default to 3 (marked estimated), storey height 3.2 m, parapet 0.9 m, service-road width 4.6 m, footway width 1.8 m, track-line width 3.0 m, plus colours and layer offsets. Details are in [`docs/DATA-PROVENANCE.md`](docs/DATA-PROVENANCE.md).
 - **Photos and permission**: the owner confirmed college permission on 2026-12-25. Permission and photo metadata are kept in the repository only; **no college photo-credit line is shown in the live interface**. OSM attribution remains visible live. No photos have been added yet.
 - **Not invented**: names, confirmed floors and landmarks stay absent until supplied. Trees, lamps, windows, roof detail and ground texture are illustrative estimates, approved by the owner. No GLB models or third-party 3D assets are used.

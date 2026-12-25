@@ -6,7 +6,9 @@ import type { WorldSnapshot } from '../../src/world/DebugBridge'
 const BASE_URL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4173}`
 const REPORT_DIR = fileURLToPath(new URL('../../reports/visual-qa/phase-1', import.meta.url))
 const EXPECTED_NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '12', '13', '14', '15', '16', '18', '19', '20', '21']
-const EXCLUDED_FOOTPRINTS = ['way/1067904812', 'way/1067904818', 'way/1067904831', 'way/1067904832']
+const EXCLUDED_FOOTPRINTS = ['way/1067904812', 'way/1067904818']
+/** Drawn, but without number, name or label: the glass building by the avenue. */
+const UNNUMBERED_FOOTPRINTS = ['way/1067904831', 'way/1067904832']
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = []
@@ -20,7 +22,7 @@ function collectErrors(page: Page): string[] {
 
 async function openCampus(page: Page) {
   await page.goto('/?debug', { waitUntil: 'networkidle' })
-  await expect(page.locator('[data-testid="building-label"]')).toHaveCount(10)
+  await expect(page.locator('[data-testid="building-label"]')).toHaveCount(11)
   await expect(page.locator('[data-testid="building-label"][data-building-number="2"]')).toBeVisible()
   await page.evaluate(() => document.fonts.ready.then(() => true))
   await page.waitForTimeout(450)
@@ -96,20 +98,20 @@ test.beforeAll(() => {
   mkdirSync(REPORT_DIR, { recursive: true })
 })
 
-test('shows the 10 named labels without overlaps, all 18 buildings in the list, and attribution', async ({ page }) => {
+test('shows the 11 named labels without overlaps, all 18 buildings in the list, and attribution', async ({ page }) => {
   const errors = collectErrors(page)
   const requests: string[] = []
   page.on('request', (request) => requests.push(request.url()))
   await openCampus(page)
 
   const labels = await labelGeometry(page)
-  expect(labels).toHaveLength(10)
+  expect(labels).toHaveLength(11)
   expect(labels.some((label) => label.number === 'none')).toBe(false)
-  for (const excluded of EXCLUDED_FOOTPRINTS) {
+  for (const excluded of [...EXCLUDED_FOOTPRINTS, ...UNNUMBERED_FOOTPRINTS]) {
     expect(labels.some((label) => label.id === excluded)).toBe(false)
   }
   const visible = expectNoLabelOverlaps(labels)
-  expect(visible).toHaveLength(10)
+  expect(visible).toHaveLength(11)
 
   await expect(page.getByRole('heading', { name: 'JEC World' })).toBeVisible()
   await expect(page.getByTestId('campus-status')).toHaveText('Under development')
@@ -193,7 +195,7 @@ test('phone layout supports touch orbit, pinch zoom, two-finger pan and reset', 
 
     const labels = await labelGeometry(page)
     const visible = expectNoLabelOverlaps(labels)
-    expect(visible).toHaveLength(10)
+    expect(visible).toHaveLength(11)
     for (const label of visible) {
       expect(label.left).toBeGreaterThanOrEqual(0)
       expect(label.right).toBeLessThanOrEqual(390)

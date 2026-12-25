@@ -12,8 +12,10 @@ const OSM_PATH = resolve(ROOT, 'data/source/map.osm')
 const OUT_PATH = resolve(ROOT, 'data/generated/campus.json')
 const BOUNDARY_ID = '1067904862'
 // Owner decisions: not drawn, listed or numbered.
-const EXCLUDED_BUILDING_IDS = ['way/1067904812', 'way/1067904818', 'way/1067904831', 'way/1067904832']
+const EXCLUDED_BUILDING_IDS = ['way/1067904812', 'way/1067904818']
 const EXCLUDED_BUILDING_SET = new Set(EXCLUDED_BUILDING_IDS)
+// Owner decision 2026-12-25: the glass building by the avenue is drawn, but has no number, name or label.
+const UNNUMBERED_BUILDING_SET = new Set(['way/1067904831', 'way/1067904832'])
 const UTM = '+proj=utm +zone=44 +datum=WGS84 +units=m +no_defs +type=crs'
 const EPSILON = 1e-6
 
@@ -336,13 +338,14 @@ function buildCampus(osm) {
   const boundaryClip = [[closeRing(boundary)]]
 
   const buildings = []
+  const unnumberedBuildings = []
   for (const way of osm.ways.values()) {
     if (way.id === BOUNDARY_ID || !way.tags.building || !way.closed) continue
     const buildingId = `way/${way.id}`
     if (EXCLUDED_BUILDING_SET.has(buildingId)) continue
     const polygons = clipPolygonToBoundary([[wayWorld(way)]], boundaryClip)
     if (!polygons.length) continue
-    buildings.push({
+    ;(UNNUMBERED_BUILDING_SET.has(buildingId) ? unnumberedBuildings : buildings).push({
       id: buildingId,
       sourceType: 'way',
       polygons,
@@ -432,6 +435,7 @@ function buildCampus(osm) {
 
   const sortById = (items) => items.sort((left, right) => left.id.localeCompare(right.id, 'en', { numeric: true }))
   sortById(buildings)
+  sortById(unnumberedBuildings)
   sortById(roads)
   sortById(trackLines)
   sortById(areas)
@@ -487,6 +491,7 @@ function buildCampus(osm) {
         buildings: buildings.length,
         buildingWays: buildings.filter((building) => building.sourceType === 'way').length,
         buildingRelations: buildings.filter((building) => building.sourceType === 'relation').length,
+        unnumberedBuildings: unnumberedBuildings.length,
         excludedBuildings: [...EXCLUDED_BUILDING_IDS],
         roads: roads.length,
         roadKinds: roadCounts,
@@ -498,6 +503,7 @@ function buildCampus(osm) {
     },
     boundary: boundary.map(roundPoint),
     buildings,
+    unnumberedBuildings,
     roads,
     trackLines,
     areas,
@@ -530,7 +536,7 @@ function main() {
   console.log(`Wrote ${relative(ROOT, OUT_PATH)}`)
   console.log(`Boundary: ${boundary.vertices} vertices, ${boundary.areaM2.toLocaleString('en-IN')} m², ${extent.widthM} × ${extent.depthM} m`)
   console.log(
-    `Features: ${counts.buildings} buildings (${counts.buildingWays} ways + ${counts.buildingRelations} relations), ` +
+    `Features: ${counts.buildings} buildings (${counts.buildingWays} ways + ${counts.buildingRelations} relations) and ${counts.unnumberedBuildings} unnumbered footprints, ` +
       `${counts.roads} roads (${Object.entries(counts.roadKinds).map(([kind, count]) => `${count} ${kind}`).join(', ')}), ` +
       `${counts.trackAreas} track area, ${counts.trackLines} track line, ${counts.parks} parks, ${counts.grassAreas} grass areas ` +
       `(${counts.excludedBuildings.length} owner-excluded footprints omitted)`,

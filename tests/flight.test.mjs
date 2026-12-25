@@ -13,7 +13,7 @@ const read = (path) => JSON.parse(readFileSync(resolve(import.meta.dirname, '..'
 const campus = read('data/generated/campus.json')
 const { buildings: looks } = read('data/appearance.json')
 const floors = new Map(read('data/buildings.json').buildings.map((record) => [record.osm_id, record.floors ?? 3]))
-const buildings = campus.buildings.map((geometry) => ({ id: geometry.id, geometry, heightM: looks[geometry.id]?.topM ?? floors.get(geometry.id) * 3.2 + 0.9 }))
+const buildings = [...campus.buildings, ...campus.unnumberedBuildings].map((geometry) => ({ id: geometry.id, geometry, heightM: looks[geometry.id]?.topM ?? floors.get(geometry.id) * 3.2 + 0.9 }))
 const shots = flight.tourShots(landmarks, buildings)
 
 const overview = flight.toPose({ target: [0, 0, 0], azimuth: 0.63, polar: 0.89, distance: 950 })

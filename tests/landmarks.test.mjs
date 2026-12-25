@@ -13,7 +13,7 @@ const campus = JSON.parse(readFileSync(resolve(import.meta.dirname, '../data/gen
 const solids = landmarkSolids()
 const world = {
   boundary: campus.boundary,
-  polygons: [...campus.buildings.flatMap((building) => building.polygons), ...solids.polygons],
+  polygons: [...[...campus.buildings, ...campus.unnumberedBuildings].flatMap((building) => building.polygons), ...solids.polygons],
   circles: solids.circles,
 }
 const gate = landmarks.structures.find((item) => item.kind === 'gate')

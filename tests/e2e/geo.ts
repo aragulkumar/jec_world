@@ -10,6 +10,7 @@ const read = (path: string) => JSON.parse(readFileSync(new URL(`../../${path}`, 
 export const campus = read('data/generated/campus.json') as {
   boundary: Ring
   buildings: { id: string; anchor: Point; polygons: Ring[][] }[]
+  unnumberedBuildings: { id: string; polygons: Ring[][] }[]
 }
 export const site = read('data/generated/site-details.json') as {
   spawn: { x: number; z: number; heading: number }
@@ -56,9 +57,12 @@ export async function loadPosts(): Promise<Post[]> {
   }
 }
 
+/** Everything solid: the numbered buildings and the glass building by the avenue. */
+const footprints = [...campus.buildings, ...campus.unnumberedBuildings]
+
 /** Inside a footprint but not inside one of its courtyards. */
 export const inBuilding = (point: Point) =>
-  campus.buildings.some((building) =>
+  footprints.some((building) =>
     building.polygons.some(([outer, ...holes]) => inRing(point, outer) && !holes.some((hole) => inRing(point, hole))),
   )
 
@@ -72,13 +76,13 @@ function segmentDistance([x, z]: Point, [ax, az]: Point, [bx, bz]: Point): numbe
 const ringDistance = (point: Point, ring: Ring) =>
   Math.min(...ring.map((a, index) => segmentDistance(point, a, ring[(index + 1) % ring.length])))
 
-const appearance = read('data/appearance.json') as { buildings: Record<string, { portico?: unknown }> }
-/** Walls of buildings without a portico, whose columns would stop the walker short of the wall. */
+const appearance = read('data/appearance.json') as { buildings: Record<string, { portico?: unknown; model?: string }> }
+/** Walls of buildings without a portico or a front of their own, whose columns and steps would stop the walker short of the wall. */
 export const openWallRings = campus.buildings
-  .filter((building) => !appearance.buildings[building.id]?.portico)
+  .filter(({ id }) => !appearance.buildings[id]?.portico && !appearance.buildings[id]?.model)
   .flatMap((building) => building.polygons.flat())
 
-export const buildingRings = campus.buildings.flatMap((building) => building.polygons.flat())
+export const buildingRings = footprints.flatMap((building) => building.polygons.flat())
 export const distanceToBuildings = (point: Point) => Math.min(...buildingRings.map((ring) => ringDistance(point, ring)))
 /** Distance to the walls of the building with this number. */
 export function distanceToBuilding(point: Point, number: number): number {

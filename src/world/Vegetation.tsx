@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../contracts'
-import type { BuildingView, CampusData, Vec2 } from '../data/campus'
+import type { Structure, CampusData, Vec2 } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
 import { canopyView, clearForCamera } from './canopy'
 import { runtimeState } from './debug'
@@ -58,7 +58,7 @@ function beside(boundary: Vec2[], x: number, z: number): boolean {
   return boundary.some((a, i) => segmentDistance(x, z, a, boundary[(i + 1) % boundary.length]) < BESIDE_M)
 }
 
-function plantList(campus: CampusData, buildings: BuildingView[], thin: boolean): Plants {
+function plantList(campus: CampusData, buildings: Structure[], thin: boolean): Plants {
   const color = (hex: string) => new THREE.Color(hex)
   const site = siteDetails.trees
   const broad: Plant[] = [
@@ -204,7 +204,7 @@ function solidLit(material: THREE.MeshStandardMaterial) {
   return hide
 }
 
-export function Vegetation({ campus, buildings, quality }: { campus: CampusData; buildings: BuildingView[]; quality: Quality }) {
+export function Vegetation({ campus, buildings, quality }: { campus: CampusData; buildings: Structure[]; quality: Quality }) {
   const invalidate = useThree((state) => state.invalidate)
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)

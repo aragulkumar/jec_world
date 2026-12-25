@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { footprint } from '../src/data/landmarks.ts'
-import { inMultiPolygon, pointInRing, ringDistance, segmentDistance, signedArea } from './site-geometry.mjs'
+import { inMultiPolygon, pointInRing, ringDistance, segmentDistance, signedArea, footprints } from './site-geometry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => JSON.parse(readFileSync(resolve(ROOT, path), 'utf8'))
@@ -98,7 +98,7 @@ export function validateLandmarks(file, campus) {
 
   // A point traced along a wall (the courtyard) may fall a few centimetres inside it.
   const inBuilding = (point) =>
-    campus.buildings.find(
+    footprints(campus).find(
       (building) =>
         inMultiPolygon(point, building.polygons) &&
         building.polygons.every((rings) => rings.every((ring) => ringDistance(point, ring) > 0.2)),
@@ -118,7 +118,7 @@ export function validateLandmarks(file, campus) {
     }
     if (!within(Math.abs(signedArea(item.polygon)), 5, 20000)) errors.push(`${item.id}: area must be 5 to 20000 m²`)
     checkGround(item.id, samples(item.polygon, true), 0)
-    const covered = campus.buildings.find((building) =>
+    const covered = footprints(campus).find((building) =>
       building.polygons.some((rings) => rings[0].some((point) => pointInRing(point, item.polygon))),
     )
     if (covered) errors.push(`${item.id}: covers building ${covered.id}`)

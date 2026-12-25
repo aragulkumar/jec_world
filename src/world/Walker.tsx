@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'rea
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { DriveBridge, WalkInput, WalkStatus } from '../contracts'
-import type { BuildingView, Vec2 } from '../data/campus'
+import { unnumberedStructures, type BuildingView, type Vec2 } from '../data/campus'
 import { moveCircle } from '../data/collision'
 import { siteDetails } from '../data/siteDetails'
 import { canopyView } from './canopy'
@@ -61,7 +61,7 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
   const gl = useThree((state) => state.gl)
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const invalidate = useThree((state) => state.invalidate)
-  const walls = useMemo(() => wallSegments(buildings), [buildings])
+  const walls = useMemo(() => wallSegments([...buildings, ...unnumberedStructures]), [buildings])
   const student = useMemo(() => createPeople(1, 'fine'), [])
   useEffect(() => () => student.dispose(), [student])
   const shadeMap = useMemo(() => contactShade(), [])

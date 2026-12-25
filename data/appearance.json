@@ -16,6 +16,7 @@
       "wall": "#dccca5", "trim": "#f0ece0", "roof": "#948479", "glass": "#2c3338", "bayM": 3.3, "arched": true, "pilasters": true, "finials": true,
       "pilaster": "#fbf9f4", "side": "#eef0ee"
     },
+    "panel": { "wall": "#c6cdd0", "trim": "#eef0ef", "roof": "#96938d", "glass": "#31435a", "bayM": 4, "arched": false, "pilasters": false, "finials": false },
     "plain": { "wall": "#eeebe3", "trim": "#c9a45c", "roof": "#a9a59b", "glass": "#3d4950", "bayM": 4.2, "arched": false, "pilasters": false, "finials": false }
   },
   "buildings": {
@@ -173,6 +174,8 @@
       "topM": 16.4,
       "model": "university"
     },
+    "way/1067904831": { "style": "panel", "evidence": "video", "photos": [], "seenAt": [1.8, 4, 4.4, 52.8], "levels": 2, "levelM": 4.1, "topM": 8.9, "model": "shops" },
+    "way/1067904832": { "style": "panel", "evidence": "video", "photos": [], "seenAt": [1.8, 4, 4.4, 52.8], "levels": 2, "levelM": 4.1, "topM": 8.9, "model": "annex" },
     "way/1067904861": { "style": "plain", "evidence": "estimated", "photos": [] }
   }
 }

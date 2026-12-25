@@ -108,6 +108,9 @@ export const OPENINGS = {
   openFloor: { ...WINDOW, width: 1.9, height: 1.35, sill: 0.95, level: 2.8, behind: 'void', inner: '#a08a7d', reveal: 0.25, depth: 3, shade: 0 },
   loggia: { ...ARCH, width: 1.12, height: 1.7, sill: 1.1, gap: 0, level: 4.5, rise: 0.3, reveal: 0.25, behind: 'void', inner: '#8f8e8a', ledge: 0 },
   smallPair: { ...WINDOW, width: 0.85, height: 1.25, sill: 1.2, gap: 0.45, level: 4.5, shade: 0.12 },
+  /** glass building by the avenue: its long upper window and its shop windows */
+  bandGlass: { ...PANE, width: 2.04, height: 3.1, sill: 0.03, level: 60, reveal: 0.12, inner: '#31435a', trim: '#25303a' },
+  shopPane: { ...PANE, width: 2.1, height: 2.94, sill: 0.03, level: 60, inner: '#6f8f8e', trim: '#8fa09f' },
   /** plain cladding with level joints and no opening */
   cladding: { ...PANE, width: 0, height: 0, joints: PANE_M },
 } satisfies Record<string, Opening>

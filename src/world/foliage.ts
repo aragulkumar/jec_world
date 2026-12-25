@@ -3,7 +3,7 @@
  * countryside, not surveyed trees. Campus trees are solid in walk mode; outside ones are scenery.
  */
 import { appearance } from '../data/appearance'
-import type { BuildingView, CampusData, Vec2 } from '../data/campus'
+import type { Structure, CampusData, Vec2 } from '../data/campus'
 import { life } from '../data/life'
 import { siteDetails } from '../data/siteDetails'
 import { surroundings } from '../data/surroundings'
@@ -111,7 +111,7 @@ function scatter(
 let campusCache: Tree[] | undefined
 
 /** Fill planting on open campus ground, clear of everything mapped, the landmarks and entrance forecourts. */
-export function campusTrees(campus: CampusData, buildings: BuildingView[]): Tree[] {
+export function campusTrees(campus: CampusData, buildings: Structure[]): Tree[] {
   if (campusCache) return campusCache
   const keepOut: Region[] = [
     ...buildings.flatMap((building) => building.geometry.polygons.map((polygon) => area(polygon[0], 8))),

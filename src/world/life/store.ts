@@ -3,7 +3,7 @@
  * collision worlds built from them. One store per campus, shared by walking and driving.
  */
 import type { CollisionWorld, VehicleKind } from '../../contracts'
-import type { BuildingView, CampusData, Vec2 } from '../../data/campus'
+import type { Structure, CampusData, Vec2 } from '../../data/campus'
 import { life } from '../../data/life'
 import { landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
@@ -55,7 +55,7 @@ function follow(shown: FleetVehicle, body: VehicleBody, dt: number) {
 }
 
 /** Static obstacles: walls, landmarks, trunks, posts, furniture. */
-function staticWorld(campus: CampusData, buildings: BuildingView[]): CollisionWorld {
+function staticWorld(campus: CampusData, buildings: Structure[]): CollisionWorld {
   const solids = landmarkSolids()
   return {
     boundary: campus.boundary,
@@ -102,7 +102,7 @@ export interface LifeStore {
   personAhead: (body: VehicleBody) => boolean
 }
 
-export function createLifeStore(campus: CampusData, buildings: BuildingView[]): LifeStore {
+export function createLifeStore(campus: CampusData, buildings: Structure[]): LifeStore {
   const base = staticWorld(campus, buildings)
   // The parking spots are invented (estimated); every vehicle on one can be driven.
   const fleet: FleetVehicle[] = life.parking.map((spot, index) => ({

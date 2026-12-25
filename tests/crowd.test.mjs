@@ -17,7 +17,7 @@ const life = read('data/generated/life.json')
 const solids = landmarkSolids()
 const world = {
   boundary: campus.boundary,
-  polygons: [...campus.buildings.flatMap((building) => building.polygons), ...solids.polygons],
+  polygons: [...[...campus.buildings, ...campus.unnumberedBuildings].flatMap((building) => building.polygons), ...solids.polygons],
   circles: [
     ...solids.circles,
     ...details.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
