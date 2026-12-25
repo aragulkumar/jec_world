@@ -46,6 +46,10 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 
 `data/generated/life.json` joins the mapped campus roads with the mapped roads within 150 m outside (split at junctions, points within 0.8 to 1.2 m snapped together, stubs under 6 m dropped, roads drawn through a footprint dropped). Road widths are the same display estimates the viewer uses. **Estimated, not surveyed:** every parking spot (30, all five vehicle kinds, beside campus roads), every gathering, all walkers and all traffic. Traffic keeps left. No real vehicle, person, timetable or parking area is represented.
 
+## Landmarks from the campus video
+
+`data/landmarks.json` holds the gate, plaza, sports ground, fences, walls and palm medians that OpenStreetMap does not map, read by hand from the owner's video (`docs/VIDEO-SURVEY.md`) and fitted to the OSM outlines: positions about 3 m, heights about 20 %. The gap in each sports fence is **assumed** so that walkers can get in; the video does not show where the entrances are. `scripts/validate-landmarks.mjs` checks unique ids, sane sizes, that nothing lies on a building, that everything is inside the mapped boundary (a structure's edge may reach 4 m past it, which the gate's southern pillar does) and that both gate openings sit on the mapped entry roads. Walk and drive collision comes from `landmarkSolids()` in `src/data/landmarks.ts`; its shapes are simplified rectangles, walls and trunk circles.
+
 ## Building numbers, unknowns and exclusions
 
 - The owner-approved inventory is **18 buildings**. Building numbers **10, 11 and 17 are intentionally unused** and must never be assigned.
@@ -64,6 +68,8 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Storey height, parapet | Display estimate | 3.2 m per floor plus a 0.9 m parapet for the massing model. |
 | Road and path widths | Display estimate | 4.6 m service roads, 1.8 m footways, 3.0 m track line; OSM tags do not give widths here. |
 | Colours, labels and layer offsets | Display styling | Chosen for legibility; not claims about real paint, roofing or materials. |
+| Gate, plaza, courts, turf, fences, walls, palm medians | Measured from the owner's video | By hand, about 3 m; see the section above. |
+| Fence entrances | Assumed | A gap in each fence so that it can be entered. |
 | Two gates, wetland outline | Mapped | OSM `barrier=gate` nodes and `way/1131919642`, clipped to the boundary. |
 | Facades, porticos, signs on buildings 13 and 20 | Photo-referenced, hand-modelled | Private owner photos; building 20 identification is an assumption. See `docs/APPEARANCE.md`. |
 | Facades of the other 16 buildings | Estimated | Same campus family; no photos. |
