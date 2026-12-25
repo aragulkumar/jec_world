@@ -23,12 +23,12 @@ The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built 
 | 36 parked vehicles that can be driven | Merged |
 | 80 students walking, standing and sitting | Merged |
 | Main gate with sign and guard house | Merged |
-| Plaza: turf, dome, channel, globe tower, letters, flags | Merged; small corrections open |
+| Plaza: turf, dome, channel, globe tower, letters, flags | Merged |
 | Planting as in the video | Merged |
 | Buildings 5, 8 (Blue Building), 9, 13, 14, 15 as in the video | Merged; sides not visible in the video stay a guess |
 | Daylight like the video, sky with clouds, stars at night, far skyline, reeds in the wetland | Merged |
 | Traffic: ten vehicles that keep left, stay out of buildings and stop for people | Merged. Watched for 16 s in a browser; stopping for the walker and the car is tested in `tests/e2e/life.spec.ts`. |
-| Football turf, clay courts, nets, cricket ground, palm avenue | Merged; colour corrections open |
+| Football turf, clay courts, nets, cricket ground, palm avenue | Merged |
 | Waving flags and fountain jets | Merged |
 | Opening flight and "Fly over" tour of the video's shots | Merged; the interface fades out during the tour and place names appear |
 | Pale concrete roads, clear gate forecourt, bare earth under the bus parking | Merged |
@@ -38,7 +38,9 @@ The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built 
 | Buildings 1, 18, 21 as far as the video shows them | Merged; 19 is marked estimated except its roof, and sides not visible in the video stay a guess |
 | Pigeons, convoy of three college buses | Merged |
 
-Not checked yet: a real phone, and the full browser suite on the merged result.
+Full browser suite, 2026-12-25: 61 of 62 passed on `101f55e`; the campus wall test failed because its path ran into the plaza channel. With that test corrected, and after the last wall and paving changes, driving, traffic and people, walking, labels and camera, and phone budget were repeated on `58d7e0b`: 25 of 25 passed. Phone detail stays within 150,000 triangles and 110 draw calls.
+
+Not checked yet: a real phone, and the sound by ear.
 
 The sections below are history.
 
