@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react'
+import type { WalkStatus } from '../contracts'
 import type { BuildingView } from '../data/campus'
 import { CloseIcon } from './icons'
 import { displayName } from './names'
-import type { WalkStore } from './walkStore'
+import type { Store } from './walkStore'
 
 interface WalkReadoutProps {
   building: BuildingView
-  store: WalkStore
+  /** walker or vehicle position */
+  store: Pick<Store<Pick<WalkStatus, 'position' | 'heading'>>, 'get' | 'subscribe'>
   onDetails: (trigger: HTMLElement) => void
   onClear: () => void
 }

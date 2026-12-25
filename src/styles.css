@@ -451,10 +451,22 @@ button.map-label {
   cursor: pointer;
 }
 
-.walk-here {
+.go {
   position: absolute;
   right: max(var(--pad), env(safe-area-inset-right));
   bottom: calc(var(--dock) + 8px);
+  z-index: 6;
+  display: flex;
+  gap: 8px;
+}
+
+.go__drive {
+  display: flex;
+  gap: 1px;
+}
+
+.walk-here {
+  min-width: 44px;
   height: 48px;
   padding: 0 24px;
   border: 0;
@@ -466,6 +478,273 @@ button.map-label {
   font-weight: 700;
   cursor: pointer;
   pointer-events: auto;
+}
+
+.go__drive > .walk-here {
+  border-radius: 12px 0 0 12px;
+}
+
+.go__more {
+  padding: 0 14px;
+  border-radius: 0 12px 12px 0 !important;
+}
+
+.picker {
+  position: relative;
+}
+
+.picker__list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  min-width: 170px;
+  margin: 0;
+  padding: 6px;
+  border-radius: 14px;
+  list-style: none;
+}
+
+.hud .picker__list {
+  background: var(--paper);
+}
+
+.picker__list button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 620;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker__list button:hover {
+  background: rgb(24 48 57 / 8%);
+}
+
+/* Driving */
+.pill {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--dock) + 66px);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(22 42 78 / 92%);
+  color: #fff;
+  box-shadow: 0 10px 28px rgb(8 18 24 / 35%);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.pill[aria-disabled='true'] {
+  background: rgb(14 24 30 / 82%);
+  font-weight: 600;
+}
+
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #f7f4ec;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.keys {
+  position: absolute;
+  left: max(var(--pad), env(safe-area-inset-left));
+  bottom: calc(var(--dock) + 8px);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 14px;
+  border-radius: 12px;
+  background: rgb(14 24 30 / 72%);
+  color: #f7f4ec;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.keys span,
+.keys button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+}
+
+.keys button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.speed {
+  position: absolute;
+  right: max(var(--pad), env(safe-area-inset-right));
+  bottom: calc(var(--dock) + 4px);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: #fff;
+  text-shadow: 0 2px 12px rgb(8 18 24 / 80%);
+  font-variant-numeric: tabular-nums;
+}
+
+.speed__value {
+  font-size: 58px;
+  font-weight: 780;
+  line-height: 1;
+}
+
+.speed__unit {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.hold {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgb(255 253 248 / 88%);
+  color: var(--ink);
+  box-shadow: 0 8px 22px rgb(8 18 24 / 30%);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 750;
+  line-height: 1.15;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hold[data-held] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.hold--pad {
+  width: 70px;
+  height: 70px;
+  font-size: 15px;
+}
+
+.hold--small {
+  width: 70px;
+  height: 52px;
+}
+
+.drive-controls__steer,
+.drive-controls__pedals {
+  position: absolute;
+  bottom: calc(var(--dock) + 8px);
+}
+
+.drive-controls__steer {
+  left: max(var(--pad), env(safe-area-inset-left));
+  display: flex;
+  gap: 10px;
+}
+
+.drive-controls__pedals {
+  right: max(var(--pad), env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: repeat(2, 70px);
+  gap: 10px;
+}
+
+/* Help and map dialogs */
+.sheet-dialog {
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 34px 90px rgb(9 27 33 / 35%);
+}
+
+.sheet-dialog::backdrop {
+  background: rgb(12 29 35 / 48%);
+}
+
+.controls-list {
+  margin: 0;
+  padding: 8px 16px 14px;
+  font-size: 13.5px;
+}
+
+.controls-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+}
+
+.controls-list dt {
+  font-weight: 700;
+}
+
+.controls-list dd {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+/* The get-in prompt takes the hint's place. */
+.app:has(.pill) .hint {
+  display: none;
+}
+
+/* Moving: a quieter header and, when driving, a free bottom edge */
+.app:not([data-mode='orbit']) .share,
+.app:not([data-mode='orbit']) .hud__star,
+.app[data-mode='drive'] .places,
+.app[data-mode='drive'] .attribution__note {
+  display: none;
+}
+
+.app[data-mode='drive'] .dock__bar {
+  justify-content: flex-end;
+}
+
+.app[data-mode='drive'] .go--switch {
+  right: auto;
+  left: max(var(--pad), env(safe-area-inset-left));
+  bottom: calc(var(--dock) + 66px);
+}
+
+.app[data-mode='drive'] .go--switch .picker__list {
+  right: auto;
+  left: 0;
 }
 
 /* Bottom bar */
@@ -554,7 +833,7 @@ button.map-label {
 }
 
 .dock .segmented__option {
-  height: 40px;
+  height: 44px;
   color: inherit;
 }
 
@@ -1207,8 +1486,8 @@ button.map-label {
     display: block;
   }
 
-  .app[data-details] .walk-here,
-  .app[data-directory] .walk-here,
+  .app[data-details] .go,
+  .app[data-directory] .go,
   .app[data-details] .joystick,
   .app[data-directory] .joystick,
   .app[data-details] .walk__buttons,
@@ -1241,9 +1520,14 @@ button.map-label {
     display: none;
   }
 
-  .walk-here {
+  .go {
     right: auto;
     left: max(var(--pad), env(safe-area-inset-left));
+  }
+
+  .go .picker__list {
+    right: auto;
+    left: 0;
   }
 
   .joystick {
@@ -1267,6 +1551,64 @@ button.map-label {
     left: auto;
     width: min(320px, 46vw);
     max-height: none;
+  }
+}
+
+/* Driving on touch and small screens: the pedals take the corners. */
+@media (pointer: coarse), (max-width: 760px), (max-height: 500px) {
+  .speed {
+    top: calc(max(var(--pad), env(safe-area-inset-top)) + 52px);
+    bottom: auto;
+  }
+
+  .speed__value {
+    font-size: 44px;
+  }
+
+  .pill {
+    bottom: calc(var(--dock) + 146px);
+  }
+
+  .app[data-mode='drive'] .go--switch {
+    top: calc(max(var(--pad), env(safe-area-inset-top)) + 108px);
+    right: max(var(--pad), env(safe-area-inset-right));
+    bottom: auto;
+    left: auto;
+  }
+
+  .app[data-mode='drive'] .go--switch .picker__list {
+    top: calc(100% + 8px);
+    right: 0;
+    bottom: auto;
+    left: auto;
+  }
+}
+
+@media (max-width: 760px), (max-height: 500px) {
+  .app[data-mode='drive'] {
+    --dock: calc(52px + env(safe-area-inset-bottom));
+  }
+
+  .app[data-mode='drive'] .dock__bar {
+    display: none;
+  }
+
+  .app[data-mode='drive'][data-details] .pill,
+  .app[data-mode='drive'][data-directory] .pill,
+  .app[data-mode='drive'][data-details] .go,
+  .app[data-mode='drive'][data-directory] .go {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) {
+  .pill {
+    bottom: calc(var(--dock) + 8px);
+  }
+
+  .app[data-mode='drive'] .go--switch {
+    top: calc(max(var(--pad), env(safe-area-inset-top)) + 52px);
+    right: 150px;
   }
 }
 

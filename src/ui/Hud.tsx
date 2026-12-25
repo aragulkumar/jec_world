@@ -1,18 +1,21 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
-import type { Lighting, Quality } from '../contracts'
+import type { Lighting, Quality, VehicleKind, ViewMode } from '../contracts'
 import type { BuildingView } from '../data/campus'
 import { Dock } from './Dock'
-import { InfoIcon, SearchIcon } from './icons'
+import { VehiclePicker } from './drive/VehiclePicker'
+import { InfoIcon, PreviousIcon, SearchIcon } from './icons'
 import { ShareButton } from './ShareButton'
 
 interface HudProps {
   buildings: BuildingView[]
   selectedId: string | null
   onSelect: (id: string, trigger: HTMLElement) => void
-  walking: boolean
+  mode: ViewMode
   /** false without a working 3D view */
   canWalk: boolean
   onWalk: () => void
+  onDrive: (kind: VehicleKind) => void
+  onBack: () => void
   onWholeCampus: () => void
   lighting: Lighting
   onLighting: (lighting: Lighting) => void
@@ -39,13 +42,18 @@ function useUntouched() {
 }
 
 export function Hud(props: HudProps) {
-  const { walking, quality, directoryOpen, directoryButton } = props
+  const { mode, quality, directoryOpen, directoryButton } = props
   const untouched = useUntouched()
 
   return (
     <div className="hud">
       <header className="hud__top">
         <div className="hud__lead">
+          {mode === 'drive' && (
+            <button type="button" className="button card button--square" onClick={props.onBack} aria-label="Back to campus view" data-testid="drive-back">
+              <PreviousIcon />
+            </button>
+          )}
           <div className="brand card">
             <img className="brand__mark" src={`${import.meta.env.BASE_URL}brand/jec-logo.png`} alt="" width="40" height="40" />
             <div className="brand__copy">
@@ -108,20 +116,33 @@ export function Hud(props: HudProps) {
         </nav>
       </header>
 
-      {!walking && untouched && (
+      {mode === 'orbit' && untouched && (
         <div className="intro" data-testid="intro">
           <p className="intro__title">Walk through JEC</p>
           <p className="intro__text">A student-made 3D campus. Drag to look around, or step in and explore.</p>
         </div>
       )}
 
-      {!walking && props.canWalk && (
-        <button type="button" className="walk-here" onClick={props.onWalk} data-testid="mode-walk">
-          Walk here
-        </button>
+      {mode === 'orbit' && props.canWalk && (
+        <div className="go">
+          <div className="go__drive">
+            <button type="button" className="walk-here" onClick={() => props.onDrive('car')} data-testid="mode-drive">
+              Drive
+            </button>
+            <VehiclePicker label="▾" title="Choose a vehicle" className="walk-here go__more" testId="vehicle-menu" onPick={props.onDrive} />
+          </div>
+          <button type="button" className="walk-here" onClick={props.onWalk} data-testid="mode-walk">
+            Walk here
+          </button>
+        </div>
+      )}
+      {mode === 'drive' && (
+        <div className="go go--switch">
+          <VehiclePicker label="Vehicle ▾" title="Change vehicle" className="walk-here" testId="vehicle-switch" onPick={props.onDrive} />
+        </div>
       )}
 
-      {walking && (
+      {mode === 'walk' && (
         <div className="hint card">
           <span className="hint__desktop">W A S D or arrows to walk · Shift to run · Drag to look · Esc to leave</span>
           <span className="hint__touch">Joystick to walk · Drag the view to look</span>

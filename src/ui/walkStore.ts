@@ -1,13 +1,11 @@
-import type { WalkStatus } from '../contracts'
-
-/** Holds the walker position outside React state so 5 Hz updates only redraw the readout. */
-export function createWalkStore() {
-  let status: WalkStatus | null = null
+/** Holds a live value outside React state, so frequent updates only redraw what reads it. */
+export function createStore<T>() {
+  let value: T | null = null
   const listeners = new Set<() => void>()
   return {
-    get: () => status,
-    set: (next: WalkStatus | null) => {
-      status = next
+    get: () => value,
+    set: (next: T | null) => {
+      value = next
       listeners.forEach((listener) => listener())
     },
     subscribe: (listener: () => void) => {
@@ -19,4 +17,4 @@ export function createWalkStore() {
   }
 }
 
-export type WalkStore = ReturnType<typeof createWalkStore>
+export type Store<T> = ReturnType<typeof createStore<T>>

@@ -3,6 +3,8 @@ import { buildBuildingViews, campus } from './data/campus'
 import { BuildingDetails } from './ui/BuildingDetails'
 import { BuildingDirectory } from './ui/BuildingDirectory'
 import { BuildingLabels } from './ui/BuildingLabels'
+import { DriveControls } from './ui/drive/DriveControls'
+import { ControlsDialog, EXIT_SPEED_KMH, GetInPill, GetOutPill, KeyHints, SpeedReadout } from './ui/drive/DriveDisplay'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { Hud } from './ui/Hud'
 import { SceneMessage } from './ui/SceneMessage'
@@ -10,8 +12,20 @@ import { displayName } from './ui/names'
 import { useQuality } from './ui/useQuality'
 import { WalkControls } from './ui/WalkControls'
 import { WalkReadout } from './ui/WalkReadout'
-import { createWalkStore } from './ui/walkStore'
-import type { FocusRequest, Lighting, ViewMode, WalkInput } from './contracts'
+import { useMedia } from './ui/useMedia'
+import { createStore } from './ui/walkStore'
+import type {
+  DriveBridge,
+  DriveInput,
+  DriveStatus,
+  FocusRequest,
+  Lighting,
+  NearVehicle,
+  VehicleKind,
+  ViewMode,
+  WalkInput,
+  WalkStatus,
+} from './contracts'
 
 const SceneView = lazy(() => import('./ui/SceneView'))
 const CreditsDialog = lazy(() => import('./ui/CreditsDialog').then((module) => ({ default: module.CreditsDialog })))
@@ -49,7 +63,18 @@ export function App() {
   // While walking the details stay folded into the distance readout until asked for.
   const [walkDetails, setWalkDetails] = useState(false)
   const [focusSearch, setFocusSearch] = useState(false)
-  const walkStore = useMemo(createWalkStore, [])
+  const walkStore = useMemo(() => createStore<WalkStatus>(), [])
+  const driveStore = useMemo(() => createStore<DriveStatus>(), [])
+  const driveInput = useRef<DriveInput>({ steer: 0, throttle: 0, handbrake: false, horn: false, lookDX: 0, lookDY: 0 })
+  const [driveRequest, setDriveRequest] = useState<DriveBridge['request']>({ vehicleId: null, kind: 'car' })
+  const [near, setNear] = useState<NearVehicle | null>(null)
+  const [controlsOpen, setControlsOpen] = useState(false)
+  const drive = useMemo<DriveBridge>(
+    () => ({ input: driveInput, request: driveRequest, onStatus: driveStore.set, onNear: setNear }),
+    [driveRequest, driveStore],
+  )
+  const smallScreen = useMedia(PHONE_QUERY)
+  const touch = useMedia('(pointer: coarse)')
   const [quality, toggleQuality] = useQuality()
   const [webgl] = useState(hasWebGL)
   const [sceneReady, setSceneReady] = useState(false)
@@ -66,7 +91,10 @@ export function App() {
   const focusToken = useRef(0)
   const selected = buildings.find((building) => building.id === selectedId) ?? null
   const walking = mode === 'walk'
-  const detailsShown = selected !== null && (!walking || walkDetails)
+  const driving = mode === 'drive'
+  // Walking or driving: the view follows the visitor and details stay folded.
+  const moving = mode !== 'orbit'
+  const detailsShown = selected !== null && (!moving || walkDetails)
 
   const select = useCallback((id: string | null, trigger?: HTMLElement | null) => {
     setSelectedId(id)
@@ -77,19 +105,36 @@ export function App() {
     focusToken.current += 1
     setFocus({ id, token: focusToken.current })
     // Small screens fit one sheet, and walking needs a clear view.
-    if (walking || window.matchMedia(PHONE_QUERY).matches) setDirectoryOpen(false)
-  }, [walking])
+    if (moving || window.matchMedia(PHONE_QUERY).matches) setDirectoryOpen(false)
+  }, [moving])
 
   const changeMode = useCallback(
     (next: ViewMode) => {
       if (next === mode) return
       walkStore.set(null)
+      driveStore.set(null)
+      setControlsOpen(false)
       setWalkDetails(false)
       setDirectoryOpen(false)
       setMode(next)
     },
-    [mode, walkStore],
+    [mode, walkStore, driveStore],
   )
+
+  const startDrive = useCallback(
+    (request: DriveBridge['request']) => {
+      // A focused button would react to Space, which is the handbrake.
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      setDriveRequest(request)
+      changeMode('drive')
+    },
+    [changeMode],
+  )
+  const bringVehicle = useCallback((kind: VehicleKind) => startDrive({ vehicleId: null, kind }), [startDrive])
+  const getIn = useCallback(() => near && startDrive({ vehicleId: near.id, kind: near.kind }), [near, startDrive])
+  const getOut = useCallback(() => {
+    if (Math.abs(driveStore.get()?.speedKmh ?? 0) <= EXIT_SPEED_KMH) changeMode('walk')
+  }, [changeMode, driveStore])
 
   const closeDetails = useCallback(() => {
     select(null)
@@ -111,13 +156,13 @@ export function App() {
   const openDirectory = useCallback(
     (search: boolean) => {
       if (window.matchMedia(PHONE_QUERY).matches) {
-        if (walking) setWalkDetails(false)
+        if (moving) setWalkDetails(false)
         else select(null)
       }
       setFocusSearch(search)
       setDirectoryOpen(true)
     },
-    [walking, select],
+    [moving, select],
   )
 
   useEffect(() => {
@@ -135,8 +180,15 @@ export function App() {
         document.querySelector<HTMLInputElement>('[data-testid="search-input"]')?.focus()
         return
       }
+      const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat
+      if (plain && canWalk && !(event.target instanceof HTMLInputElement)) {
+        const key = event.key.toLowerCase()
+        if (key === 'e' && driving) getOut()
+        else if (key === 'e' && walking) getIn()
+        else if (key === 'h' && driving) setControlsOpen(true)
+      }
       if (event.key !== 'Escape') return
-      if (walking) {
+      if (moving) {
         if (directoryOpen) closeDirectory()
         else if (selected && walkDetails) closeWalkDetails()
         else changeMode('orbit')
@@ -145,7 +197,18 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [walking, walkDetails, selected, directoryOpen, openDirectory, changeMode, closeDetails, closeDirectory, closeWalkDetails])
+  }, [moving, walking, driving, canWalk, getIn, getOut, walkDetails, selected, directoryOpen, openDirectory, changeMode, closeDetails, closeDirectory, closeWalkDetails])
+
+  // After a mouse or touch click while driving, hand the keyboard back to the vehicle.
+  useEffect(() => {
+    if (!driving) return
+    const release = (event: MouseEvent) => {
+      const button = event.detail > 0 && event.target instanceof Element ? event.target.closest('button') : null
+      if (button && !button.closest('dialog, .panel, .picker')) button.blur()
+    }
+    window.addEventListener('click', release)
+    return () => window.removeEventListener('click', release)
+  }, [driving])
 
   return (
     <main className="app" data-lighting={lighting} data-mode={mode} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
@@ -166,6 +229,7 @@ export function App() {
                 quality={quality}
                 walkInput={walkInput}
                 onWalkStatus={walkStore.set}
+                drive={drive}
                 onReady={() => setSceneReady(true)}
                 onContextLost={setContextLost}
               />
@@ -182,9 +246,11 @@ export function App() {
         buildings={buildings}
         selectedId={selectedId}
         onSelect={select}
-        walking={walking}
+        mode={mode}
         canWalk={canWalk}
         onWalk={() => changeMode('walk')}
+        onDrive={bringVehicle}
+        onBack={() => changeMode('orbit')}
         onWholeCampus={() => {
           changeMode('orbit')
           select(null)
@@ -210,14 +276,30 @@ export function App() {
           />
         )}
         {walking && <WalkControls input={walkInput} onExit={() => changeMode('orbit')} />}
-        {walking && selected && !walkDetails && (
-          <WalkReadout building={selected} store={walkStore} onDetails={() => setWalkDetails(true)} onClear={() => select(null)} />
+        {moving && selected && !walkDetails && (
+          <WalkReadout
+            building={selected}
+            store={driving ? driveStore : walkStore}
+            onDetails={() => setWalkDetails(true)}
+            onClear={() => select(null)}
+          />
+        )}
+        {walking && near && canWalk && <GetInPill near={near} onGetIn={getIn} />}
+        {driving && (
+          <>
+            {/* Small screens have no room for the controls under a sheet; leaving them out also releases them. */}
+            {(touch || smallScreen) && !(smallScreen && (directoryOpen || detailsShown)) && <DriveControls input={driveInput} />}
+            <GetOutPill store={driveStore} onGetOut={getOut} />
+            <SpeedReadout store={driveStore} />
+            {!touch && !smallScreen && <KeyHints onShowAll={() => setControlsOpen(true)} />}
+            {controlsOpen && <ControlsDialog onClose={() => setControlsOpen(false)} />}
+          </>
         )}
         {detailsShown && selected && (
           <BuildingDetails
             building={selected}
-            onClose={walking ? closeWalkDetails : closeDetails}
-            onWalk={!walking && canWalk ? () => changeMode('walk') : undefined}
+            onClose={moving ? closeWalkDetails : closeDetails}
+            onWalk={!moving && canWalk ? () => changeMode('walk') : undefined}
             onOpenPhoto={(index, trigger) => {
               photoTrigger.current = trigger
               setPhotoIndex(index)
