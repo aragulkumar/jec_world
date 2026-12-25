@@ -7,6 +7,10 @@ import { waitForRest } from './walk'
 const REPORT_DIR = reportDir('drive')
 const KINDS = ['car', 'bicycle', 'motorbike', 'rickshaw', 'bus'] as const
 
+// With reduced motion the traffic and the crowd stand still, so these tests measure only the player's
+// vehicle. Parked vehicles are still there. Moving traffic and people have their own tests.
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
 const faster = (page: Page, kmh: number) => expect.poll(() => speed(page), { timeout: 45_000, intervals: [100] }).toBeGreaterThan(kmh)
 const reversing = (page: Page, kmh: number) => expect.poll(() => speed(page), { timeout: 45_000, intervals: [100] }).toBeLessThan(-kmh)
 
@@ -81,10 +85,11 @@ test('the keys drive and steer, and the brake holds the car until it is pressed 
   expect(problems).toEqual([])
 })
 
-// Behind the start next to building 8 stands building 18; behind the one next to building 20, the compound wall.
+// Backing with full lock from the spawn by building 2 meets that building; straight back from the one by
+// building 20 meets the compound wall. Holding the steering key first makes the path the same every time.
 for (const wall of [
-  { what: 'a building', select: 8, gap: (point: Point) => distanceToBuilding(point, 18) },
-  { what: 'the compound wall', select: 20, gap: distanceToBoundary },
+  { what: 'a building', select: 2, steer: 'a', gap: (point: Point) => distanceToBuilding(point, 2) },
+  { what: 'the compound wall', select: 20, steer: null, gap: distanceToBoundary },
 ]) {
   test(`${wall.what} stops the car`, async ({ page }) => {
     test.setTimeout(150_000)
@@ -94,13 +99,17 @@ for (const wall of [
     await startDrive(page)
     const start = await driven(page)
     const path: Pose[] = [start]
+    if (wall.steer) {
+      await page.keyboard.down(wall.steer)
+      await page.waitForTimeout(1000)
+    }
     await page.keyboard.down('s')
     await expect
       .poll(
         async () => {
           const now = await driven(page)
           path.push(now)
-          return offset(start, now).ahead < -1 && Math.abs(now.speedKmh) < 0.5
+          return distance(now.position, start.position) > 1 && Math.abs(now.speedKmh) < 0.5
         },
         { timeout: 90_000, intervals: [200] },
       )
@@ -111,9 +120,10 @@ for (const wall of [
     path.push(end)
     await page.screenshot({ path: `${REPORT_DIR}/against-${wall.what.split(' ').pop()}.jpg`, quality: 80 })
     await page.keyboard.up('s')
+    if (wall.steer) await page.keyboard.up(wall.steer)
 
     expect(Math.abs(end.speedKmh)).toBeLessThan(1)
-    test.info().annotations.push({ type: 'travel', description: `${(-offset(start, end).ahead).toFixed(1)} m in reverse` })
+    test.info().annotations.push({ type: 'travel', description: `${distance(start.position, end.position).toFixed(1)} m in reverse` })
     for (const pose of path) {
       for (const point of bodyPoints(pose)) {
         expect(inRing(point, campus.boundary), `left the campus at ${pose.position}`).toBe(true)
@@ -260,7 +270,7 @@ test('leaving drive restores the view and drops held keys', async ({ page }) => 
 
 test('on a phone the pedals drive, steer, hold the brake and reverse', async ({ browser }) => {
   test.setTimeout(150_000)
-  await withContext(browser, PHONE, async (page) => {
+  await withContext(browser, { ...PHONE, reducedMotion: 'reduce' }, async (page) => {
     const problems = collectProblems(page)
     await openCampus(page)
     await page.getByTestId('mode-drive').tap()
