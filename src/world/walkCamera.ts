@@ -1,6 +1,6 @@
 import type { BuildingView } from '../data/campus'
 
-interface Wall {
+export interface Wall {
   ax: number
   az: number
   bx: number
