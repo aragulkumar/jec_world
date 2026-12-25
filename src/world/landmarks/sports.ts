@@ -6,7 +6,9 @@
 import type { LandmarkStructure, LandmarkSurface } from '../../contracts'
 import type { Vec2 } from '../../data/campus'
 import { landmarks } from '../../data/landmarks'
-import { plot, type Plot } from './ground-frame'
+import * as THREE from 'three'
+import { clump } from '../foliage'
+import { blendedGround, plot, type Plot } from './ground-frame'
 import type { Mesher, Point } from './mesher'
 
 const LINE = '#f1f2ec'
@@ -15,10 +17,26 @@ const WHITE_STEEL = '#eef0ee'
 const ROOF = '#d5d9da'
 const ROOF_EDGE = '#a9aeb1'
 const PANEL = '#e9eae4'
+const NET_FRAME = '#2f7fd6'
+/** The floors under the practice nets: a pinkish mat in the western cage, blue-green in the eastern. */
+const NET_FLOORS: Record<string, string> = { 'net-floor-1': '#c4958a', 'net-floor-2': '#2d7f7a' }
+const RUST = new THREE.Color('#8e5a34')
+const WORN_GREEN = new THREE.Color('#6b6a30')
+
+/** The practice ground: rust brown with a little green. */
+function practiceGround(ground: Mesher) {
+  const area = plot('cricket-practice-turf')
+  if (!area) return
+  blendedGround(ground, area, 10, 0.127, (east, north) => {
+    const grass = Math.max(0, Math.min(1, (clump(east + 5, north + 11, 11) - 0.35) * 2.2))
+    return `#${RUST.clone().lerp(WORN_GREEN, grass).getHexString()}`
+  })
+}
 
 /** Height of each kind of surface; small steps keep overlapping patches from flickering. */
 const SURFACE: Record<string, { y: number; color: string }> = {
-  earth: { y: 0.116, color: '#b09873' },
+  // Pale pinkish beige, as the bare ground looks from above (k_033.9).
+  earth: { y: 0.116, color: '#c9b8ab' },
   concrete: { y: 0.122, color: '#c6c3ba' },
   gravel: { y: 0.125, color: '#a5a29c' },
   clay: { y: 0.128, color: '#c05a35' },
@@ -103,11 +121,11 @@ function cage(item: LandmarkStructure, solid: Mesher, net: Mesher, color: string
     for (const x of [-half, 0, half]) {
       for (const z of [-end, 0, end]) {
         if (x === 0 && z === 0) continue
-        solid.bar([x, 0, z], [x, high, z], 0.11, STEEL)
+        solid.bar([x, 0, z], [x, high, z], 0.16, NET_FRAME)
       }
     }
-    for (const x of [-half, 0, half]) solid.bar([x, high, -end], [x, high, end], 0.09, STEEL)
-    for (const z of [-end, end]) solid.bar([-half, high, z], [half, high, z], 0.09, STEEL)
+    for (const x of [-half, 0, half]) solid.bar([x, high, -end], [x, high, end], 0.14, NET_FRAME)
+    for (const z of [-end, end]) solid.bar([-half, high, z], [half, high, z], 0.14, NET_FRAME)
   })
   net.at(item.x, item.z, item.heading, () => {
     const cell = 0.3
@@ -211,7 +229,8 @@ export function buildSports(solid: Mesher, ground: Mesher, net: Mesher, detail: 
   const surfaces: LandmarkSurface[] = landmarks.surfaces.filter((surface) => !surface.id.startsWith('plaza-') && surface.id !== 'courtyard-cricket')
   for (const surface of surfaces) {
     const paintOf = SURFACE[surface.kind]
-    if (paintOf) ground.flat(surface.polygon, paintOf.y, paintOf.color)
+    if (surface.id === 'cricket-practice-turf') practiceGround(ground)
+    else if (paintOf) ground.flat(surface.polygon, paintOf.y, NET_FLOORS[surface.id] ?? paintOf.color)
   }
   football(ground)
   courts(solid, ground, net)
