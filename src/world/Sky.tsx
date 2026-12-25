@@ -66,12 +66,27 @@ uniform vec3 horizon;
 uniform vec3 zenith;
 uniform vec3 cloud;
 uniform vec3 glow;
+uniform vec3 skyline;
 uniform vec3 sunDirection;
 uniform float cover;
 uniform float stars;
 uniform float drift;
 uniform sampler2D noise;
 varying vec3 vDirection;
+
+/** A row of far towers, by compass direction: how much of this pixel they cover. */
+float towers(float turn, float up, float columns, float seed) {
+  float place = turn * columns;
+  float id = floor(place);
+  float pick = fract(sin((id + seed) * 12.9898) * 43758.5453);
+  float across = abs(fract(place) - 0.5);
+  float blur = max(fwidth(place), 0.02);
+  // They stand in groups with open country between.
+  float group = smoothstep(0.5, 0.58, texture2D(noise, vec2(turn * 2.0, seed * 0.013)).r);
+  float height = (0.004 + pick * pick * 0.017) * group;
+  float rise = max(fwidth(up), 0.0004);
+  return (1.0 - smoothstep(0.38 - blur, 0.38 + blur, across)) * (1.0 - smoothstep(height - rise, height + rise, up)) * step(0.0005, height);
+}
 
 void main() {
   vec3 direction = normalize(vDirection);
@@ -84,6 +99,12 @@ void main() {
     + texture2D(noise, layer * 0.27 - vec2(drift * 0.7, 0.0)).r * 0.32;
   float body = smoothstep(cover, cover + 0.2, shape) * smoothstep(0.015, 0.22, up);
   color = mix(color, cloud, body * 0.82);
+  // Their feet dissolve in the haze, which hides where the map ends.
+  if (abs(direction.y) < 0.035) {
+    float turn = atan(direction.x, -direction.z) / 6.2831853 + 0.5;
+    float far = max(towers(turn, up, 620.0, 5.0) * 0.55, towers(turn, up, 430.0, 41.0) * 0.8);
+    color = mix(color, skyline, far * 0.7 * smoothstep(-0.032, 0.004, direction.y));
+  }
   if (stars > 0.0) {
     vec3 cell = floor(direction * 170.0);
     float spark = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
@@ -114,6 +135,7 @@ export function Sky({ lighting }: { lighting: Lighting }) {
             zenith: { value: new THREE.Color() },
             cloud: { value: new THREE.Color() },
             glow: { value: new THREE.Color() },
+            skyline: { value: new THREE.Color() },
             sunDirection: { value: new THREE.Vector3(0, 1, 0) },
             cover: { value: 0.5 },
             stars: { value: 0 },
@@ -132,6 +154,7 @@ export function Sky({ lighting }: { lighting: Lighting }) {
     uniforms.zenith.value.set(sky.zenith)
     uniforms.cloud.value.set(sky.cloud)
     uniforms.glow.value.set(sky.glow)
+    uniforms.skyline.value.set(sky.skyline)
     uniforms.sunDirection.value.set(...sky.sunPosition).normalize()
     uniforms.cover.value = sky.cover
     uniforms.stars.value = sky.stars

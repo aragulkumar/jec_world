@@ -10,6 +10,8 @@ export interface SkyPreset {
   /** Higher means fewer clouds. */
   cover: number
   stars: number
+  /** Far towers in the haze. */
+  skyline: string
   hemiSky: string
   hemiGround: string
   hemi: number
@@ -29,6 +31,7 @@ export const SKY: Record<Lighting, SkyPreset> = {
     glow: '#3a3428',
     cover: 0.52,
     stars: 0,
+    skyline: '#b4c7d4',
     hemiSky: '#dfeaf6',
     hemiGround: '#bdb7a8',
     hemi: 1.5,
@@ -44,6 +47,7 @@ export const SKY: Record<Lighting, SkyPreset> = {
     glow: '#7a3a12',
     cover: 0.5,
     stars: 0,
+    skyline: '#c58f7c',
     hemiSky: '#cdbcd4',
     hemiGround: '#7a6c60',
     hemi: 1.45,
@@ -59,6 +63,7 @@ export const SKY: Record<Lighting, SkyPreset> = {
     glow: '#0a1020',
     cover: 0.56,
     stars: 0.85,
+    skyline: '#101a30',
     hemiSky: '#6f86bd',
     hemiGround: '#1c2230',
     hemi: 1.75,
