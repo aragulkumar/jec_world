@@ -37,8 +37,8 @@ export interface VehicleScene {
   /** headlamps on */
   dark: boolean
   dt: number
-  /** who shows in this vehicle's seat, if anyone, and which crowd draws them */
-  riderOf: (vehicle: FleetVehicle) => { look: PersonLook; crowd: People } | null
+  /** who shows in this vehicle's seat, if anyone, and which crowd draws them near and far */
+  riderOf: (vehicle: FleetVehicle) => { look: PersonLook; crowd: People; far?: People } | null
   /** whether a sphere on the ground can be seen; the rest are not drawn */
   inView: (x: number, z: number, radius: number) => boolean
   /** triangles the vehicles may use, their riders included */
@@ -113,7 +113,7 @@ export class VehicleRenderer {
           polygonOffsetUnits: -4,
         }),
       ),
-      capacity,
+      capacity * 3,
     )
     // Body, window band and roof in unit size, for vehicles too far away to show shape.
     this.far = mesh(
@@ -129,6 +129,29 @@ export class VehicleRenderer {
     mesh.setMatrixAt(mesh.count, transform)
     if (hex) mesh.setColorAt(mesh.count, this.color.set(hex))
     mesh.count += 1
+  }
+
+  /** Sits a rider in the vehicle whose transform is in `root`. */
+  private seat(crowd: People, look: PersonLook, { seat }: VehicleModel, vehicle: FleetVehicle, rolled: number) {
+    if (!seat) return
+    const at = this.position.set(seat.x, seat.y, seat.z).applyMatrix4(this.root)
+    crowd.add(look, { x: at.x, y: at.y, z: at.z, heading: vehicle.heading, phase: rolled * 2.4, amount: 0, kind: seat.pose })
+  }
+
+  /** A soft patch on the ground; also used under people, between `update` and `commit`. */
+  shadow(x: number, y: number, z: number, width: number, length: number, heading = 0) {
+    this.quaternion.setFromEuler(this.euler.set(0, Math.PI - heading, 0))
+    this.matrix.compose(this.position.set(x, y + 0.02, z), this.quaternion, this.scale.set(width, 1, length))
+    this.add(this.shade, this.matrix)
+  }
+
+  commit() {
+    for (const child of this.group.children) {
+      const mesh = child as THREE.InstancedMesh
+      mesh.visible = mesh.count > 0
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
   }
 
   update(vehicles: Iterable<FleetVehicle>, { viewer, detailM, dark, dt, riderOf, inView, budget, lead }: VehicleScene) {
@@ -148,11 +171,9 @@ export class VehicleRenderer {
       this.tracks.set(vehicle.id, track)
       track.rolled += vehicle.speed * dt
       track.y += (ground - track.y) * Math.min(1, dt * 10)
+      this.shadow(vehicle.x, track.y, vehicle.z, spec.widthM * 1.5, spec.lengthM * 1.2, vehicle.heading)
       this.quaternion.setFromEuler(this.euler.set(0, Math.PI - vehicle.heading, 0))
       this.root.compose(this.position.set(vehicle.x, track.y, vehicle.z), this.quaternion, this.scale.set(1, 1, 1))
-
-      this.local.makeScale(spec.widthM * 1.5, 1, spec.lengthM * 1.2).setPosition(0, 0.02, 0)
-      this.add(this.shade, this.matrix.multiplyMatrices(this.root, this.local))
 
       const rider = kind.model.seat ? riderOf(vehicle) : null
       const cost = kind.cost + (rider ? SEATED : 0)
@@ -163,6 +184,8 @@ export class VehicleRenderer {
         const thin = spec.widthM < 1 ? 0.35 : 1
         this.local.makeScale(spec.widthM * thin, spec.heightM * (thin < 1 ? 0.75 : 1), spec.lengthM)
         this.add(this.far, this.matrix.multiplyMatrices(this.root, this.local), vehicle.colour)
+        // A two-wheeler is mostly its rider.
+        if (rider?.far && thin < 1) this.seat(rider.far, rider.look, kind.model, vehicle, track.rolled)
         continue
       }
       used += cost
@@ -182,17 +205,7 @@ export class VehicleRenderer {
         const hex = lamp.kind === 'head' ? (dark ? '#fff3c4' : '#d8dde0') : vehicle.braking ? '#ff2a1a' : dark ? '#a3150e' : '#7c1a14'
         this.add(this.lamps, this.matrix.multiplyMatrices(this.root, this.local), hex)
       }
-      if (model.seat && rider) {
-        const seat = this.position.set(model.seat.x, model.seat.y, model.seat.z).applyMatrix4(this.root)
-        const pose = { x: seat.x, y: seat.y, z: seat.z, heading: vehicle.heading, phase: track.rolled * 2.4, amount: 0, kind: model.seat.pose }
-        rider.crowd.add(rider.look, pose)
-      }
-    }
-    for (const child of this.group.children) {
-      const mesh = child as THREE.InstancedMesh
-      mesh.visible = mesh.count > 0
-      mesh.instanceMatrix.needsUpdate = true
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      if (rider) this.seat(rider.crowd, rider.look, model, vehicle, track.rolled)
     }
   }
 

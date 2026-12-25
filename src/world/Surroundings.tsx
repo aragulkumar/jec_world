@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Lighting } from '../contracts'
 import type { Vec2 } from '../data/campus'
 import { surroundings, type SurroundingRoadClass } from '../data/surroundings'
-import { SKY } from './Atmosphere'
+import { SKY } from './skyPresets'
 import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
 import { landTexture, landUv } from './ground'
 import { useDisposable } from './resources'
@@ -34,7 +34,6 @@ const ROAD_WIDTH_M: Record<SurroundingRoadClass, number> = {
 const PAINT = {
   green: '#6f8448',
   water: '#4f7582',
-  wetland: '#5f7a66',
   road: '#6a6c68',
   path: '#b5a688',
   rail: '#857765',
@@ -74,9 +73,8 @@ function flatContext(): THREE.BufferGeometry {
 
   return merge([
     paint(flatGeometry(green.map((area) => area.rings), Y.green), solid(PAINT.green)),
-    ...(['water', 'wetland'] as const).map((kind) =>
-      paint(flatGeometry(water.filter((area) => area.kind === kind).map((area) => area.rings), Y.water), solid(PAINT[kind])),
-    ),
+    // Wetland is painted into the land texture, reeds and all.
+    paint(flatGeometry(water.filter((area) => area.kind === 'water').map((area) => area.rings), Y.water), solid(PAINT.water)),
     ...(Object.keys(ROAD_WIDTH_M) as SurroundingRoadClass[]).flatMap((kind) => {
       const points = lines((candidate) => candidate === kind)
       if (!points.length) return []
@@ -160,7 +158,7 @@ export function Surroundings({ boundary, lighting }: { boundary: Vec2[]; lightin
 
   useEffect(() => {
     // The shader mixes after colour-space conversion, so the uniform is given in sRGB.
-    sky.value.set(SKY[lighting]).convertLinearToSRGB()
+    sky.value.set(SKY[lighting].horizon).convertLinearToSRGB()
     invalidate()
   }, [invalidate, lighting, sky])
 

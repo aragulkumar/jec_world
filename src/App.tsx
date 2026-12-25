@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSound } from './audio/useSound'
 import { buildBuildingViews, campus } from './data/campus'
+import { openingWanted } from './sim/flight'
 import { BuildingDetails } from './ui/BuildingDetails'
 import { BuildingDirectory } from './ui/BuildingDirectory'
 import { BuildingLabels } from './ui/BuildingLabels'
@@ -20,6 +21,7 @@ import type {
   DriveBridge,
   DriveInput,
   DriveStatus,
+  FlightRequest,
   FocusRequest,
   Lighting,
   NearVehicle,
@@ -65,6 +67,12 @@ export function App() {
   const [mode, setMode] = useState<ViewMode>('orbit')
   // While walking the details stay folded into the distance readout until asked for.
   const [walkDetails, setWalkDetails] = useState(false)
+  // The app opens with the campus rising from its plan; "Fly over" asks for the tour.
+  const [flight, setFlight] = useState<FlightRequest | null>(() =>
+    openingWanted(window.location.search, window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? { kind: 'opening', token: 0 } : null,
+  )
+  const flightToken = useRef(0)
+  const endFlight = useCallback(() => setFlight(null), [])
   const [focusSearch, setFocusSearch] = useState(false)
   const walkStore = useMemo(() => createStore<WalkStatus>(), [])
   const driveStore = useMemo(() => createStore<DriveStatus>(), [])
@@ -122,6 +130,7 @@ export function App() {
       setMapOpen(false)
       setWalkDetails(false)
       setDirectoryOpen(false)
+      setFlight(null)
       setMode(next)
     },
     [mode, walkStore, driveStore],
@@ -171,8 +180,19 @@ export function App() {
     [moving, select],
   )
 
+  const toggleTour = () => {
+    if (flight?.kind === 'tour') return setFlight(null)
+    // The tour wants the whole canvas.
+    select(null)
+    setDirectoryOpen(false)
+    flightToken.current += 1
+    setFlight({ kind: 'tour', token: flightToken.current })
+  }
+
   useEffect(() => {
-    if (!canWalk) changeMode('orbit')
+    if (canWalk) return
+    setFlight(null)
+    changeMode('orbit')
   }, [canWalk, changeMode])
 
   useEffect(() => {
@@ -224,7 +244,7 @@ export function App() {
   }, [driving])
 
   return (
-    <main className="app" data-lighting={lighting} data-mode={mode} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
+    <main className="app" data-lighting={lighting} data-mode={mode} data-flight={flight?.kind} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
       <div className="stage">
         {webgl ? (
           <ErrorBoundary fallback={NO_3D} onFail={() => setSceneFailed(true)}>
@@ -243,6 +263,8 @@ export function App() {
                 walkInput={walkInput}
                 onWalkStatus={walkStore.set}
                 drive={drive}
+                flight={flight}
+                onFlightEnd={endFlight}
                 onReady={() => setSceneReady(true)}
                 onContextLost={setContextLost}
               />
@@ -263,6 +285,8 @@ export function App() {
         canWalk={canWalk}
         onWalk={() => changeMode('walk')}
         onDrive={bringVehicle}
+        touring={flight?.kind === 'tour'}
+        onTour={toggleTour}
         onBack={() => changeMode('orbit')}
         onWholeCampus={() => {
           changeMode('orbit')

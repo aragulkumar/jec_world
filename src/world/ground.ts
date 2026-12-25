@@ -8,6 +8,38 @@ import { clump, noise } from './foliage'
 const FIELDS = ['#7f8a5c', '#8b9163', '#97946a', '#a49a72', '#a08a6c', '#75855a', '#89875f']
 const LAWNS = ['#9aa872', '#a3ae78', '#93a26d', '#adb07f', '#b4ac85']
 
+/** Reeds and floating weed, palest last, and the open water between them. */
+const MARSH = ['#4d6638', '#5a733c', '#657f41', '#758e49', '#8ba053']
+const POOL = '#6d8a8c'
+
+/** Wetland as the video shows it south of the University: reeds, weed and a little open water. */
+function drawMarsh(context: CanvasRenderingContext2D) {
+  const areas = surroundings.water.filter((area) => area.kind === 'wetland')
+  const { minX, maxX, minZ, maxZ } = surroundings.meta.extent
+  context.save()
+  context.beginPath()
+  for (const ring of areas.flatMap((area) => area.rings)) {
+    ring.forEach(([x, z], index) => (index ? context.lineTo(x, z) : context.moveTo(x, z)))
+    context.closePath()
+  }
+  context.clip('evenodd')
+  context.fillStyle = MARSH[1]
+  context.fillRect(minX, minZ, maxX - minX, maxZ - minZ)
+  const step = 9
+  for (let x = minX; x < maxX; x += step) {
+    for (let z = minZ; z < maxZ; z += step) {
+      const wet = clump(x, z, 120)
+      const tone = clump(x + 700, z, 34) * 0.75 + noise(x, z, 13) * 0.25
+      context.globalAlpha = 0.8
+      context.fillStyle = wet > 0.66 ? POOL : MARSH[Math.min(MARSH.length - 1, Math.floor(tone * MARSH.length))]
+      context.beginPath()
+      context.arc(x + noise(x, z, 14) * 6, z + noise(x, z, 15) * 6, step * (0.6 + noise(x, z, 16) * 0.5), 0, Math.PI * 2)
+      context.fill()
+    }
+  }
+  context.restore()
+}
+
 /** Draws the whole extract once: fields outside the boundary, mottled lawn and earth inside. */
 export function landTexture(boundary: Vec2[], width: number): THREE.CanvasTexture {
   const { minX, maxX, minZ, maxZ } = surroundings.meta.extent
@@ -33,6 +65,7 @@ export function landTexture(boundary: Vec2[], width: number): THREE.CanvasTextur
     }
   }
   context.restore()
+  drawMarsh(context)
 
   context.save()
   context.beginPath()

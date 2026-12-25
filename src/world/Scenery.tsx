@@ -8,6 +8,7 @@ import { appearance } from '../data/appearance'
 import { entranceFrame, wallPoint } from './facade'
 import { flatGeometry } from './geometry'
 import { Instances } from './Instances'
+import { onLandmark } from './landmarks/keepout'
 import { isPlazaLamp } from './landmarks/plaza'
 import { useDisposable, type InstanceSetup } from './resources'
 import { Streets } from './Streets'
@@ -116,6 +117,7 @@ function Forecourt({ campus, buildings }: { campus: CampusData; buildings: Build
             const clear = corners.every(
               (corner) =>
                 insideRing(corner, campus.boundary) &&
+                !onLandmark(corner[0], corner[1], 0) &&
                 !buildings.some((other) => other.geometry.polygons.some((polygon) => insideRing(corner, polygon[0]) && other !== building)),
             )
             if (!clear) continue

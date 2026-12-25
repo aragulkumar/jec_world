@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { BuildingView, Vec2 } from '../../data/campus'
 import { CloseIcon } from '../icons'
 import { buildingAt, drawArrow, drawMarker, MAP_BOUNDS, mapLayer } from './mapLayer'
@@ -21,23 +21,44 @@ const VIEW = {
   depth: MAP_BOUNDS.depth - INSET_M * 2,
 }
 
-/** Names are lifted or dropped until none covers another. */
-function separate(names: HTMLElement[]) {
-  const taken: DOMRect[] = []
-  for (const name of names) {
+const EDGE_PX = 4
+const GAP_PX = 2
+/** Places to try for a name, nearest first. */
+const OFFSETS = Array.from({ length: 25 * 41 }, (_, index): Vec2 => [((index % 25) - 12) * 12, (Math.floor(index / 25) - 20) * 7]).sort(
+  (a, b) => Math.hypot(...a) - Math.hypot(...b),
+)
+
+/** Moves every name to the nearest place where it covers no other and stays on the map. Returns the moves. */
+function separate(area: HTMLElement): Map<string, Vec2> {
+  const bounds = area.getBoundingClientRect()
+  const taken: { left: number; right: number; top: number; bottom: number }[] = []
+  const moves = new Map<string, Vec2>()
+  for (const name of area.querySelectorAll<HTMLElement>('.fullmap__name')) {
     name.style.translate = ''
     const base = name.getBoundingClientRect()
-    let box = base
-    for (let step = 0; step < 12; step += 1) {
-      const offset = (step % 2 ? 1 : -1) * Math.ceil(step / 2) * (base.height + 2)
-      box = new DOMRect(base.x, base.y + offset, base.width, base.height)
-      if (taken.every((other) => box.right <= other.left || box.left >= other.right || box.bottom <= other.top || box.top >= other.bottom)) {
-        name.style.translate = `0 ${offset}px`
-        break
-      }
-    }
-    taken.push(box)
+    const at = ([x, y]: Vec2) => ({ left: base.left + x, right: base.right + x, top: base.top + y, bottom: base.bottom + y })
+    const move =
+      OFFSETS.find((offset) => {
+        const box = at(offset)
+        return (
+          box.left >= bounds.left + EDGE_PX &&
+          box.right <= bounds.right - EDGE_PX &&
+          box.top >= bounds.top + EDGE_PX &&
+          box.bottom <= bounds.bottom - EDGE_PX &&
+          taken.every(
+            (other) =>
+              box.right + GAP_PX <= other.left ||
+              box.left >= other.right + GAP_PX ||
+              box.bottom + GAP_PX <= other.top ||
+              box.top >= other.bottom + GAP_PX,
+          )
+        )
+      }) ?? OFFSETS[0]
+    name.style.translate = `${move[0]}px ${move[1]}px`
+    taken.push(at(move))
+    moves.set(name.dataset.building ?? '', move)
   }
+  return moves
 }
 
 export function FullMap({ buildings, store, selected, onSelect, onClose }: FullMapProps) {
@@ -49,10 +70,13 @@ export function FullMap({ buildings, store, selected, onSelect, onClose }: FullM
     if (!dialog.current?.open) dialog.current?.showModal()
   }, [])
 
-  useEffect(() => {
+  // Before the first paint, so the names never show on top of each other.
+  useLayoutEffect(() => {
     const element = canvas.current
     const context = element?.getContext('2d')
-    if (!element || !context) return
+    if (!element || !context || !area.current) return
+    const names = area.current
+    let moves = new Map<string, Vec2>()
     const draw = () => {
       const width = element.clientWidth
       const ratio = Math.min(window.devicePixelRatio, 2)
@@ -68,21 +92,39 @@ export function FullMap({ buildings, store, selected, onSelect, onClose }: FullM
         paint()
         context.restore()
       }
+      // A thin line leads from a name that had to move back to its building.
+      for (const building of buildings) {
+        const move = moves.get(building.id)
+        if (!move || Math.hypot(...move) < 12) continue
+        place(building.geometry.anchor, () => {
+          context.strokeStyle = context.fillStyle = 'rgb(24 48 57 / 75%)'
+          context.lineWidth = 1.5
+          context.beginPath()
+          context.moveTo(0, 0)
+          context.lineTo(move[0], move[1])
+          context.stroke()
+          context.beginPath()
+          context.arc(0, 0, 3, 0, Math.PI * 2)
+          context.fill()
+        })
+      }
       if (selected) place(selected.geometry.anchor, () => drawMarker(context, 7))
       const status = store.get()
       if (status) place(status.position, () => drawArrow(context, status.heading, 10))
     }
-    const unsubscribe = store.subscribe(draw)
-    const resize = new ResizeObserver(() => {
+    const layout = () => {
+      moves = separate(names)
       draw()
-      separate(Array.from(area.current?.querySelectorAll<HTMLElement>('.fullmap__name') ?? []))
-    })
+    }
+    layout()
+    const unsubscribe = store.subscribe(draw)
+    const resize = new ResizeObserver(layout)
     resize.observe(element)
     return () => {
       unsubscribe()
       resize.disconnect()
     }
-  }, [store, selected])
+  }, [buildings, store, selected])
 
   const pick = (id: string) => {
     onSelect(id)
@@ -130,6 +172,7 @@ export function FullMap({ buildings, store, selected, onSelect, onClose }: FullM
                 key={building.id}
                 type="button"
                 className="fullmap__name"
+                data-building={building.id}
                 aria-pressed={building.id === selected?.id}
                 style={{
                   left: `${((building.geometry.anchor[0] - VIEW.x) / VIEW.width) * 100}%`,

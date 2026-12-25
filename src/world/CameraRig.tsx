@@ -2,15 +2,16 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { FocusRequest } from '../contracts'
+import type { FlightRequest, FocusRequest } from '../contracts'
 import { appearance } from '../data/appearance'
 import type { BuildingView, Vec2 } from '../data/campus'
+import { ORBIT_LIMITS, type Pose } from '../sim/flight'
 import { runtimeState } from './debug'
 import { measureFraming } from './framing'
+import { useFlight } from './motion/useFlight'
 
 const FOV_DEGREES = 38
-const MIN_DISTANCE = 55
-const MAX_DISTANCE = 6500
+const { minDistance: MIN_DISTANCE, maxDistance: MAX_DISTANCE, slackM: SLACK_M } = ORBIT_LIMITS
 const FIT_PADDING_TOP_M = 16
 const TARGET = new THREE.Vector3(0, 0, 0)
 const FLIGHT_MS = 900
@@ -27,6 +28,9 @@ interface CameraRigProps {
   selectedId: string | null
   /** walk mode owns the camera; the orbit view is remembered and restored afterwards */
   walking: boolean
+  /** the opening or the tour; see useFlight */
+  flight?: FlightRequest | null
+  onFlightEnd?: () => void
 }
 
 interface Flight {
@@ -103,7 +107,14 @@ function computeFit(boundary: Vec2[], aspect: number, { direction, fillX, fillY 
   return { distance: THREE.MathUtils.clamp(distance, MIN_DISTANCE, MAX_DISTANCE) }
 }
 
-export function CameraRig({ boundary, extent, resetToken, buildings, focus, selectedId, walking }: CameraRigProps) {
+/** The view of the whole campus: what the app opens on and Reset returns to. */
+function overviewPose(boundary: Vec2[], aspect: number): Pose & { distance: number } {
+  const preset = viewPreset(boundary, aspect)
+  const { distance } = computeFit(boundary, aspect, preset)
+  return { position: TARGET.clone().addScaledVector(preset.direction, distance).toArray(), target: TARGET.toArray(), distance }
+}
+
+export function CameraRig({ boundary, extent, resetToken, buildings, focus, selectedId, walking, flight, onFlightEnd }: CameraRigProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const gl = useThree((state) => state.gl)
   const size = useThree((state) => state.size)
@@ -118,13 +129,21 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
   sizeRef.current = size
   const clampBox = useMemo(
     () => ({
-      minX: extent.minX - 80,
-      maxX: extent.maxX + 80,
-      minZ: extent.minZ - 80,
-      maxZ: extent.maxZ + 80,
+      minX: extent.minX - SLACK_M,
+      maxX: extent.maxX + SLACK_M,
+      minZ: extent.minZ - SLACK_M,
+      maxZ: extent.maxZ + SLACK_M,
     }),
     [extent],
   )
+  const flyStep = useFlight({
+    flight,
+    onFlightEnd,
+    walking,
+    buildings,
+    controls: controlsRef,
+    overview: () => overviewPose(boundary, sizeRef.current.width / Math.max(sizeRef.current.height, 1)),
+  })
 
   useEffect(() => {
     camera.fov = FOV_DEGREES
@@ -142,8 +161,8 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     controls.screenSpacePanning = false
     controls.minDistance = MIN_DISTANCE
     controls.maxDistance = MAX_DISTANCE
-    controls.minPolarAngle = 0.18
-    controls.maxPolarAngle = Math.PI / 2 - 0.055
+    controls.minPolarAngle = ORBIT_LIMITS.minPolar
+    controls.maxPolarAngle = ORBIT_LIMITS.maxPolar
     controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }
     controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
     controlsRef.current = controls
@@ -172,14 +191,12 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     const controls = controlsRef.current
     if (!controls) return
     const { width, height } = sizeRef.current
-    const aspect = width / Math.max(height, 1)
-    const preset = viewPreset(boundary, aspect)
-    const { distance } = computeFit(boundary, aspect, preset)
+    const { position: home, distance } = overviewPose(boundary, width / Math.max(height, 1))
     flightRef.current = null
     shift.current.goalX = shift.current.goalY = 0
     clearOrbitMomentum(controls)
     controls.target.copy(TARGET)
-    const position = TARGET.clone().addScaledVector(preset.direction, distance)
+    const position = new THREE.Vector3(...home)
     if (walkingRef.current) {
       savedPose.current = position
       return
@@ -209,6 +226,14 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
       invalidate()
     }
   }, [camera, invalidate, walking])
+
+  // A tour takes the whole canvas: drop a fly-to and momentum that would fight it.
+  useEffect(() => {
+    if (!flight || !controlsRef.current) return
+    flightRef.current = null
+    shift.current.goalX = shift.current.goalY = 0
+    clearOrbitMomentum(controlsRef.current)
+  }, [flight])
 
   // A layout effect so the very next frame already shows the move, however slow frames are.
   useLayoutEffect(() => {
@@ -292,16 +317,22 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     }
 
     const controls = controlsRef.current
+    const flying = flyStep()
     if (!controls || walkingRef.current) return
-    const flight = flightRef.current
-    if (flight) {
-      const t = THREE.MathUtils.clamp((performance.now() - flight.start) / FLIGHT_MS, 0, 1)
+    if (flying) {
+      runtimeState.target.copy(controls.target)
+      setNear(camera.position.distanceTo(controls.target))
+      return
+    }
+    const move = flightRef.current
+    if (move) {
+      const t = THREE.MathUtils.clamp((performance.now() - move.start) / FLIGHT_MS, 0, 1)
       const eased = t * t * (3 - 2 * t)
-      controls.target.lerpVectors(flight.fromTarget, flight.toTarget, eased)
+      controls.target.lerpVectors(move.fromTarget, move.toTarget, eased)
       const spherical = new THREE.Spherical(
-        THREE.MathUtils.lerp(flight.from.radius, flight.to.radius, eased),
-        THREE.MathUtils.lerp(flight.from.phi, flight.to.phi, eased),
-        THREE.MathUtils.lerp(flight.from.theta, flight.to.theta, eased),
+        THREE.MathUtils.lerp(move.from.radius, move.to.radius, eased),
+        THREE.MathUtils.lerp(move.from.phi, move.to.phi, eased),
+        THREE.MathUtils.lerp(move.from.theta, move.to.theta, eased),
       )
       camera.position.setFromSpherical(spherical).add(controls.target)
       if (t >= 1) flightRef.current = null
@@ -313,7 +344,7 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     const target = controls.target
     const clampedX = THREE.MathUtils.clamp(target.x, clampBox.minX, clampBox.maxX)
     const clampedZ = THREE.MathUtils.clamp(target.z, clampBox.minZ, clampBox.maxZ)
-    const clampedY = THREE.MathUtils.clamp(target.y, 0, 24)
+    const clampedY = THREE.MathUtils.clamp(target.y, 0, ORBIT_LIMITS.maxTargetY)
     if (clampedX !== target.x || clampedY !== target.y || clampedZ !== target.z) {
       const offset = camera.position.clone().sub(target)
       target.set(clampedX, clampedY, clampedZ)
@@ -322,13 +353,17 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
       invalidate()
     }
 
-    const distance = camera.position.distanceTo(target)
+    setNear(camera.position.distanceTo(target))
+  })
+
+  /** The near plane follows the distance, which keeps depth precision both far out and close in. */
+  function setNear(distance: number) {
     const near = THREE.MathUtils.clamp(distance * 0.02, 0.5, 120)
     if (Math.abs(camera.near - near) > 0.01) {
       camera.near = near
       camera.updateProjectionMatrix()
     }
-  })
+  }
 
   return null
 }
