@@ -8,6 +8,7 @@ import { moveCircle } from '../data/collision'
 import { siteDetails } from '../data/siteDetails'
 import { canopyView } from './canopy'
 import { runtimeState } from './debug'
+import { FRAME_ORDER } from './life/frameOrder'
 import type { LifeStore } from './life/store'
 import { createPeople, STUDENT_LOOK } from './people'
 import { clearFraction, wallSegments } from './walkCamera'
@@ -305,14 +306,12 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     camera.position.y = Math.max(0.7, camera.position.y)
     camera.lookAt(head)
     camera.updateMatrixWorld()
-    // The planting reads this on the following frame, so ask for one when walking begins.
-    if (canopyView.active.value === 0) invalidate()
     canopyView.active.value = 1
     canopyView.head.value.copy(head)
 
     const easing = Math.abs(wanted - walk.amount) > 0.01 || free - walk.boom > 0.05
     if (strength > 0.02 || easing) invalidate()
-  })
+  }, FRAME_ORDER.mover)
 
   return (
     <group name="student">

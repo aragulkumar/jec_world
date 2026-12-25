@@ -8,6 +8,7 @@ import { createVehicle, exitPosition, stepVehicle, VEHICLE_SPECS, type VehicleIn
 import { canopyView } from '../canopy'
 import { runtimeState } from '../debug'
 import { clearFraction, wallSegments } from '../walkCamera'
+import { FRAME_ORDER } from './frameOrder'
 import type { FleetVehicle, LifeStore } from './store'
 
 const STATUS_MS = 100
@@ -15,6 +16,8 @@ const STATUS_MS = 100
 const MAX_FRAME_S = 1
 const LOOK_YAW = 0.0055
 const LOOK_PITCH = 0.004
+/** m/s below which the vehicle counts as standing */
+const STOPPED = 0.05
 
 const CHASE: Record<FleetVehicle['kind'], { boom: number; aim: number }> = {
   car: { boom: 8.5, aim: 1.2 },
@@ -49,6 +52,8 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
   const car = useRef<{ fleet: FleetVehicle; state: VehicleState } | null>(null)
   const keys = useRef(new Set<string>())
   const view = useRef({ yaw: 0, look: 0, pitch: 0.24, boom: 0, last: 0, looked: 0, speed: 0 })
+  // Set while a brake pedal that stopped a forward-moving vehicle is still held down.
+  const holding = useRef(false)
   const pool = useRef<THREE.Mesh>(null)
 
   // A new request object brings or takes over a vehicle, also while already driving.
@@ -61,6 +66,7 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
     car.current = { fleet, state: createVehicle(fleet.kind, fleet) }
     store.driving = fleet
     store.exit = null
+    holding.current = false
     Object.assign(view.current, { yaw: fleet.heading, look: 0, pitch: 0.24, boom: CHASE[fleet.kind].boom, speed: 0 })
     invalidate()
   }, [drive.request, invalidate, store])
@@ -110,6 +116,8 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
     }
     const keyUp = (event: KeyboardEvent) => {
       pressed.delete(event.code)
+      // Noted here too: on a slow device a release and a new press can fall between two frames.
+      if (event.code === 'KeyS' || event.code === 'ArrowDown') holding.current = false
       invalidate()
     }
     const blur = () => pressed.clear()
@@ -202,16 +210,22 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
     touch.lookDX = 0
     touch.lookDY = 0
 
+    // The brake stops the vehicle and holds it there; reverse needs the pedal pressed again.
+    if (input.throttle >= 0) holding.current = false
+    else if (state.speed > STOPPED) holding.current = true
+
     const world = store.worldWithVehicles(fleet.id)
     for (let left = elapsed; left > 1e-4; left -= 0.1) {
       const slice = Math.min(0.1, left)
       const before = { x: state.x, z: state.z, heading: state.heading }
       const blocked = store.personAhead(state)
+      const pedals = holding.current && state.speed <= STOPPED ? { ...input, throttle: 0 } : input
       // Never through people: brake hard, and stop dead if someone is still in the way.
-      stepVehicle(state, blocked ? { steer: input.steer, throttle: 0, handbrake: true } : input, slice, world)
+      stepVehicle(state, blocked ? { steer: input.steer, throttle: 0, handbrake: true } : pedals, slice, world)
       if (blocked && store.personAhead(state)) {
         Object.assign(state, before, { speed: 0, lateral: 0 })
       }
+      if (holding.current && state.speed <= STOPPED) Object.assign(state, { speed: 0, lateral: 0 })
     }
     Object.assign(fleet, {
       x: state.x,
@@ -219,7 +233,7 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
       heading: state.heading,
       speed: state.speed,
       steer: state.steer,
-      braking: input.handbrake || (input.throttle < 0 && state.speed > 0.05) || (input.throttle > 0 && state.speed < -0.05),
+      braking: input.handbrake || holding.current || (input.throttle < 0 && state.speed > 0.05) || (input.throttle > 0 && state.speed < -0.05),
     })
 
     // Chase camera: swings round behind the car with a slight lag, and backs off with speed.
@@ -240,7 +254,6 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
     camera.position.copy(head).lerp(eye, Math.min(1, memory.boom / boom))
     camera.lookAt(head.x, head.y + 0.2, head.z)
     camera.updateMatrixWorld()
-    if (canopyView.active.value === 0) invalidate()
     canopyView.active.value = 1
     canopyView.head.value.set(state.x, chase.aim, state.z)
 
@@ -250,7 +263,7 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
       pool.current.rotation.set(-Math.PI / 2, 0, -state.heading)
     }
     invalidate()
-  })
+  }, FRAME_ORDER.mover)
 
   const glow = useMemo(() => {
     const canvas = document.createElement('canvas')

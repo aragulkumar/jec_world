@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import type { Lighting, Quality } from '../../contracts'
 import { canopyView } from '../canopy'
 import { runtimeState } from '../debug'
+import { FRAME_ORDER } from './frameOrder'
 import type { LifeStore } from './store'
 import { VehicleRenderer } from './VehicleRenderer'
 
@@ -24,7 +25,7 @@ export function Life({ store, lighting, quality }: { store: LifeStore; lighting:
     const x = close ? canopyView.head.value.x : runtimeState.target.x
     const z = close ? canopyView.head.value.z : runtimeState.target.z
     vehicles.update(store.fleet, x, z, DETAIL_M[quality], lighting !== 'day', dt)
-  })
+  }, FRAME_ORDER.life)
 
   return <primitive object={vehicles.group} dispose={null} />
 }
