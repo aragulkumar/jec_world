@@ -7,7 +7,8 @@ Updated: 2026-12-25
 - Phases 1–5 were pushed (`bc7baa9`) and deployed to <https://jec.aragulkumar.com/> on 2026-12-25 at the owner's request, before the full test run was green. Live smoke test: desktop and phone size loaded with no errors.
 - Added since: larger OSM extract with surroundings, name labels, SSN-style interface, college logo, "Under development" badge, GitHub star link.
 - `way/1067904812` is excluded by owner decision.
-- Known failures at deploy: joystick overlaps the distance readout (phone landscape); "Walk here" is shown without WebGL; a selected label hides while walking; one test expects "Low" where the button reads "SD".
+- The layout defects found at first deploy are fixed. Full run on 2026-12-25: 33/33 data tests and 37/37 browser tests passed.
+- Known limitation: on phones "Walk here" is hidden while building details are open.
 - Open: floors for Block 4 (photo shows G+3, data says 3); 8 buildings have no name; no landmarks supplied; written permission for the college logo not recorded.
 - Not tested: a real phone, and the photo gallery (no photos published).
 
