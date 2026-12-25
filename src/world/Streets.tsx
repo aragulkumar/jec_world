@@ -5,6 +5,7 @@ import type { Quality } from '../contracts'
 import type { BuildingView, CampusData } from '../data/campus'
 import { roadFurniture, type Placement } from './furniture'
 import { Instances } from './Instances'
+import { drawnRoads } from './landmarks/replaced'
 import { useDisposable, type InstanceSetup } from './resources'
 import { benchGeometry, binGeometry, dashGeometry, kerbGeometry, kerbMaterial, wallGeometry } from './streetGeometry'
 
@@ -14,9 +15,9 @@ export function Streets({ campus, buildings, quality }: { campus: CampusData; bu
   const resources = useDisposable(
     useMemo(
       () => ({
-        kerbs: kerbGeometry(campus),
+        kerbs: kerbGeometry(drawnRoads(campus)),
         kerbPaint: kerbMaterial(),
-        dashes: dashGeometry(campus),
+        dashes: dashGeometry(drawnRoads(campus)),
         white: new THREE.MeshStandardMaterial({ color: '#e9e6da', roughness: 0.8 }),
         wall: wallGeometry(campus, quality === 'high' ? 5 : 9),
         bench: benchGeometry(),

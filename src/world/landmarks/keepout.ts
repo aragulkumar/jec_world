@@ -1,5 +1,5 @@
 /** Ground already taken by a landmark, so that scattered planting and furniture stay off it. */
-import { landmarks } from '../../data/landmarks'
+import { clearings, landmarks } from '../../data/landmarks'
 import type { Vec2 } from '../../data/campus'
 import type { LandmarkStructure } from '../../contracts'
 import { localX } from './layout'
@@ -33,6 +33,9 @@ function beside(structure: LandmarkStructure, x: number, z: number, margin: numb
     ahead < structure.depthM / 2 + front
   )
 }
+
+/** Open paving and bare ground seen in the video, where nothing is to be scattered. */
+export const inClearing = (x: number, z: number) => clearings.some((ring) => inside(x, z, ring))
 
 /** True on a landmark surface, structure or line, or within `margin` metres of one. */
 export function onLandmark(x: number, z: number, margin: number): boolean {
