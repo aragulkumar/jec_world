@@ -172,6 +172,7 @@ export interface ArcadeLook {
   /** one-storey porch in the middle of the front; `columns` are bays from its left end */
   porch?: { bays: number; depthM: number; columns: number[]; round?: boolean; sign?: string }
 }
+export type BuildingModel = 'blue'
 export interface BuildingAppearance {
   style: string
   evidence: EvidenceLevel
@@ -187,6 +188,8 @@ export interface BuildingAppearance {
   /** top of the highest drawn part above ground, for labels and camera framing */
   topM?: number
   arcade?: ArcadeLook
+  /** one of a kind: drawn by its own builder in src/world/buildings */
+  model?: BuildingModel
 }
 export interface AppearanceFile {
   styles: Record<string, FacadeStyle>

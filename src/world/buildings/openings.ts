@@ -72,7 +72,7 @@ const DOORWAY: Opening = { ...ARCH, width: 2.5, height: 3.2, sill: 0, gap: 0, le
 export const PANE_M = 1.18
 const PANE: Opening = {
   width: 1.63, height: PANE_M - 0.06, sill: 0.03, gap: 0, level: PANE_M, rise: 0, reveal: 0.04,
-  behind: 'curtain', inner: '#2b57b8', depth: 0, trim: '#24345c', ledge: 0, shade: 0,
+  behind: 'curtain', inner: '#3863a8', depth: 0, trim: '#24386a', ledge: 0, shade: 0,
 }
 
 export const OPENINGS = {
@@ -98,8 +98,10 @@ export const OPENINGS = {
   pane: PANE,
   glassSlot: { ...PANE, width: 1.46, height: 11.3, sill: 0.25, level: 60, reveal: 1.25, joints: PANE_M },
   glassArch: { ...PANE, width: 2.98, height: 12.2, sill: 0.25, level: 60, rise: 1, reveal: 1.25, joints: PANE_M },
-  towerPane: { ...PANE, width: 0.83, height: 3.3, sill: 0, level: 4.5, reveal: 0.06, joints: PANE_M },
+  towerPane: { ...PANE, width: 0.77, height: 3.25, sill: 0, level: 4.3, reveal: 0.06, joints: PANE_M },
   lantern: { ...PANE, width: 0.62, height: 1.75, sill: 0.1, level: 60, inner: '#6f8f80', trim: '#aeb8ae' },
+  /** glazed doors at the back of its open ground floor */
+  shopfront: { ...WINDOW, width: 3.1, height: 2.9, sill: 0.05, level: 60, reveal: 0.1, shade: 0, inner: '#3a464b', trim: '#8d9291' },
   /** plain cladding with level joints and no opening */
   cladding: { ...PANE, width: 0, height: 0, joints: PANE_M },
 } satisfies Record<string, Opening>

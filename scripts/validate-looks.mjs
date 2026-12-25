@@ -12,6 +12,7 @@ const CHOICES = {
   finials: ['front', 'both', 'none'],
   towerSides: ['arches', 'door'],
 }
+const MODELS = ['blue']
 const OPTIONAL = { tower: true, doorFrame: true }
 
 /** Checks the drawing data read from the video: where it was seen, plausible heights and a front that fits its wall. */
@@ -20,8 +21,10 @@ export function lookErrors(item, building) {
   const times = item.seenAt ?? []
   if (times.some((time) => !(time >= 0 && time <= VIDEO_SECONDS))) errors.push('seenAt: outside the video')
   if ((item.evidence === 'video') !== times.length > 0 && item.evidence !== 'photo') errors.push('seenAt must be given for video evidence only')
-  const { levels, levelM, topM, arcade } = item
-  if (levels !== undefined || arcade) {
+  const { levels, levelM, topM, arcade, model } = item
+  if (model !== undefined && !MODELS.includes(model)) errors.push(`unknown model ${model}`)
+  if (model && arcade) errors.push('give either arcade or model')
+  if (levels !== undefined || arcade || model) {
     if (!(Number.isInteger(levels) && levels >= 1 && levels <= 6)) errors.push('levels: out of range')
     if (!(levelM >= 2.5 && levelM <= 8)) errors.push('levelM: out of range')
     if (!(topM > levels * levelM && topM < levels * levelM + 15)) errors.push('topM: does not fit the levels')

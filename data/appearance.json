@@ -3,7 +3,7 @@
     "campus": { "wall": "#f4f2ec", "trim": "#e6a11f", "roof": "#b9b4a8", "glass": "#33414a", "bayM": 3.8, "arched": true, "pilasters": true, "finials": true },
     "university": { "wall": "#f7f6f2", "trim": "#e9e6dd", "roof": "#c4c0b6", "glass": "#2f3b44", "bayM": 3.6, "arched": true, "pilasters": true, "finials": true },
     "hostel": { "wall": "#f2efe7", "trim": "#d99a2b", "roof": "#b3aea3", "glass": "#3a474f", "bayM": 3.4, "arched": true, "pilasters": false, "finials": false },
-    "blue": { "wall": "#c9dbe8", "trim": "#4f7fa6", "roof": "#8f9ba3", "glass": "#2f3f4c", "bayM": 3.8, "arched": false, "pilasters": true, "finials": false },
+    "blue": { "wall": "#e6eae8", "trim": "#f1f3f1", "roof": "#8b8a84", "glass": "#2b57b8", "bayM": 4, "arched": false, "pilasters": false, "finials": false },
     "cream": {
       "wall": "#ebe2cf", "trim": "#f6f1e6", "roof": "#948479", "glass": "#2c3338", "bayM": 3.7, "arched": true, "pilasters": true, "finials": true,
       "pilaster": "#f5f0e5", "side": "#e0d8c0", "rear": "#d8cfba"
@@ -51,7 +51,7 @@
     },
     "way/1067566326": { "style": "campus", "evidence": "estimated", "photos": [] },
     "way/1067566322": { "style": "campus", "evidence": "estimated", "photos": [] },
-    "way/1067904819": { "style": "blue", "evidence": "estimated", "photos": [] },
+    "way/1067904819": { "style": "blue", "evidence": "video", "photos": [], "seenAt": [12.5, 14, 16.8, 34.3, 61.6, 67.4, 69.5], "levels": 4, "levelM": 4.1, "topM": 22.4, "model": "blue" },
     "way/1067904824": {
       "style": "cream",
       "evidence": "video",
