@@ -35,3 +35,7 @@
 | pnpm | 12.30.1 | MIT |
 
 Dependency licence texts are available from their published packages. All other code, geometry, generated materials and documentation in this repository are original to JEC World unless stated above.
+
+## College logo
+
+`public/brand/jec-logo.png` is the Jeppiaar Engineering College emblem, cropped from an image the owner linked (Pinterest pin 967429563685311073). It belongs to the college, not to this project. Added at the owner's request; written permission is not yet recorded here.

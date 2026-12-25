@@ -242,9 +242,8 @@ button.map-label {
 
 .brand__mark {
   flex: 0 0 auto;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
+  width: 40px;
+  height: 40px;
 }
 
 .brand__title {
@@ -286,6 +285,34 @@ button.map-label {
 
 .share__status:empty {
   display: none;
+}
+
+.hud__star {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: inherit;
+  pointer-events: auto;
+}
+
+.hud__star > [aria-hidden] {
+  color: #d99a06;
+}
+
+.hud__status-mark {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  margin-right: 7px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #f2b91e 0 4px, #222 4px 7px);
+}
+
+@media (max-width: 760px) {
+  .hud__star-label {
+    display: none;
+  }
 }
 
 .hud__status {

@@ -23,17 +23,6 @@ interface HudProps {
   children?: ReactNode
 }
 
-function BrandMark() {
-  return (
-    <svg className="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
-      <rect width="48" height="48" rx="13" fill="#183039" />
-      <path d="M8 35.5 18.5 16l6.6 12 4.7-8.2L39 35.5Z" fill="#8fb9a3" />
-      <path d="M13.5 35.5 20.8 23l5 9H13.5Z" fill="#ecd7b1" />
-      <circle cx="34.5" cy="14.5" r="3.6" fill="#dfa35e" />
-    </svg>
-  )
-}
-
 /** The headline stays until the visitor first touches, scrolls or types. */
 function useUntouched() {
   const [untouched, setUntouched] = useState(true)
@@ -56,15 +45,27 @@ export function Hud(props: HudProps) {
       <header className="hud__top">
         <div className="hud__lead">
           <div className="brand card">
-            <BrandMark />
+            <img className="brand__mark" src={`${import.meta.env.BASE_URL}brand/jec-logo.png`} alt="" width="40" height="40" />
             <div className="brand__copy">
               <h1 className="brand__title">JEC World</h1>
               <p className="brand__place">Chennai</p>
             </div>
           </div>
           <ShareButton />
+          <a
+            className="button card hud__star"
+            href="https://github.com/aragulkumar/jec_world"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Star on GitHub"
+            data-testid="star-github"
+          >
+            <span aria-hidden="true">★</span>
+            <span className="hud__star-label">Star on GitHub</span>
+          </a>
           <p className="hud__status" data-testid="campus-status">
-            Unofficial student model
+            <span className="hud__status-mark" aria-hidden="true" />
+            Under development
           </p>
         </div>
         <nav className="hud__actions" aria-label="Campus tools">
