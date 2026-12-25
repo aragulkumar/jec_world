@@ -1,0 +1,45 @@
+# What the campus video shows
+
+The owner supplied a 75-second video of the college on 2026-12-25 and allowed it to be used as a **reference** for the model. The video and its frames are private: they are ignored by Git, never published and never used as textures. This page records what was read from it, with the time in seconds, so every modelled detail can be traced. Colours are approximate because the clips are colour-graded.
+
+Positions come from the overhead view at 34.3 s, fitted to the OSM outlines, and are stored in `data/landmarks.json`: about 3 m accuracy in plan, about 20 % in height.
+
+## Buildings
+
+North is `-Z`. "Arcade" means the pattern shared by most blocks: bays about 3.8 m wide, each with a **pair of round-arched openings** on every floor, slim pilasters between bays, about 1.2 bay widths from floor to floor (about 4.2 m), a plain parapet band above the top arches, and **towers one level taller** with paired arches and usually a low gable. White roof rooms stand behind the towers. Between towers, a pale onion-shaped finial sits on the parapet above each pilaster. Porticoes are one storey, 5–6 bays wide, on thick columns, with a flat roof and a low pediment in the front edge.
+
+| No. | What is seen | Seen at |
+| --- | --- | --- |
+| 5, 9 | Arcade, 3 levels, cream to pale yellow, white pilasters and finials. Towers at both ends (2–3 bays) and centre (3 bays). Portico on the plaza side (S). End walls white, with paired arches near the front corner. | 12.5, 16.8, 20.5, 21.8, 61.6, 65.2 |
+| 13, 14 | As 5 and 9, facing the plaza (portico N). White end walls and towers. | 12.5, 61.6, 63.5 |
+| 15 | **West side** (plaza): arcade in cream with white pilasters and finials, three towers with white roof rooms, portico in the centre, dark door in the north tower. **East side** (gate): dark maroon, 3 levels of narrow windows between pale vertical fins, three taller maroon towers. | 18.8 (west); 46.6, 52.8, 55.0 (east) |
+| 12 | Arcade, all white, 25 bays, towers with gables at both ends only, dark doorways in the towers, portico S with a dark blue board: "JEPPIAAR UNIVERSITY / SCHOOL OF ENGINEERING & TECHNOLOGY". | 30.5, 32.6, 36.4, 37.4 |
+| 16 | As 12, white, portico S. East end wall has blue-grey and white vertical stripes. | 36.4, 37.4, 52.8, 55.0 |
+| 3, 6, 7, 2, 4 | Arcade, 3 levels, **pink** walls with darker pilasters, finials and gabled towers. Only roofs and upper walls are visible. | 20.5, 37.4, 61.6, 65.2 |
+| 8 | East side: blue glass curtain wall in a square grid, white edge strips. Open ground floor on white columns. In the centre a round tower: three glass bands between white rings and strips, then a lantern under a wide white disc and a low dome. At each end a white frame with one tall arched opening between two tall narrow ones. White roof, set-back upper block. Four flagpoles in front. | 12.5, 14.0, 16.8, 67.4, 69.5 |
+| 20 | Four wings round a courtyard, 3 levels. East front: very pale pink with tall dark window slots about 5 m apart running through all levels, taller plain centre, and a glazed porch about 23 m wide on white columns with a gold square panel and a green and white U-shaped emblem. Red letters "JEPPIAAR UNIVERSITY" on the roof edge of the north half. Other faces and courtyard: white with rows of small paired windows. | 22.4, 23.4, 24.6, 25.4, 26.6 |
+| 20, courtyard | A cricket ground: red soil and patchy grass, pitch near the centre, practice nets in the south-west corner, floodlight masts at the corners. It replaces the lawns and paths mapped in OSM. | 25.4, 26.6, 34.3 |
+| 21 | One storey, white, flat roof with railings and outside stairs; a small round kiosk with a white dome on ochre columns stands on the roof. | 22.4, 23.4, 24.6 |
+| 18 | One tall storey, large weathered flat roof with rows of bare column stubs, round arches along the walls, portico on the east. | 26.6, 34.3, 61.6 |
+| 19 | Plain weathered block against the west side of 20. | 25.4, 34.3 |
+| 1 | Plain 3-storey blocks with small square windows and thin shades. South part beige, the rest white, small portico on the east side. | 1.8, 52.8 |
+
+Tower and level counts are used for drawing only. `floors` in `data/buildings.json` stays as the owner supplied it.
+
+## Grounds
+
+- **Main gate** (1.8, 50.6, 52.8, 55.0, 60.2): white ribbed pillars, flat white beam, red block letters JEPPIAAR facing out, two openings with tall black gates with gold ornaments, a dark door in the centre pillar and in the north pillar, planters by the north door, small lamps under the letters. An older still at 73.0 shows yellow letters; the drone clips show red.
+- **Avenue** (4.0, 46.6, 50.6, 55.0): two pale concrete carriageways, a grass median with royal palms about 5 m apart, kerbs striped dark green and cream, a low white wall with dark posts on the north, a hedge fence and wild green on the south. Outside the gate, a solar lamp with panels like petals.
+- **Plaza** (12.5, 14.0, 16.8, 20.5, 21.8, 34.3, 58.0, 61.6, 63.5): bands of green turf and pale stone. White dome on columns with square pergola frames on a stepped white platform, steps on the west; a sloping water channel with a line of jets, white tiles and yellow-green shrubs; a tall tapered pale-blue tiled obelisk with a wire globe; a dark stone platform with steps, red letters JEPPIAAR facing east, and a tall mast with the Indian flag. Low dark kerb walls, trees in square planters along both long sides, slim two-arm lamps.
+- **Sports** (24.6, 28.5, 29.4, 32.6, 33.2, 36.4): striped football turf with white markings and a tall net fence, metal-roofed shelters on its north side, three red clay courts, blue and teal practice nets, a grass practice area with a white screen wall, bare ground.
+
+## Life
+
+- College buses: orange-yellow, dark window band, pale grey roof with yellow edges, white JEPPIAAR on the top of the windscreen, long mirrors. They run in convoys along the avenue and the plaza roads and park on the open ground north of the avenue.
+- Orange-yellow auto-rickshaws, motorbikes, cars and small white campus buggies. Students in groups on the plaza and the avenue. Pigeons over the plaza.
+
+## Left out on purpose
+
+- Faces, the statue's likeness, portraits on posters and buses.
+- The white building with sports courts at 38–42 s: the University Building is visible behind it, so it lies east of the campus boundary and stays plain surroundings.
+- The two-storey glass building north of the avenue (1.8, 4.0, 52.8): it matches the excluded footprints `way/1067904831` and `way/1067904832`. It stays out until the owner decides.

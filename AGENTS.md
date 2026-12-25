@@ -21,9 +21,17 @@ Owner decisions, 2026-12-25 (later): `way/1067904812` is excluded and gets no nu
 
 Owner decisions, 2026-12-25 (moving campus): steps 0–7 in `docs/ROADMAP.md` "Moving campus" are approved and run without a stop between steps. Commit each step locally; **no push until the owner says so**. Vehicles, people, traffic, parking spots, gate and street furniture are illustrative and marked as estimated. Later ideas listed there are not approved yet.
 
+Owner update, 2026-12-25 (campus video): the owner supplied a video of the whole college and allowed it as a **reference** to make the model accurate, with animation in the spirit of SSN World.
+
+- The video, its frames and crops stay in ignored folders. Never commit or publish them and never use them as textures.
+- Looks, signs, landmarks, courts and planting seen in the video may be modelled even where OSM has none. What was seen is recorded in `docs/VIDEO-SURVEY.md`, measured positions in `data/landmarks.json`, building looks in `data/appearance.json` with evidence `video`. Anything not seen stays estimated.
+- No likeness of real people: no faces, portraits or recognisable statue.
+- Level counts read from the video are for drawing only; `floors` in `data/buildings.json` remains the owner's.
+- The four excluded footprints stay out, including the glass building by the avenue, until the owner decides.
+
 ## Data truth
 
-- The supplied OSM extract is the only geographic source. The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.
+- The supplied OSM extract is the only geographic source, except for features measured from the owner's video (`data/landmarks.json`). The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.
 - The owner-approved current inventory is **18 buildings**, numbered 1–9 and 12–16, 18–21. Building numbers **10, 11 and 17 are intentionally unused** and must never be assigned.
 - The four unassigned footprints `way/1067904812`, `way/1067904818`, `way/1067904831` and `way/1067904832` are **excluded by owner decision**. Keep them in the exclusion list in the normalizer and document the exclusion; do not draw, list or number them.
 - Never invent building names, confirmed floor counts, entrances, roofs, windows, trees or lamps. Blank names and `null` floors stay unknown until the owner supplies them.

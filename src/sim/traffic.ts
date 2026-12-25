@@ -17,6 +17,8 @@ const PLAYER_RADIUS = 0.5
 const RELOCATE_TRAFFIC_S = 12
 /** Stuck behind anything, including people and the player. */
 const RELOCATE_ANY_S = 40
+/** How long to wait after `canRelocate` turned down every spot. */
+const RETRY_S = 3
 
 const CRUISE: Record<VehicleKind, number> = { car: 7, motorbike: 7.5, rickshaw: 5.5, bicycle: 3.5, bus: 5 }
 const DEFAULT_KINDS: VehicleKind[] = ['car', 'motorbike', 'rickshaw', 'car', 'bicycle', 'bus']
@@ -157,9 +159,15 @@ function buildLanes(life: LifeData, area: 'campus' | 'outside' | 'any'): Path[] 
 
 export function createTraffic(
   life: LifeData,
-  options: { seed?: number; kinds?: VehicleKind[]; area?: 'campus' | 'outside' | 'any' } = {},
+  options: {
+    seed?: number
+    kinds?: VehicleKind[]
+    area?: 'campus' | 'outside' | 'any'
+    /** May veto moving a stuck vehicle, e.g. when either place is on screen. Not used at start-up. */
+    canRelocate?: (from: { x: number; z: number }, to: { x: number; z: number }) => boolean
+  } = {},
 ): Traffic {
-  const { seed = 1, kinds = DEFAULT_KINDS, area = 'campus' } = options
+  const { seed = 1, kinds = DEFAULT_KINDS, area = 'campus', canRelocate } = options
   const random = createRandom(seed)
   const lanes = buildLanes(life, area)
   const owners = new Int16Array(life.nodes.length).fill(-1)
@@ -244,8 +252,12 @@ export function createTraffic(
     driver.holds.length = 0
   }
 
+  /** Set by `place` when `canRelocate` turned a spot down. */
+  let refused = false
+
   /** Puts a driver on a random lane, well clear of everything. */
-  const place = (driver: Driver, index: number): boolean => {
+  const place = (driver: Driver, index: number, allowed?: typeof canRelocate): boolean => {
+    refused = false
     const spec = VEHICLE_SPECS[driver.body.kind]
     const player = actors.player ?? actors.vehicles?.[0]
     const playerX = Array.isArray(player) ? player[0] : (player as VehicleBody | undefined)?.x
@@ -259,6 +271,10 @@ export function createTraffic(
       const z = probe.z
       if (playerX !== undefined && playerZ !== undefined && Math.hypot(x - playerX, z - playerZ) < 60) continue
       if (touching(driver, x, z, spec.lengthM / 2 + 4)) continue
+      if (allowed && !allowed({ x: driver.body.x, z: driver.body.z }, { x, z })) {
+        refused = true
+        continue
+      }
       release(driver, index)
       driver.route.length = 0
       driver.route.push(lane)
@@ -376,7 +392,10 @@ export function createTraffic(
 
     driver.blockedS = body.speed < 0.15 ? driver.blockedS + STEP_S : 0
     const limit = cause === TRAFFIC || waiting ? RELOCATE_TRAFFIC_S + index : RELOCATE_ANY_S
-    if (driver.blockedS > limit && place(driver, index)) relocations += 1
+    if (driver.blockedS > limit) {
+      if (place(driver, index, canRelocate)) relocations += 1
+      else if (refused) driver.blockedS = limit - RETRY_S
+    }
   }
 
   return {

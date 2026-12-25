@@ -105,10 +105,17 @@ export interface CampusSceneProps {
   onWalkStatus: (status: WalkStatus) => void
   /** optional until the driving interface is merged */
   drive?: DriveBridge
+  /** a new token starts a camera flight; any drag, wheel, key or tap hands control back */
+  flight?: FlightRequest | null
+  /** called once when a flight finishes or is interrupted */
+  onFlightEnd?: () => void
 }
 
+/** 'opening' raises the campus from its plan on first load; 'tour' flies over it like a drone. */
+export interface FlightRequest { kind: 'opening' | 'tour'; token: number }
+
 /* ---- data/appearance.json ---- */
-export type EvidenceLevel = 'photo' | 'estimated'
+export type EvidenceLevel = 'photo' | 'video' | 'estimated'
 export interface FacadeStyle {
   wall: string
   trim: string
@@ -145,6 +152,51 @@ export interface SiteDetails {
   wetlands: { id: string; polygons: [number, number][][][] }[]
   /** walk-mode start point on open ground; a gameplay choice, not a real entrance */
   spawn: { x: number; z: number; heading: number }
+}
+
+/* ---- data/landmarks.json (measured from the owner's video, see docs/VIDEO-SURVEY.md) ---- */
+export interface LandmarkSurface {
+  id: string
+  kind: 'turf' | 'path' | 'concrete' | 'clay' | 'gravel' | 'earth' | 'cricket' | 'sports-turf'
+  polygon: Vec2[]
+}
+export interface LandmarkStructure {
+  id: string
+  kind: 'gate' | 'letters' | 'platform' | 'flagpole' | 'obelisk' | 'pavilion' | 'channel' | 'shed' | 'net' | 'goal'
+  x: number
+  z: number
+  /** the way the front faces, same convention as WalkStatus */
+  heading: number
+  /** across the front */
+  widthM: number
+  /** along the heading */
+  depthM: number
+  heightM: number
+  text?: string
+  flag?: 'india' | 'college'
+  /** flag length and height */
+  flagM?: [number, number]
+  /** gate only: centres of the drive-through openings, their width and clear height */
+  openings?: Vec2[]
+  openingM?: number
+  clearM?: number
+  globeM?: number
+  domeM?: number
+  deckM?: number
+}
+export interface LandmarkLine {
+  id: string
+  kind: 'net-fence' | 'mesh-fence' | 'white-wall' | 'post-wall' | 'palm-median'
+  points: Vec2[]
+  heightM: number
+  widthM?: number
+  spacingM?: number
+}
+export interface LandmarkFile {
+  source: string
+  surfaces: LandmarkSurface[]
+  structures: LandmarkStructure[]
+  lines: LandmarkLine[]
 }
 
 /* ---- src/data/collision.ts must export these ---- */

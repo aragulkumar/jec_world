@@ -17,3 +17,9 @@ playwright/.cache/
 # Owner-supplied reference material kept out of the public repository
 references/private/
 data/private/
+
+# Owner-supplied reference video and any stills from it: reference only, never published
+data/source/*.mp4
+data/source/*.mov
+data/source/*.mkv
+data/source/*.webm

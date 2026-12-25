@@ -83,3 +83,7 @@ Everything positioned by `scripts/generate-site-details.mjs` is estimated, even 
 ## Licences
 
 OSM source and derived geometry are provided under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Attribution: **© OpenStreetMap contributors**. See `CREDITS.md` for software and asset credits.
+
+## Street and building detail (estimated)
+
+All of this is illustrative, placed by code and approved by the owner as scenery: compound wall and gate frames (the wall follows the mapped boundary; its height, look and openings are guesses), kerbs and road markings, benches, bins, roadside bushes, grass tufts, and estimated doors, sunshades, plinths, roof tanks and stair heads.
