@@ -75,14 +75,19 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
   useEffect(() => {
     runtimeState.life = () => ({
       vehicles: store.fleet.map(({ id, kind, x, z }) => ({ id, kind, position: [x, z] })),
-      traffic: store.traffic.map(({ id, kind, x, z }) => ({ id, kind, position: [x, z] })),
-      people: store.people.map(({ x, z }) => [x, z]),
+      traffic: (store.quiet ? [] : store.traffic).map(({ id, kind, x, z }) => ({ id, kind, position: [x, z] })),
+      people: (store.quiet ? [] : store.people).map(({ x, z }) => [x, z]),
       drawn: drawn([vehicles.group, player.mesh, full.mesh, silhouettes.mesh]),
     })
+    runtimeState.quiet = (quiet) => {
+      store.quiet = quiet
+      invalidate()
+    }
     return () => {
       runtimeState.life = null
+      runtimeState.quiet = null
     }
-  }, [full, player, silhouettes, store, vehicles])
+  }, [full, invalidate, player, silhouettes, store, vehicles])
 
   useFrame(({ camera }) => {
     const now = performance.now()
@@ -107,7 +112,7 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
     player.reset()
     full.reset()
     silhouettes.reset()
-    vehicles.update([...store.fleet, ...store.traffic], {
+    vehicles.update(store.quiet ? store.fleet : [...store.fleet, ...store.traffic], {
       viewer: camera.position,
       detailM: DETAIL_M[quality],
       dark: lighting !== 'day',
@@ -121,7 +126,7 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
       budget: VEHICLE_BUDGET[quality],
       lead: store.driving,
     })
-    drawCrowd(store.people, {
+    drawCrowd(store.quiet ? [] : store.people, {
       viewer: camera.position,
       inView,
       ...CROWD[quality],

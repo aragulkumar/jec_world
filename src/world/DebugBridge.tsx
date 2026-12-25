@@ -38,6 +38,8 @@ declare global {
       snapshot: () => WorldSnapshot
       /** holds the camera at a fixed pose, for comparing the scene with a photograph; null lets go */
       view: (pose: HeldView | null) => void
+      /** takes traffic and people away so that a test can drive a fixed course; false brings them back */
+      quiet: (on: boolean) => void
     }
   }
 }
@@ -126,6 +128,7 @@ export function DebugBridge() {
           lights,
         }
       },
+      quiet: (on) => runtimeState.quiet?.(on),
       view: (pose) => {
         const camera = get().camera as THREE.PerspectiveCamera
         if (pose && !held.current) before.current = { position: camera.position.clone(), fov: camera.fov, near: camera.near }
