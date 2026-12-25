@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { roadWidth } from './generate-site-details.mjs'
-import { CLEARANCE, facingWall, inForecourt, obstruction, porticoForecourts, ringDistance, pointInRing } from './site-geometry.mjs'
+import { CLEARANCE, facingWall, footprints, inForecourt, obstruction, porticoForecourts, ringDistance, pointInRing } from './site-geometry.mjs'
 import { COLOR, lookErrors } from './validate-looks.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -11,7 +11,7 @@ const read = (path) => JSON.parse(readFileSync(resolve(ROOT, path), 'utf8'))
 
 export function validateAppearance(appearance, campus) {
   const errors = []
-  const ids = new Set(campus.buildings.map((building) => building.id))
+  const ids = new Set(footprints(campus).map((building) => building.id))
   for (const id of ids) if (!appearance.buildings[id]) errors.push(`appearance: missing ${id}`)
   for (const [name, style] of Object.entries(appearance.styles)) {
     for (const key of ['wall', 'trim', 'roof', 'glass']) if (!COLOR.test(style[key])) errors.push(`style ${name}.${key}: not a hex colour`)
@@ -26,7 +26,7 @@ export function validateAppearance(appearance, campus) {
     if (!Array.isArray(item.photos) || (item.evidence === 'photo') !== item.photos.length > 0) {
       errors.push(`${id}: photos must be listed for photo evidence and empty otherwise`)
     }
-    const building = campus.buildings.find((entry) => entry.id === id)
+    const building = footprints(campus).find((entry) => entry.id === id)
     if (item.portico && building && !facingWall(building.polygons, item.portico.facing)) errors.push(`${id}: no wall faces ${item.portico.facing}`)
     errors.push(...lookErrors(item, building).map((message) => `${id}: ${message}`))
   }

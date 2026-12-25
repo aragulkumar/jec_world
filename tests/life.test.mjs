@@ -16,7 +16,7 @@ const life = read('data/generated/life.json')
 const solids = landmarkSolids()
 const world = {
   boundary: campus.boundary,
-  polygons: [...campus.buildings.flatMap((building) => building.polygons), ...solids.polygons],
+  polygons: [...[...campus.buildings, ...campus.unnumberedBuildings].flatMap((building) => building.polygons), ...solids.polygons],
   circles: [
     ...details.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
     ...details.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
@@ -154,7 +154,7 @@ test('groups gather round the obelisk and along the avenue; the courtyard paths 
 
 test('every vehicle kind can be brought to a clear left-hand pose on a campus road', () => {
   for (const kind of ['car', 'bicycle', 'motorbike', 'rickshaw', 'bus']) {
-    for (const building of campus.buildings) {
+    for (const building of [...campus.buildings, ...campus.unnumberedBuildings]) {
       const pose = nearestRoadPose(life, building.anchor, 'campus', (candidate) => vehicleFits(world, kind, candidate))
       assert.ok(pose && vehicleFits(world, kind, pose), `${kind} near ${building.id}`)
     }

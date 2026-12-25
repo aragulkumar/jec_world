@@ -9,7 +9,7 @@ import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { landmarkSolids } from '../src/data/landmarks.ts'
 import { vehicleCircles, vehicleFits, VEHICLE_SPECS } from '../src/sim/vehicle.ts'
-import { inForecourt, inMultiPolygon, pointInRing, porchAreas, porticoForecourts, ringDistance, segmentDistance } from './site-geometry.mjs'
+import { inForecourt, inMultiPolygon, pointInRing, porchAreas, porticoForecourts, ringDistance, segmentDistance, footprints } from './site-geometry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT_PATH = resolve(ROOT, 'data/generated/life.json')
@@ -54,7 +54,7 @@ function solidDistance(point, solids) {
 function buildGraph(campus, surroundings, marks, obstacles) {
   const inside = (point) => pointInRing(point, campus.boundary)
   const nearby = (point) => inside(point) || ringDistance(point, campus.boundary) <= NEARBY_M
-  const solids = [...campus.buildings.flatMap((building) => building.polygons), ...surroundings.buildings]
+  const solids = [...footprints(campus).flatMap((building) => building.polygons), ...surroundings.buildings]
   // Footways the video shows are gone (the courtyard is a cricket ground now).
   const replaced = new Set(marks.life.replacedFootways)
 
@@ -240,7 +240,7 @@ export function buildLife() {
   const world = {
     boundary: campus.boundary,
     polygons: [
-      ...campus.buildings.flatMap((building) => building.polygons),
+      ...footprints(campus).flatMap((building) => building.polygons),
       ...openAreas.flatMap((area) => area.polygons),
       ...obstacles.polygons,
     ],
@@ -254,7 +254,7 @@ export function buildLife() {
   const lines = [...campus.roads, ...campus.trackLines]
   const lineWidth = (line) => CAMPUS_WIDTH[line.kind] ?? 3
   const nearBuilding = (point, margin) =>
-    campus.buildings.some((building) => building.polygons.some((rings) => rings.some((ring) => ringDistance(point, ring) < margin)))
+    footprints(campus).some((building) => building.polygons.some((rings) => rings.some((ring) => ringDistance(point, ring) < margin)))
   const offRoads = (point, margin) =>
     lines.every((line) =>
       line.points.slice(1).every((b, i) => segmentDistance(point, line.points[i], b) >= lineWidth(line) / 2 + margin),

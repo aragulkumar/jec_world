@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { DriveBridge, Lighting } from '../../contracts'
-import type { BuildingView, Vec2 } from '../../data/campus'
+import type { Structure, Vec2 } from '../../data/campus'
 import { createVehicle, exitPosition, stepVehicle, VEHICLE_SPECS, type VehicleInput, type VehicleState } from '../../sim/vehicle'
 import { canopyView } from '../canopy'
 import { runtimeState } from '../debug'
@@ -34,7 +34,7 @@ const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.
 interface DriverProps {
   drive: DriveBridge
   store: LifeStore
-  buildings: BuildingView[]
+  buildings: Structure[]
   lighting: Lighting
   /** where to bring a new vehicle when none was being driven */
   from: () => Vec2

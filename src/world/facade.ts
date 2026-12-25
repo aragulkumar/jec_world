@@ -6,9 +6,10 @@
 import * as THREE from 'three'
 import type { BuildingAppearance, FacadeStyle } from '../contracts'
 import { appearance } from '../data/appearance'
-import type { BuildingView, Ring, Vec2 } from '../data/campus'
+import type { Structure, Ring, Vec2 } from '../data/campus'
 import { buildArcade } from './buildings/arcade'
 import { buildBlue } from './buildings/blue'
+import { buildGlasshouse } from './buildings/glasshouse'
 import { facingEdge, ringEdges, wallPoint, type Edge } from './buildings/frames'
 import type { FinialPlacement, Obstacle, Parts, SignPlacement } from './buildings/parts'
 import { Solid } from './buildings/solid'
@@ -98,7 +99,7 @@ function inRoof([x, z]: Vec2, polygon: Ring[]): boolean {
   return inside(polygon[0]) && !polygon.slice(1).some(inside)
 }
 
-export function entranceFrame(building: BuildingView): EntranceFrame | null {
+export function entranceFrame(building: Structure): EntranceFrame | null {
   const facing = appearance.buildings[building.id]?.portico?.facing
   const edge = facing && facingEdge(building.geometry.polygons, facing)
   return edge && edge.length > 14 ? { edge, u: edge.length / 2 } : null
@@ -216,13 +217,13 @@ function isLit(x: number, y: number, z: number): boolean {
   return value - Math.floor(value) < 0.42
 }
 
-const cache = new WeakMap<BuildingView, Map<boolean, FacadeModel>>()
+const cache = new WeakMap<Structure, Map<boolean, FacadeModel>>()
 
 /**
  * Facades are built once per building and level of detail, and shared by the renderer and walk-mode
  * collision; the obstacles are the same in both.
  */
-export function facadeFor(building: BuildingView, fine = false): FacadeModel {
+export function facadeFor(building: Structure, fine = false): FacadeModel {
   let models = cache.get(building)
   if (!models) cache.set(building, (models = new Map()))
   let model = models.get(fine)
@@ -231,22 +232,23 @@ export function facadeFor(building: BuildingView, fine = false): FacadeModel {
 }
 
 /** Buildings whose look was read from the video. */
-function seenFacade(building: BuildingView, fine: boolean): FacadeModel | null {
+function seenFacade(building: Structure, fine: boolean): FacadeModel | null {
   const entry: BuildingAppearance | undefined = appearance.buildings[building.id]
   const parts: Parts = { solid: new Solid(), finials: [], signs: [], obstacles: [] }
   const style = styleFor(building.id)
   const { polygons } = building.geometry
   if (entry?.model === 'blue') buildBlue(polygons, style, parts, fine)
   else if (entry?.model === 'university') buildUniversity(building.id, polygons, style, parts, fine)
+  else if (entry?.model === 'shops' || entry?.model === 'annex') buildGlasshouse(entry.model, polygons, style, parts)
   else if (entry?.arcade && entry.levels && entry.levelM) {
     const { arcade: look, levels, levelM } = entry
-    buildArcade({ id: building.id, number: building.number, polygons, levels, levelM, style, look, fine }, parts)
+    buildArcade({ id: building.id, number: building.number ?? 0, polygons, levels, levelM, style, look, fine }, parts)
   } else return null
   const { solid, ...placements } = parts
   return { geometry: solid.build(), shaded: true, windows: [], rooftop: [], ...placements }
 }
 
-function buildFacade(building: BuildingView): FacadeModel {
+function buildFacade(building: Structure): FacadeModel {
   const style = styleFor(building.id)
   const builder = new MeshBuilder()
   const windows: WindowPlacement[] = []

@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Lighting, Quality } from '../contracts'
-import type { BuildingView } from '../data/campus'
+import type { Structure } from '../data/campus'
 import { facadeMaterials } from './buildings/facadeMaterial'
 import { HIGHLIGHT } from './config'
 import { facadeFor, type SignPlacement, type WindowPlacement } from './facade'
@@ -12,7 +12,7 @@ import { Instances } from './Instances'
 import { useDisposable, type InstanceSetup } from './resources'
 
 interface BuildingMassingProps {
-  buildings: BuildingView[]
+  buildings: Structure[]
   selectedId: string | null
   lighting: Lighting
   quality: Quality
@@ -102,7 +102,7 @@ function Sign({ sign, lighting }: { sign: SignPlacement; lighting: Lighting }) {
   )
 }
 
-function SelectionOutline({ building }: { building: BuildingView }) {
+function SelectionOutline({ building }: { building: Structure }) {
   const geometry = useMemo(() => {
     const rings = building.geometry.polygons.map((polygon) => [...polygon[0], polygon[0][0]])
     // Half of the ribbon sits under the walls, leaving a thin rim around the base.
@@ -234,13 +234,14 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
         {models.map(({ building, facade }) => (
           <mesh
             key={building.id}
-            name={`building-${building.number}-${building.id}`}
+            name={`building-${building.number ?? 'unnumbered'}-${building.id}`}
             geometry={facade.geometry}
             material={(facade.shaded ? facades : materials)[building.id === selectedId ? 'selected' : 'wall']}
             castShadow
             receiveShadow
             dispose={null}
-            userData={{ osmId: building.id, number: building.number }}
+            // Without an id the picker takes a tap on it as a tap on nothing.
+            userData={building.number === null ? {} : { osmId: building.id, number: building.number }}
           />
         ))}
       </group>

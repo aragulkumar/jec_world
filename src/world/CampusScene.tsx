@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { unnumberedStructures } from '../data/campus'
 import { runtimeState } from './debug'
 import type { CampusSceneProps } from '../contracts'
 import { Atmosphere } from './Atmosphere'
@@ -21,7 +22,9 @@ import { Walker } from './Walker'
 export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus, lighting, quality, mode, walkInput, onWalkStatus, drive, flight, onFlightEnd }: CampusSceneProps) {
   const walking = mode === 'walk'
   const driving = mode === 'drive' && drive !== undefined
-  const life = useMemo(() => createLifeStore(campus, buildings), [campus, buildings])
+  /** Everything that stands in the way, the glass building without a number included. */
+  const structures = useMemo(() => [...buildings, ...unnumberedStructures], [buildings])
+  const life = useMemo(() => createLifeStore(campus, structures), [campus, structures])
   useEffect(() => {
     if (mode === 'orbit') life.exit = null
   }, [life, mode])
@@ -39,8 +42,8 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
       <Surroundings boundary={campus.boundary} lighting={lighting} />
       <GroundLayers campus={campus} />
       <Landmarks campus={campus} lighting={lighting} quality={quality} />
-      <BuildingMassing buildings={buildings} selectedId={selectedId} lighting={lighting} quality={quality} />
-      <Scenery campus={campus} buildings={buildings} lighting={lighting} quality={quality} />
+      <BuildingMassing buildings={structures} selectedId={selectedId} lighting={lighting} quality={quality} />
+      <Scenery campus={campus} buildings={structures} lighting={lighting} quality={quality} />
       <Picker onSelect={onSelect} />
       <CameraRig
         boundary={campus.boundary}
@@ -64,7 +67,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
           onNear={drive?.onNear}
         />
       )}
-      {driving && <Driver drive={drive} store={life} buildings={buildings} lighting={lighting} from={startPoint} />}
+      {driving && <Driver drive={drive} store={life} buildings={structures} lighting={lighting} from={startPoint} />}
       <Life store={life} lighting={lighting} quality={quality} mode={mode} />
       <Pigeons quality={quality} />
       {(walking || driving) && selected && <Beacon building={selected} />}

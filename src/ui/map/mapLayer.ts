@@ -67,7 +67,7 @@ export function mapLayer(): HTMLCanvasElement {
   strokeLines(context, lines('sand'), 6.5, '#e3c9a4')
   strokeLines(context, lines('concrete'), 6.5, '#ffffff')
   for (const ring of [forecourtRing(campus), ...PAVED]) fill(context, [[ring]], '#ffffff')
-  fill(context, campus.buildings.flatMap((building) => building.polygons), '#7d8b99')
+  fill(context, [...campus.buildings, ...campus.unnumberedBuildings].flatMap((building) => building.polygons), '#7d8b99')
   strokeLines(context, [[...campus.boundary, campus.boundary[0]]], 2, '#8a9478')
   return layer
 }

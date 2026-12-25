@@ -21,8 +21,8 @@ const { moveCircle } = await import('../src/data/collision.ts')
 const planted = new Set(marks.planting.planters.map(([x, z]) => `${x},${z}`))
 const isPlanter = ({ x, z }) => planted.has(`${x},${z}`)
 
-test('appearance covers exactly the 18 buildings with valid styles', () => {
-  assert.equal(Object.keys(appearance.buildings).length, 18)
+test('appearance covers exactly the 18 buildings and the glass building with valid styles', () => {
+  assert.equal(Object.keys(appearance.buildings).length, 20)
   assert.deepEqual(validateAppearance(appearance, campus), [])
   const photo = Object.entries(appearance.buildings).filter(([, item]) => item.evidence === 'photo')
   assert.deepEqual(photo.map(([id]) => id).sort(), ['relation/14231039', 'way/1067904814'])
@@ -137,7 +137,7 @@ test('the walk starts on the plaza with a clear way towards the CSE door', () =>
   const solids = landmarkSolids()
   const world = {
     boundary: campus.boundary,
-    polygons: [...campus.buildings.flatMap((building) => building.polygons), ...solids.polygons],
+    polygons: [...[...campus.buildings, ...campus.unnumberedBuildings].flatMap((building) => building.polygons), ...solids.polygons],
     circles: [...solids.circles, ...details.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale }))],
   }
   const { x, z, heading } = details.spawn

@@ -98,8 +98,8 @@ export function validateBuildingsData({ buildingsFile, campus, publicDir = DEFAU
   let photoCount = 0
   let removedCount = 0
 
-  if (excludedIds.size !== 4) {
-    warnings.push(`Expected 4 owner-excluded footprints in generated metadata, found ${excludedIds.size}`)
+  if (excludedIds.size !== 2) {
+    warnings.push(`Expected 2 owner-excluded footprints in generated metadata, found ${excludedIds.size}`)
   }
 
   entries.forEach((entry, index) => {

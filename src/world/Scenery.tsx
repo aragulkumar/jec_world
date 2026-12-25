@@ -2,7 +2,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { Lighting, Quality } from '../contracts'
-import type { BuildingView, CampusData, Vec2 } from '../data/campus'
+import type { Structure, CampusData, Vec2 } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
 import { appearance } from '../data/appearance'
 import { COLORS } from './config'
@@ -96,7 +96,7 @@ function insideRing([x, z]: Vec2, ring: Vec2[]): boolean {
 }
 
 /** Plain pale concrete in front of the photographed main block (k_023.4). */
-function Forecourt({ campus, buildings }: { campus: CampusData; buildings: BuildingView[] }) {
+function Forecourt({ campus, buildings }: { campus: CampusData; buildings: Structure[] }) {
   const resources = useDisposable(
     useMemo(() => {
       const positions: number[] = []
@@ -171,7 +171,7 @@ function Wetlands() {
 
 interface SceneryProps {
   campus: CampusData
-  buildings: BuildingView[]
+  buildings: Structure[]
   lighting: Lighting
   quality: Quality
 }

@@ -2,7 +2,7 @@
  * Where the estimated street furniture stands: benches, bins and flowering bushes beside the
  * mapped roads, and the openings in the compound wall. Shared by drawing and walk collision.
  */
-import type { BuildingView, CampusData, Vec2 } from '../data/campus'
+import type { Structure, CampusData, Vec2 } from '../data/campus'
 import { life } from '../data/life'
 import { siteDetails } from '../data/siteDetails'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M } from './config'
@@ -60,7 +60,7 @@ export function roadClearance(campus: CampusData, x: number, z: number, skip?: s
 }
 
 /** True where something could grow or stand: `margin` metres clear of buildings, the boundary, paving and courts. */
-export function openGround(campus: CampusData, buildings: BuildingView[], x: number, z: number, margin: number): boolean {
+export function openGround(campus: CampusData, buildings: Structure[], x: number, z: number, margin: number): boolean {
   if (!inRing(x, z, campus.boundary) || onLandmark(x, z, margin) || inClearing(x, z)) return false
   const paved = campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))
   if (paved.some((ring) => inRing(x, z, ring) || ring.some((point, i) => segmentDistance(x, z, point, ring[(i + 1) % ring.length]) < margin))) {
@@ -79,7 +79,7 @@ export function openGround(campus: CampusData, buildings: BuildingView[], x: num
 
 const cache = new WeakMap<CampusData, RoadFurniture>()
 
-export function roadFurniture(campus: CampusData, buildings: BuildingView[]): RoadFurniture {
+export function roadFurniture(campus: CampusData, buildings: Structure[]): RoadFurniture {
   const cached = cache.get(campus)
   if (cached) return cached
   const benches: Placement[] = []
@@ -141,7 +141,7 @@ export function roadFurniture(campus: CampusData, buildings: BuildingView[]): Ro
 }
 
 /** Walk-mode circles: two along each bench, one per bin. */
-export function furnitureObstacles(campus: CampusData, buildings: BuildingView[]) {
+export function furnitureObstacles(campus: CampusData, buildings: Structure[]) {
   const { benches, bins } = roadFurniture(campus, buildings)
   return [
     ...benches.flatMap((bench) =>

@@ -63,7 +63,7 @@ test('the generated campus keeps a random walk from the spawn out of buildings',
   const details = read('data/generated/site-details.json')
   const real = {
     boundary: campus.boundary,
-    polygons: campus.buildings.flatMap((building) => building.polygons),
+    polygons: [...campus.buildings, ...campus.unnumberedBuildings].flatMap((building) => building.polygons),
     circles: details.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.35 })),
   }
   let position = [details.spawn.x, details.spawn.z]

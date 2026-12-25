@@ -64,6 +64,9 @@ export function facingWall(polygons, facing) {
   return best
 }
 
+/** Every building drawn on the campus: the numbered ones and the glass building without a number. */
+export const footprints = (campus) => [...campus.buildings, ...campus.unnumberedBuildings]
+
 /** Metres from a placed object's centre to anything it must not touch. */
 export const CLEARANCE = {
   tree: { building: 3, road: 1.5, area: 1.5, boundary: 1.5 },
@@ -75,7 +78,7 @@ export const CLEARANCE = {
 /** Returns why a point is not allowed, or null when it is clear. `road: null` permits roads. */
 export function obstruction(campus, roadWidth, wetlands, point, clearance) {
   if (!pointInRing(point, campus.boundary) || ringDistance(point, campus.boundary) < clearance.boundary) return 'boundary'
-  for (const building of campus.buildings) {
+  for (const building of footprints(campus)) {
     if (inMultiPolygon(point, building.polygons)) return `building ${building.id}`
     if (building.polygons.some((rings) => rings.some((ring) => ringDistance(point, ring) < clearance.building))) {
       return `building ${building.id}`

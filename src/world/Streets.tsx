@@ -2,7 +2,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { Quality } from '../contracts'
-import type { BuildingView, CampusData } from '../data/campus'
+import type { Structure, CampusData } from '../data/campus'
 import { roadFurniture, type Placement } from './furniture'
 import { Instances } from './Instances'
 import { useDisposable, type InstanceSetup } from './resources'
@@ -10,7 +10,7 @@ import { benchGeometry, binGeometry, wallGeometry } from './streetGeometry'
 
 const setup = ({ x, z, yaw }: Placement): InstanceSetup => ({ position: [x, 0, z], yaw })
 
-export function Streets({ campus, buildings, quality }: { campus: CampusData; buildings: BuildingView[]; quality: Quality }) {
+export function Streets({ campus, buildings, quality }: { campus: CampusData; buildings: Structure[]; quality: Quality }) {
   const resources = useDisposable(
     useMemo(
       () => ({
