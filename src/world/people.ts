@@ -355,7 +355,7 @@ export function createPeople(capacity: number, detail: PeopleDetail): People {
         hipR = -0.95 - turn
         kneeL = 0.95 - turn * 1.3
         kneeR = 0.95 + turn * 1.3
-        armL = armR = -1.05
+        armL = armR = -0.8
         y += 0.07 - HIP_Y * look.height
       }
       rotation.setFromAxisAngle(up, Math.PI - at.heading)
