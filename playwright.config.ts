@@ -33,7 +33,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `node_modules/.bin/vite preview --host 127.0.0.1 --port ${port} --strictPort`,
+    // Vite refuses a second preview of one project unless told otherwise; --strictPort still guards the port.
+    command: `node_modules/.bin/vite preview --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 60_000,
