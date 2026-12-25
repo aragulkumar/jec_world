@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Lighting } from '../contracts'
 import type { BuildingView } from '../data/campus'
-import { NextIcon, PreviousIcon } from './icons'
+import { GoldenIcon, MorningIcon, NextIcon, NightIcon, NoonIcon, PreviousIcon, SunsetIcon } from './icons'
 import { byName } from './names'
 import { Segmented } from './Segmented'
 
@@ -17,9 +17,11 @@ interface DockProps {
 }
 
 const LIGHTING = [
-  ['day', 'Morning'],
-  ['dusk', 'Sunset'],
-  ['night', 'Night'],
+  ['day', 'Morning', <MorningIcon />],
+  ['noon', 'Afternoon', <NoonIcon />],
+  ['golden', 'Golden hour', <GoldenIcon />],
+  ['dusk', 'Sunset', <SunsetIcon />],
+  ['night', 'Night', <NightIcon />],
 ] as const
 
 export function Dock({ buildings, selectedId, onSelect, onWholeCampus, lighting, onLighting, children }: DockProps) {

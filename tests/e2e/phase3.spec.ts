@@ -22,16 +22,19 @@ async function brightness(page: Page, png: Buffer): Promise<number> {
   }, `data:image/png;base64,${png.toString('base64')}`)
 }
 
-async function light(page: Page, mode: 'day' | 'dusk' | 'night') {
+const TIMES = ['day', 'noon', 'golden', 'dusk', 'night'] as const
+
+async function light(page: Page, mode: (typeof TIMES)[number]) {
   await page.getByTestId(`lighting-${mode}`).click()
   await expect(page.getByTestId(`lighting-${mode}`)).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.app')).toHaveAttribute('data-lighting', mode)
-  await page.waitForTimeout(1200)
+  // One time of day glides into the next.
+  await expect.poll(async () => (await snapshot(page)).lightSettled, { timeout: 20_000 }).toBe(true)
 }
 
 async function cycle(page: Page, prefix: string, budget: boolean) {
   const results: Record<string, { calls: number; triangles: number; brightness: number; sun: number }> = {}
-  for (const mode of ['day', 'dusk', 'night'] as const) {
+  for (const mode of TIMES) {
     await light(page, mode)
     const state = await snapshot(page)
     const png = await page.screenshot({ path: `${REPORT_DIR}/${prefix}-${mode}.png` })
@@ -50,11 +53,12 @@ async function cycle(page: Page, prefix: string, budget: boolean) {
   console.log(`${prefix}: ${JSON.stringify(results)}`)
   expect(results.night.brightness).toBeLessThan(results.dusk.brightness)
   expect(results.dusk.brightness).toBeLessThan(results.day.brightness)
+  expect(results.golden.brightness).toBeLessThan(results.noon.brightness)
   expect(results.night.sun).toBeLessThan(results.day.sun)
   await light(page, 'day')
 }
 
-test('desktop: day, dusk and night render a detailed scene without errors', async ({ page }) => {
+test('desktop: every time of day renders a detailed scene without errors', async ({ page }) => {
   const problems = collectProblems(page)
   await openCampus(page)
   await expect(page.getByTestId('toggle-quality')).toHaveAttribute('data-quality', 'high')

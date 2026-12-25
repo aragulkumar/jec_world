@@ -17,7 +17,7 @@ const GOLD: Finish = { color: '#d2a23a', surface: 'steel', wear: 0.2 }
 const RED: Finish = { color: '#c4291c', surface: 'paint', wear: 0.3 }
 const STEP: Finish = { color: '#8d8a82', surface: 'concrete', wear: 0.5 }
 const POT: Finish = { color: '#a95831', wear: 0.4 }
-const LEAF: Finish = { color: '#3f6d2b', surface: 'leaf' }
+const LEAF: Finish = { color: '#3a5526', surface: 'leaf' }
 
 /** A wall face folded into narrow vertical ribs. */
 function ribbed(mesher: Mesher, from: Vec2, to: Vec2, out: Vec2, height: number, pitch: number) {

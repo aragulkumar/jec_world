@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { patchMaterial, type MaterialPatch } from './materials/patch'
 
 export interface PersonLook {
   shirt: string
@@ -224,74 +225,73 @@ function silhouette(): THREE.BufferGeometry[] {
 
 const number = (value: number) => value.toFixed(3)
 
-function peopleMaterial(): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ roughness: 0.85 })
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        attribute vec2 aPart;
-        attribute vec4 aPose; // hips left and right, knees left and right
-        attribute vec4 aArms; // arms left and right, extras worn, bag colour
-        attribute vec4 aTints; // shirt, trousers, skin, hair
-        varying vec3 vTint;
-        vec3 turnX(vec3 v, float a) {
-          float c = cos(a);
-          float s = sin(a);
-          return vec3(v.x, c * v.y - s * v.z, s * v.y + c * v.z);
-        }
-        vec3 unpackTint(float packed) {
-          float r = floor(packed / 65536.0);
-          float g = floor((packed - r * 65536.0) / 256.0);
-          float b = packed - r * 65536.0 - g * 256.0;
-          return pow(vec3(r, g, b) / 255.0, vec3(2.2));
-        }`,
-      )
-      .replace(
-        '#include <beginnormal_vertex>',
-        `#include <beginnormal_vertex>
-        float part = aPart.x;
-        float swing = 0.0;
-        float bend = 0.0;
-        vec3 pivot = vec3(0.0);
-        if (part > 3.5) {
-          bool right = mod(part, 2.0) > 0.5;
-          if (part < 7.5) {
-            swing = right ? aPose.y : aPose.x;
-            if (part > 5.5) bend = right ? aPose.w : aPose.z;
-            pivot = vec3(right ? ${number(HIP_X)} : -${number(HIP_X)}, ${number(HIP_Y)}, 0.0);
-          } else {
-            swing = right ? aArms.y : aArms.x;
-            pivot = vec3(right ? ${number(SHOULDER_X)} : -${number(SHOULDER_X)}, ${number(SHOULDER_Y)}, 0.0);
-          }
-          objectNormal = turnX(turnX(objectNormal, bend), swing);
-        }`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        if (part > 3.5) {
-          if (bend != 0.0) {
-            vec3 kneeAt = vec3(pivot.x, ${number(KNEE_Y)}, 0.0);
-            transformed = kneeAt + turnX(transformed - kneeAt, bend);
-          }
-          transformed = pivot + turnX(transformed - pivot, swing);
-        } else if (part > 0.5) {
-          // Long hair, kurta and bag are only worn by some; the rest fold to a point.
-          float worn = part < 1.5 ? 1.0 : part < 2.5 ? 2.0 : 4.0;
-          if (mod(floor(aArms.z / worn), 2.0) < 0.5) transformed = vec3(0.0, 1.0, 0.0);
-        }
-        float slot = aPart.y;
-        vTint = slot < 0.5 ? unpackTint(aTints.x) : slot < 1.5 ? unpackTint(aTints.y) : slot < 2.5 ? unpackTint(aTints.z)
-          : slot < 3.5 ? unpackTint(aTints.w) : slot < 4.5 ? unpackTint(aArms.w) : vec3(0.012);`,
-      )
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;')
+const PEOPLE: MaterialPatch = {
+  key: 'people',
+  vertexPars: /* glsl */ `
+attribute vec2 aPart;
+attribute vec4 aPose; // hips left and right, knees left and right
+attribute vec4 aArms; // arms left and right, extras worn, bag colour
+attribute vec4 aTints; // shirt, trousers, skin, hair
+varying vec3 vTint;
+vec3 turnX(vec3 v, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return vec3(v.x, c * v.y - s * v.z, s * v.y + c * v.z);
+}
+vec3 unpackTint(float packed) {
+  float r = floor(packed / 65536.0);
+  float g = floor((packed - r * 65536.0) / 256.0);
+  float b = packed - r * 65536.0 - g * 256.0;
+  return pow(vec3(r, g, b) / 255.0, vec3(2.2));
+}
+/** How a part is turned: about which point, by the hip or shoulder, and by the knee. */
+void poseOf(float part, out vec3 pivot, out float swing, out float bend) {
+  pivot = vec3(0.0);
+  swing = 0.0;
+  bend = 0.0;
+  if (part < 3.5) return;
+  bool right = mod(part, 2.0) > 0.5;
+  if (part < 7.5) {
+    swing = right ? aPose.y : aPose.x;
+    if (part > 5.5) bend = right ? aPose.w : aPose.z;
+    pivot = vec3(right ? ${number(HIP_X)} : -${number(HIP_X)}, ${number(HIP_Y)}, 0.0);
+  } else {
+    swing = right ? aArms.y : aArms.x;
+    pivot = vec3(right ? ${number(SHOULDER_X)} : -${number(SHOULDER_X)}, ${number(SHOULDER_Y)}, 0.0);
   }
-  material.customProgramCacheKey = () => 'people'
-  return material
+}`,
+  vertexNormal: /* glsl */ `
+{
+  vec3 pivot;
+  float swing;
+  float bend;
+  poseOf(aPart.x, pivot, swing, bend);
+  objectNormal = turnX(turnX(objectNormal, bend), swing);
+}`,
+  vertexShape: /* glsl */ `
+{
+  float part = aPart.x;
+  vec3 pivot;
+  float swing;
+  float bend;
+  poseOf(part, pivot, swing, bend);
+  if (part > 3.5) {
+    if (bend != 0.0) {
+      vec3 kneeAt = vec3(pivot.x, ${number(KNEE_Y)}, 0.0);
+      transformed = kneeAt + turnX(transformed - kneeAt, bend);
+    }
+    transformed = pivot + turnX(transformed - pivot, swing);
+  } else if (part > 0.5) {
+    // Long hair, kurta and bag are only worn by some; the rest fold to a point.
+    float worn = part < 1.5 ? 1.0 : part < 2.5 ? 2.0 : 4.0;
+    if (mod(floor(aArms.z / worn), 2.0) < 0.5) transformed = vec3(0.0, 1.0, 0.0);
+  }
+  float slot = aPart.y;
+  vTint = slot < 0.5 ? unpackTint(aTints.x) : slot < 1.5 ? unpackTint(aTints.y) : slot < 2.5 ? unpackTint(aTints.z)
+    : slot < 3.5 ? unpackTint(aTints.w) : slot < 4.5 ? unpackTint(aArms.w) : vec3(0.012);
+}`,
+  fragmentPars: 'varying vec3 vTint;',
+  color: 'diffuseColor.rgb *= vTint;',
 }
 
 const tintCache = new Map<string, number>()
@@ -325,9 +325,14 @@ export function createPeople(capacity: number, detail: PeopleDetail): People {
   const pose = attribute('aPose')
   const arms = attribute('aArms')
   const tints = attribute('aTints')
-  const material = peopleMaterial()
+  const material = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.85 }), PEOPLE)
+  // The same movement for the shadow map.
+  const shade = patchMaterial(new THREE.MeshDepthMaterial(), PEOPLE)
   const mesh = new THREE.InstancedMesh(geometry, material, capacity)
   mesh.name = `people-${detail}`
+  mesh.customDepthMaterial = shade
+  mesh.castShadow = true
+  mesh.userData.moves = true
   mesh.frustumCulled = false
   mesh.count = 0
   mesh.visible = false
@@ -404,6 +409,7 @@ export function createPeople(capacity: number, detail: PeopleDetail): People {
     dispose() {
       geometry.dispose()
       material.dispose()
+      shade.dispose()
       mesh.dispose()
     },
   }

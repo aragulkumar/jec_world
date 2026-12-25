@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { Lighting, Quality } from '../contracts'
+import type { Quality } from '../contracts'
 import type { Structure } from '../data/campus'
 import { facadeMaterials } from './buildings/facadeMaterial'
 import { finialGeometry } from './buildings/finial'
@@ -10,13 +10,14 @@ import { HIGHLIGHT } from './config'
 import { facadeFor, type FinialPlacement, type SignPlacement } from './facade'
 import { ribbonGeometry } from './geometry'
 import { Instances } from './Instances'
+import { shadeState } from './light/shade'
+import { patchMaterial, type MaterialPatch } from './materials/patch'
 import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
 
 interface BuildingMassingProps {
   buildings: Structure[]
   selectedId: string | null
-  lighting: Lighting
   quality: Quality
 }
 
@@ -56,19 +57,33 @@ function signTexture(sign: SignPlacement): THREE.CanvasTexture {
   return texture
 }
 
-function Sign({ sign, lighting }: { sign: SignPlacement; lighting: Lighting }) {
-  const texture = useMemo(() => signTexture(sign), [sign])
-  useEffect(() => () => texture.dispose(), [texture])
+/** Painted boards and letters, lit a little by their own lamp after dark. */
+const SIGN: MaterialPatch = { key: 'sign', color: 'totalEmissiveRadiance = diffuseColor.rgb * lampLevel * 0.16;' }
+
+function Sign({ sign }: { sign: SignPlacement }) {
+  const parts = useDisposable(
+    useMemo(() => {
+      const map = signTexture(sign)
+      const free = sign.ground === null
+      const material = new THREE.MeshStandardMaterial({
+        map,
+        color: '#e8e6e0',
+        roughness: 0.55,
+        alphaTest: free ? 0.4 : 0,
+        side: free ? THREE.DoubleSide : THREE.FrontSide,
+      })
+      return { map, geometry: new THREE.PlaneGeometry(sign.width, sign.height), material: patchMaterial(material, SIGN) }
+    }, [sign]),
+  )
   return (
-    <mesh name={`sign-${sign.id}`} position={[sign.x, sign.y, sign.z]} rotation={[0, sign.yaw, 0]}>
-      <planeGeometry args={[sign.width, sign.height]} />
-      <meshBasicMaterial
-        map={texture}
-        color={lighting === 'night' ? '#c9c4b4' : '#e8e6e0'}
-        alphaTest={sign.ground === null ? 0.4 : 0}
-        side={sign.ground === null ? THREE.DoubleSide : THREE.FrontSide}
-      />
-    </mesh>
+    <mesh
+      name={`sign-${sign.id}`}
+      position={[sign.x, sign.y, sign.z]}
+      rotation={[0, sign.yaw, 0]}
+      geometry={parts.geometry}
+      material={parts.material}
+      dispose={null}
+    />
   )
 }
 
@@ -81,14 +96,14 @@ function SelectionOutline({ building }: { building: Structure }) {
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh name="selection-outline" geometry={geometry}>
-      <meshBasicMaterial color={HIGHLIGHT} side={THREE.DoubleSide} />
+      <meshBasicMaterial color={HIGHLIGHT} side={THREE.DoubleSide} toneMapped={false} />
     </mesh>
   )
 }
 
 const finialSetup = ({ x, y, z, yaw, color }: FinialPlacement): InstanceSetup => ({ position: [x, y, z], yaw, color })
 
-export function BuildingMassing({ buildings, selectedId, lighting, quality }: BuildingMassingProps) {
+export function BuildingMassing({ buildings, selectedId, quality }: BuildingMassingProps) {
   const invalidate = useThree((state) => state.invalidate)
   const base = quality === 'high' ? 'fine' : 'coarse'
   const models = useMemo(() => buildings.map((building) => ({ building, facade: facadeFor(building, base) })), [buildings, base])
@@ -140,9 +155,13 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
     },
     [facades],
   )
-  facades.setLighting(lighting)
 
-  useEffect(() => invalidate(), [invalidate, selectedId, lighting, quality])
+  // The shadows are drawn anew once the finer or coarser shapes are in place.
+  useEffect(() => {
+    shadeState.stale = true
+    invalidate()
+  }, [close, invalidate, models])
+  useEffect(() => invalidate(), [invalidate, selectedId])
 
   const selected = buildings.find((building) => building.id === selectedId)
   return (
@@ -163,10 +182,10 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
         ))}
       </group>
       <group name="facade-details">
-        <Instances name="finials" items={finials.far} geometry={shapes.far} material={paint.finial} />
-        <Instances name="finials-near" items={finials.near} geometry={shapes.near} material={paint.finial} castShadow={quality === 'high'} />
+        <Instances name="finials" items={finials.far} geometry={shapes.far} material={paint.finial} castShadow />
+        <Instances name="finials-near" items={finials.near} geometry={shapes.near} material={paint.finial} castShadow />
         {models.flatMap((model) => model.facade.signs).map((sign) => (
-          <Sign key={sign.id} sign={sign} lighting={lighting} />
+          <Sign key={sign.id} sign={sign} />
         ))}
       </group>
       {selected && <SelectionOutline building={selected} />}

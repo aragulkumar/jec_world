@@ -7,6 +7,7 @@ import type { LandmarkStructure, LandmarkSurface } from '../../contracts'
 import type { Vec2 } from '../../data/campus'
 import { landmarks } from '../../data/landmarks'
 import * as THREE from 'three'
+import { COLORS } from '../config'
 import { clump } from '../foliage'
 import { blendedGround, plot, type Plot } from './ground-frame'
 import type { Finish } from '../materials/kinds'
@@ -21,9 +22,9 @@ const ROOF_EDGE: Finish = { color: '#a9aeb1', surface: 'metal', wear: 0.4 }
 const PANEL: Finish = { color: '#e9eae4', surface: 'metal', wear: 0.6 }
 const NET_FRAME: Finish = { color: '#2f7fd6', surface: 'paint', wear: 0.3 }
 /** The floors under the practice nets: a pinkish mat in the western cage, blue-green in the eastern. */
-const NET_FLOORS: Record<string, string> = { 'net-floor-1': '#c4958a', 'net-floor-2': '#2d7f7a' }
-const RUST = new THREE.Color('#8e5a34')
-const WORN_GREEN = new THREE.Color('#6b6a30')
+const NET_FLOORS: Record<string, string> = { 'net-floor-1': '#957369', 'net-floor-2': '#30615d' }
+const RUST = new THREE.Color('#7f5a3c')
+const WORN_GREEN = new THREE.Color('#5b5f34')
 
 /** The practice ground: rust brown with a little green. */
 function practiceGround(ground: Mesher) {
@@ -38,13 +39,13 @@ function practiceGround(ground: Mesher) {
 /** Height of each kind of surface; small steps keep overlapping patches from flickering. */
 const SURFACE: Record<string, { y: number; color: string }> = {
   // Pale pinkish beige, as the bare ground looks from above (k_033.9).
-  earth: { y: 0.116, color: '#c9b8ab' },
-  concrete: { y: 0.122, color: '#c6c3ba' },
-  gravel: { y: 0.125, color: '#a5a29c' },
-  clay: { y: 0.128, color: '#c05a35' },
-  cricket: { y: 0.127, color: '#8b7b3d' },
-  turf: { y: 0.129, color: '#2f7750' },
-  'sports-turf': { y: 0.13, color: '#2f7a3f' },
+  earth: { y: 0.116, color: COLORS.earth },
+  concrete: { y: 0.122, color: COLORS.concrete },
+  gravel: { y: 0.125, color: COLORS.gravel },
+  clay: { y: 0.128, color: COLORS.clay },
+  cricket: { y: 0.127, color: COLORS.cricket },
+  turf: { y: 0.129, color: COLORS.netTurf },
+  'sports-turf': { y: 0.13, color: COLORS.footballTurf },
 }
 const MARK_Y = 0.142
 
@@ -75,7 +76,7 @@ function football(ground: Mesher) {
   for (let band = 0; band < bands; band += 2) {
     const [a, b] = [-half + (band * pitch.wide) / bands, -half + ((band + 1) * pitch.wide) / bands]
     const corners = [pitch.at(a, -side), pitch.at(b, -side), pitch.at(b, side), pitch.at(a, side)].map(([x, z]): Point => [x, 0.136, z])
-    ground.face(corners[0], corners[1], corners[2], corners[3], [0, 1, 0], '#59a03a')
+    ground.face(corners[0], corners[1], corners[2], corners[3], [0, 1, 0], COLORS.footballBand)
   }
   const inset = 1
   outline(ground, pitch, half - inset, side - inset)

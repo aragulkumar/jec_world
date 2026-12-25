@@ -7,6 +7,7 @@ import type { Structure, Vec2 } from '../../data/campus'
 import { createVehicle, exitPosition, stepVehicle, VEHICLE_SPECS, type VehicleInput, type VehicleState } from '../../sim/vehicle'
 import { canopyView } from '../canopy'
 import { runtimeState } from '../debug'
+import { patchMaterial } from '../materials/patch'
 import { clearFraction, wallSegments } from '../walkCamera'
 import { FRAME_ORDER } from './frameOrder'
 import type { FleetVehicle, LifeStore } from './store'
@@ -300,11 +301,17 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
   }, [])
   useEffect(() => () => glow.dispose(), [glow])
 
+  const light = useMemo(
+    () => patchMaterial(new THREE.MeshBasicMaterial({ map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
+    [glow],
+  )
+  useEffect(() => () => light.dispose(), [light])
+  light.opacity = lighting === 'night' ? 0.55 : 0.25
+
   // Headlamps light the road with a glowing patch rather than a real light.
-  return lighting === 'day' ? null : (
-    <mesh ref={pool} name="headlight-pool">
+  return lighting !== 'dusk' && lighting !== 'night' ? null : (
+    <mesh ref={pool} name="headlight-pool" material={light}>
       <planeGeometry args={[7, 12]} />
-      <meshBasicMaterial map={glow} transparent depthWrite={false} blending={THREE.AdditiveBlending} opacity={lighting === 'night' ? 0.55 : 0.25} />
     </mesh>
   )
 }

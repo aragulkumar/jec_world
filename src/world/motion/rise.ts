@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import { shadeState } from '../light/shade'
 
 /** What stands up out of the ground plan during the opening. Ground, roads and paving stay as they are. */
 const RISING = [
@@ -31,8 +32,5 @@ export function applyRise(scene: THREE.Scene, rise: number) {
     // Squashed to nothing they would only flicker against the ground.
     if (!SELF_MANAGED.has(name)) object.visible = rise > 0
   }
-  for (const child of scene.children) {
-    const light = child as THREE.DirectionalLight
-    if (light.isDirectionalLight && light.castShadow) light.shadow.needsUpdate = true
-  }
+  shadeState.stale = shadeState.campus = true
 }

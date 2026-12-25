@@ -11,8 +11,8 @@ export function Beacon({ building }: { building: BuildingView }) {
       () => ({
         beam: new THREE.CylinderGeometry(0.9, 0.9, 60, 8, 1, true).translate(0, 30, 0),
         arrow: new THREE.ConeGeometry(2.2, 4, 4).rotateX(Math.PI),
-        glow: new THREE.MeshBasicMaterial({ color: HIGHLIGHT, transparent: true, opacity: 0.35, depthWrite: false }),
-        solid: new THREE.MeshBasicMaterial({ color: HIGHLIGHT }),
+        glow: new THREE.MeshBasicMaterial({ color: HIGHLIGHT, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false }),
+        solid: new THREE.MeshBasicMaterial({ color: HIGHLIGHT, toneMapped: false }),
       }),
       [],
     ),

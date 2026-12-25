@@ -14,6 +14,8 @@ pnpm exec playwright test tests/e2e/phase1.spec.ts
 
 The suite always starts its own preview server and fails if the port is taken. Set `E2E_PORT` (default 4173) to run beside another worktree's server.
 
+By default the browser draws in software, which works everywhere and is slow. `E2E_GPU=vulkan` or `E2E_GPU=gl` runs the same tests on a graphics card, in about a fifth of the time and at a real frame rate.
+
 `pnpm test` runs the data check, data tests, build and Playwright suite together.
 
 Pictures for the realism programme come from ten fixed viewpoints: `pnpm qa:audit` (see [`REALISM.md`](REALISM.md)). `pnpm qa:bench` measures frame time and memory.

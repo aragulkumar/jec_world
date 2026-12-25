@@ -15,7 +15,7 @@ A browser-based 3D model of **Jeppiaar Engineering College, Chennai**, built fro
 - Students, traffic, a convoy of college buses, pigeons, waving flags and fountains. These are illustrative.
 - Main gate, avenue, plaza and sports courts modelled after a video supplied by the owner; the video itself is not in this repository. Sides it does not show are estimates.
 - Minimap, full map, and sound that stays off until turned on.
-- Morning, sunset and night lighting; high and low detail.
+- Morning, afternoon, golden hour, sunset and night, with the sun where it stands over Chennai; high and low detail.
 - Real surroundings from OpenStreetMap, drawn as plain unlabelled context.
 - Trees, lamps, ground texture and facade detail are estimates, not surveyed.
 - Two footprints are excluded by owner decision (`way/1067904812`, `way/1067904818`). The glass building north of the avenue (`way/1067904831` and `way/1067904832`) is drawn without a number, name or label. Building numbers 10, 11 and 17 are unused.

@@ -1,9 +1,9 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import * as THREE from 'three'
-import { useFrame, useThree } from '@react-three/fiber'
-import type { Lighting } from '../contracts'
+import { useFrame } from '@react-three/fiber'
+import { SKY_PARS } from './light/lightShader'
+import { lightUniforms } from './light/state'
 import { useDisposable } from './resources'
-import { SKY } from './skyPresets'
 
 const CLOUD_PX = 256
 /** Seconds of cloud drift one frame may add: views that draw on demand must not make clouds jump. */
@@ -54,25 +54,25 @@ function cloudTexture(): THREE.DataTexture {
 }
 
 const VERTEX = /* glsl */ `
-varying vec3 vDirection;
+varying vec3 vWay;
+varying vec3 vPlace;
 void main() {
-  vDirection = position;
+  vWay = position;
+  vPlace = vec3(0.0);
   // Turns with the camera, never moves with it, and lies on the far plane behind everything.
   gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww;
 }`
 
 const FRAGMENT = /* glsl */ `
-uniform vec3 horizon;
-uniform vec3 zenith;
-uniform vec3 cloud;
-uniform vec3 glow;
-uniform vec3 skyline;
-uniform vec3 sunDirection;
-uniform float cover;
+#include <common>
+${SKY_PARS}
+uniform vec3 sunLight;
+uniform vec3 groundLight;
+uniform float clouds;
 uniform float stars;
 uniform float drift;
 uniform sampler2D noise;
-varying vec3 vDirection;
+varying vec3 vWay;
 
 /** A row of far towers, by compass direction: how much of this pixel they cover. */
 float towers(float turn, float up, float columns, float seed) {
@@ -91,36 +91,47 @@ float towers(float turn, float up, float columns, float seed) {
   return (1.0 - smoothstep(half_ - blur, half_ + blur, across)) * (1.0 - smoothstep(height - rise, height + rise, up)) * step(0.0005, height) * keep;
 }
 
+/** Light thrown almost straight on by haze: the glare round the sun. */
+float glare(float toward, float g) { return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * toward, 1.5)); }
+
 void main() {
-  vec3 direction = normalize(vDirection);
-  float up = max(direction.y, 0.0);
-  vec3 color = mix(horizon, zenith, 1.0 - exp(-up * 3.2));
-  color += glow * pow(max(dot(direction, sunDirection), 0.0), 10.0) * smoothstep(0.0, 0.12, up);
+  vec3 way = normalize(vWay);
+  float up = max(way.y, 0.0);
+  vec3 color = skyAt(vec3(way.x, up, way.z), 0.0);
+  float toward = dot(way, sunWay);
+  color += sunLight * (0.05 * glare(toward, 0.86) + 0.012 * glare(toward, 0.975)) * smoothstep(-0.02, 0.02, way.y);
+
   // Clouds lie on a flat layer overhead and thin out into the haze at the horizon.
-  vec2 layer = direction.xz / (up + 0.16);
+  vec2 layer = way.xz / (up + 0.16);
   float shape = texture2D(noise, layer * 0.085 + vec2(drift, drift * 0.4)).r * 0.68
     + texture2D(noise, layer * 0.27 - vec2(drift * 0.7, 0.0)).r * 0.32;
-  float body = smoothstep(cover, cover + 0.2, shape) * smoothstep(0.015, 0.22, up);
-  color = mix(color, cloud, body * 0.82);
-  // Their feet dissolve in the haze, which hides where the map ends.
-  if (abs(direction.y) < 0.035) {
-    float turn = atan(direction.x, -direction.z) / 6.2831853 + 0.5;
+  float edge = 0.76 - 0.5 * clouds;
+  float body = smoothstep(edge, edge + 0.2, shape) * smoothstep(0.015, 0.22, up);
+  float thick = smoothstep(edge + 0.05, edge + 0.32, shape);
+  vec3 lit = sunLight * (0.2 + 0.5 * glare(toward, 0.6)) * mix(1.0, 0.55, thick) + groundLight * 0.16;
+  color = mix(color, mix(skyAt(vec3(way.x, 0.004, way.z), 1.5), lit, smoothstep(0.03, 0.35, up)), body * 0.85);
+
+  color += sunLight * 900.0 * smoothstep(0.999984, 0.999991, toward) * (1.0 - 0.96 * body);
+
+  // The feet of the towers dissolve in the haze.
+  if (abs(way.y) < 0.035) {
+    float turn = atan(way.x, -way.z) / 6.2831853 + 0.5;
     float far = max(towers(turn, up, 520.0, 5.0) * 0.55, towers(turn, up, 290.0, 41.0) * 0.8);
-    color = mix(color, skyline, far * 0.7 * smoothstep(-0.032, 0.004, direction.y));
+    color = mix(color, groundLight * 0.07, far * exp(-airLoss * 5200.0) * smoothstep(-0.004, 0.004, way.y));
   }
   if (stars > 0.0) {
-    vec3 cell = floor(direction * 170.0);
+    vec3 cell = floor(way * 170.0);
     float spark = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    vec3 inside = fract(direction * 170.0) - 0.5;
-    color += stars * step(0.9965, spark) * smoothstep(0.42, 0.1, length(inside)) * smoothstep(0.05, 0.4, up) * (1.0 - body);
+    vec3 inside = fract(way * 170.0) - 0.5;
+    color += stars * 0.5 * step(0.9965, spark) * smoothstep(0.42, 0.1, length(inside)) * smoothstep(0.05, 0.4, up) * (1.0 - body);
   }
   gl_FragColor = vec4(color, 1.0);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
 
-/** The sky: haze at the horizon, blue above, soft clouds, and stars at night. One draw call. */
-export function Sky({ lighting }: { lighting: Lighting }) {
-  const invalidate = useThree((state) => state.invalidate)
+/** The sky: scattered light with the sun or the moon in it, clouds, far towers, and stars at night. One draw call. */
+export function Sky() {
   const resources = useDisposable(
     useMemo(() => {
       const noise = cloudTexture()
@@ -132,37 +143,11 @@ export function Sky({ lighting }: { lighting: Lighting }) {
           fragmentShader: FRAGMENT,
           side: THREE.BackSide,
           depthWrite: false,
-          toneMapped: false,
-          uniforms: {
-            horizon: { value: new THREE.Color() },
-            zenith: { value: new THREE.Color() },
-            cloud: { value: new THREE.Color() },
-            glow: { value: new THREE.Color() },
-            skyline: { value: new THREE.Color() },
-            sunDirection: { value: new THREE.Vector3(0, 1, 0) },
-            cover: { value: 0.5 },
-            stars: { value: 0 },
-            drift: { value: 0 },
-            noise: { value: noise },
-          },
+          uniforms: { ...lightUniforms, drift: { value: 0 }, noise: { value: noise } },
         }),
       }
     }, []),
   )
-
-  useEffect(() => {
-    const { uniforms } = resources.material
-    const sky = SKY[lighting]
-    uniforms.horizon.value.set(sky.horizon)
-    uniforms.zenith.value.set(sky.zenith)
-    uniforms.cloud.value.set(sky.cloud)
-    uniforms.glow.value.set(sky.glow)
-    uniforms.skyline.value.set(sky.skyline)
-    uniforms.sunDirection.value.set(...sky.sunPosition).normalize()
-    uniforms.cover.value = sky.cover
-    uniforms.stars.value = sky.stars
-    invalidate()
-  }, [invalidate, lighting, resources])
 
   useFrame((_, delta) => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return

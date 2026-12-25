@@ -2,26 +2,28 @@
  * Measures frame time, draw work and memory of a built folder at the fixed benchmark viewpoints.
  *
  *   node scripts/qa/bench.mjs --out reports/performance/after.json
- *   node scripts/qa/bench.mjs --dist /path/to/old/dist --out reports/performance/before.json
+ *   node scripts/qa/bench.mjs --against /path/to/old/dist --out reports/performance/both.json
  *
  * Desktop is 1440 × 900; the phone profile is a 390 × 844 touch screen at 2× with a processor slowed
  * four times. Both use this machine's GPU without a frame limit, so the numbers compare builds; they
- * do not predict a given phone. Options: --dist, --gpu gl|vulkan, --only desktop|phone, --frames 90.
+ * do not predict a given phone. A laptop's clock changes from minute to minute, so only builds measured
+ * in one run (--against) can be compared. Options: --dist, --gpu gl|vulkan, --only desktop|phone, --frames 90.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DESKTOP, launch, openCampus, options, PHONE, serve } from './browser.mjs'
 import { BENCH_VIEWS } from './views.mjs'
 
-const { dist = 'dist', out, gpu = 'gl', only, frames: wanted = 90 } = options()
+const { dist = 'dist', against, out, gpu = 'gl', only, frames: wanted = 90 } = options()
 const FRAMES = Number(wanted)
+/** How often the builds take turns at each view. */
+const ROUNDS = against ? 2 : 1
 
 /** Runs in the page before the app: times every animation frame and keeps a ledger of GPU memory. */
 function instrument() {
-  const probe = { cpu: [], gpu: [], gaps: [], on: false, bytes: new Map(), context: null, pending: [], lost: 0 }
+  const probe = { cpu: [], gpu: [], on: false, bytes: new Map(), context: null, pending: [], lost: 0 }
   window.__BENCH__ = probe
   const nextFrame = window.requestAnimationFrame.bind(window)
-  let last = 0
   window.requestAnimationFrame = (callback) =>
     nextFrame((time) => {
       if (!probe.on) return callback(time)
@@ -35,8 +37,6 @@ function instrument() {
         gl.endQuery(timer.TIME_ELAPSED_EXT)
         probe.pending.push(query)
       }
-      if (last) probe.gaps.push(before - last)
-      last = before
     })
   probe.collect = () => {
     const { gl, timer } = probe.context ?? {}
@@ -51,8 +51,7 @@ function instrument() {
     })
   }
   probe.start = () => {
-    Object.assign(probe, { cpu: [], gpu: [], gaps: [], on: true, lost: 0 })
-    last = 0
+    Object.assign(probe, { cpu: [], gpu: [], on: true, lost: 0 })
   }
   probe.stop = () => (probe.on = false)
 
@@ -141,67 +140,68 @@ const at = (values, share) => (values.length ? sorted(values)[Math.min(values.le
 const round = (value, digits = 2) => (value === null ? null : Number(value.toFixed(digits)))
 const mb = (value) => round(value / 1048576, 1)
 
-async function measure(browser, url, name, device, slowdown) {
+/** Opens a build and waits until it has settled. */
+async function open(browser, url, device, slowdown) {
   const context = await browser.newContext(device)
   const page = await context.newPage()
   const session = await context.newCDPSession(page)
   await page.addInitScript(instrument)
   await session.send('Performance.enable')
   if (slowdown > 1) await session.send('Emulation.setCPUThrottlingRate', { rate: slowdown })
-  const metrics = async () => Object.fromEntries((await session.send('Performance.getMetrics')).metrics.map(({ name: key, value }) => [key, value]))
+  const metrics = async () => Object.fromEntries((await session.send('Performance.getMetrics')).metrics.map(({ name, value }) => [name, value]))
   await openCampus(page, url)
   await page.waitForTimeout(800)
-  const started = await metrics()
+  return { context, page, session, metrics, started: await metrics(), views: new Map() }
+}
 
-  const views = []
-  for (const view of BENCH_VIEWS) {
-    const pose = { position: view.position, target: view.target, fov: view.fov }
-    const result = await page.evaluate(
-      async ({ pose, frames }) => {
-        const probe = window.__BENCH__
-        const frame = () => new Promise((done) => requestAnimationFrame(done))
-        const draw = async (count) => {
-          for (let index = 0; index < count; index += 1) {
-            window.__JEC_WORLD__.view(pose)
-            await frame()
-            probe.collect()
-          }
-        }
-        // Shadows, planting and shaders settle first.
-        await draw(20)
-        await new Promise((done) => setTimeout(done, 250))
-        await draw(20)
-        probe.start()
-        const from = performance.now()
-        let drawn = 0
-        while (drawn < frames && performance.now() - from < 4000) {
-          await draw(5)
-          drawn += 5
-        }
-        const seconds = (performance.now() - from) / 1000
-        probe.stop()
-        for (let wait = 0; wait < 40 && probe.pending.length; wait += 1) {
+/** Draws one viewpoint again and again and adds the times to what earlier rounds found. */
+async function time({ page, views }, view) {
+  const pose = { position: view.position, target: view.target, fov: view.fov }
+  const result = await page.evaluate(
+    async ({ pose, frames }) => {
+      const probe = window.__BENCH__
+      const frame = () => new Promise((done) => requestAnimationFrame(done))
+      const draw = async (count) => {
+        for (let index = 0; index < count; index += 1) {
+          window.__JEC_WORLD__.view(pose)
           await frame()
           probe.collect()
         }
-        const { render, memory, dpr } = window.__JEC_WORLD__.snapshot()
-        return { cpu: probe.cpu, gpu: probe.gpu, gaps: probe.gaps, seconds, drawn, render, memory, dpr }
-      },
-      { pose, frames: FRAMES },
-    )
-    views.push({
-      view: view.name,
-      calls: result.render.calls,
-      triangles: result.render.triangles,
-      cpuMs: round(at(result.cpu, 0.5)),
-      cpuP95: round(at(result.cpu, 0.95)),
-      gpuMs: round(at(result.gpu, 0.5)),
-      gpuP95: round(at(result.gpu, 0.95)),
-      fps: round(result.drawn / result.seconds, 0),
-      dpr: result.dpr,
-    })
-  }
+      }
+      // Shadows, planting and shaders settle first.
+      await draw(20)
+      await new Promise((done) => setTimeout(done, 250))
+      await draw(20)
+      probe.start()
+      const from = performance.now()
+      let drawn = 0
+      while (drawn < frames && performance.now() - from < 4000) {
+        await draw(5)
+        drawn += 5
+      }
+      const seconds = (performance.now() - from) / 1000
+      probe.stop()
+      for (let wait = 0; wait < 40 && probe.pending.length; wait += 1) {
+        await frame()
+        probe.collect()
+      }
+      const { render, memory, dpr } = window.__JEC_WORLD__.snapshot()
+      return { cpu: probe.cpu, gpu: probe.gpu, seconds, drawn, render, memory, dpr }
+    },
+    { pose, frames: Math.ceil(FRAMES / ROUNDS) },
+  )
+  const before = views.get(view.name) ?? { cpu: [], gpu: [], seconds: 0, drawn: 0 }
+  views.set(view.name, {
+    ...result,
+    cpu: [...before.cpu, ...result.cpu],
+    gpu: [...before.gpu, ...result.gpu],
+    seconds: before.seconds + result.seconds,
+    drawn: before.drawn + result.drawn,
+  })
+}
 
+/** The last measurements, then everything as one record. */
+async function finish({ context, page, session, metrics, started, views }, name) {
   // Work done while nothing happens: let the camera go and count what still draws.
   const idle = await page.evaluate(async () => {
     window.__JEC_WORLD__.view(null)
@@ -227,7 +227,17 @@ async function measure(browser, url, name, device, slowdown) {
   await context.close()
   return {
     profile: name,
-    views,
+    views: [...views].map(([view, result]) => ({
+      view,
+      calls: result.render.calls,
+      triangles: result.render.triangles,
+      cpuMs: round(at(result.cpu, 0.5)),
+      cpuP95: round(at(result.cpu, 0.95)),
+      gpuMs: round(at(result.gpu, 0.5)),
+      gpuP95: round(at(result.gpu, 0.95)),
+      fps: round(result.drawn / result.seconds, 0),
+      dpr: result.dpr,
+    })),
     idleDrawsPerSecond: idle,
     start: { scriptMs: round(started.ScriptDuration * 1000, 0), taskMs: round(started.TaskDuration * 1000, 0) },
     memoryMB: {
@@ -242,23 +252,39 @@ async function measure(browser, url, name, device, slowdown) {
   }
 }
 
-const server = await serve(dist)
+/** Builds are measured in turn, view by view: a laptop changes its clock from minute to minute. */
+async function compare(browser, urls, name, device, slowdown) {
+  const builds = []
+  for (const url of urls) builds.push(await open(browser, url, device, slowdown))
+  for (const view of BENCH_VIEWS) for (let round_ = 0; round_ < ROUNDS; round_ += 1) for (const build of builds) await time(build, view)
+  const records = []
+  for (const build of builds) records.push(await finish(build, name))
+  return records
+}
+
+const folders = [dist, against].filter(Boolean)
+const servers = await Promise.all(folders.map(serve))
 const browser = await launch(gpu, ['--disable-gpu-vsync', '--disable-frame-rate-limit', '--enable-precise-memory-info'])
 try {
-  const results = []
+  const urls = servers.map((server) => server.url)
+  const profiles = []
   // One after the other, so neither disturbs the other's timings.
-  if (only !== 'phone') results.push(await measure(browser, server.url, 'desktop', DESKTOP, 1))
-  if (only !== 'desktop') results.push(await measure(browser, server.url, 'phone', PHONE, 4))
-  for (const result of results) {
-    console.log(`\n${result.profile}`)
-    console.table(result.views)
-    console.log(`memory MB ${JSON.stringify(result.memoryMB)}  objects ${JSON.stringify(result.objects)}  idle draws/s ${result.idleDrawsPerSecond}  start ${JSON.stringify(result.start)}`)
-  }
+  if (only !== 'phone') profiles.push(await compare(browser, urls, 'desktop', DESKTOP, 1))
+  if (only !== 'desktop') profiles.push(await compare(browser, urls, 'phone', PHONE, 4))
+  const [results, older] = folders.map((_, index) => profiles.map((records) => records[index]))
+  folders.forEach((folder, index) => {
+    for (const records of profiles) {
+      const result = records[index]
+      console.log(`\n${result.profile}, ${folder}`)
+      console.table(result.views)
+      console.log(`memory MB ${JSON.stringify(result.memoryMB)}  objects ${JSON.stringify(result.objects)}  idle draws/s ${result.idleDrawsPerSecond}  start ${JSON.stringify(result.start)}`)
+    }
+  })
   if (out) {
     mkdirSync(dirname(out), { recursive: true })
-    writeFileSync(out, `${JSON.stringify({ gpu, results }, null, 2)}\n`)
+    writeFileSync(out, `${JSON.stringify({ gpu, results, ...(older ? { against: older } : {}) }, null, 2)}\n`)
   }
 } finally {
   await browser.close()
-  server.close()
+  for (const server of servers) server.close()
 }

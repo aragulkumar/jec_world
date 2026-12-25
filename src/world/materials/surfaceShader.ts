@@ -19,31 +19,24 @@ export const SURFACE_VERTEX_PARS = /* glsl */ `
   attribute vec4 panel;
   varying vec4 vPanel;
 #endif
-varying vec3 vWallPosition;
-varying vec3 vWallNormal;`
+varying vec3 vFacing;`
 
 export const SURFACE_VERTEX_MAIN = /* glsl */ `
 #ifdef USE_PANEL
   vPanel = panel;
 #endif
-{
-  vec4 placed = vec4(transformed, 1.0);
-  vec3 faced = objectNormal;
-  #ifdef USE_INSTANCING
-    placed = instanceMatrix * placed;
-    faced = mat3(instanceMatrix) * faced;
-  #endif
-  vWallPosition = (modelMatrix * placed).xyz;
-  vWallNormal = mat3(modelMatrix) * faced;
-}`
+vFacing = objectNormal;
+#ifdef USE_INSTANCING
+  vFacing = mat3(instanceMatrix) * (vFacing / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)));
+#endif
+vFacing = mat3(modelMatrix) * vFacing;`
 
 export const SURFACE_PARS = /* glsl */ `
 #ifdef USE_PANEL
   /** distance to the bottom, right, top and left edge: positive to a free edge, negative to an inner corner */
   varying vec4 vPanel;
 #endif
-varying vec3 vWallPosition;
-varying vec3 vWallNormal;
+varying vec3 vFacing;
 uniform vec4 surfaceKinds[${KIND_COUNT * 2}];
 
 /** Slope at a rounded edge: strongest at the edge, gone one radius away or where it is finer than a pixel. */
@@ -54,12 +47,12 @@ float edgeRound(float d, float radius, float pixel) {
 
 /** Axes of the face. Round and slanted parts are drawn on whichever upright plane faces them best. */
 export const SURFACE_AXES = /* glsl */ `
-vec3 wallOut = normalize(vWallNormal);
+vec3 wallOut = normalize(vFacing);
 bool wallUpright = abs(wallOut.y) < 0.7;
 bool wallSide = abs(wallOut.x) > abs(wallOut.z);
 vec3 wallAcross = wallUpright && wallSide ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
 vec3 wallAlong = wallUpright ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, -1.0);
-vec2 wallAt = wallUpright ? vec2(wallSide ? vWallPosition.z : vWallPosition.x, vWallPosition.y) : vec2(vWallPosition.x, -vWallPosition.z);`
+vec2 wallAt = wallUpright ? vec2(wallSide ? vPlace.z : vPlace.x, vPlace.y) : vec2(vPlace.x, -vPlace.z);`
 
 export const SURFACE_COLOR = /* glsl */ `
 #ifdef USE_COLOR_ALPHA
@@ -113,7 +106,7 @@ if (wallTable.z > 0.0 && !wallUpright && wallOut.y > 0.0) {
   // Where a wall is let go, streaks show all over it.
   drip = max(drip, streak * smoothstep(0.45, 0.75, wallBroad.x) * wallWear * 1.3);
   // Rain throws soil against the foot of the wall.
-  float splash = exp(-max(vWallPosition.y, 0.0) / 0.32) * (0.35 + 0.65 * wallClose.x) * wallTable.z;
+  float splash = exp(-max(vPlace.y, 0.0) / 0.32) * (0.35 + 0.65 * wallClose.x) * wallTable.z;
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.485, 0.45), clamp(drip * strength * 0.62, 0.0, 0.85));
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.66, 0.57, 0.46), clamp(splash * 0.75, 0.0, 0.8));
   wallGloss -= drip * 0.1;
@@ -163,7 +156,7 @@ interface SurfaceOptions {
   panel?: boolean
   /** kind and wear for a geometry without them in its colours, from kindCode() */
   plain?: number
-  /** its own light has the colour of its paint, as on signs and lamps after dark */
+  /** shines in the colour of its paint when the lamps are on, as signs and lamps do */
   glows?: boolean
 }
 
@@ -177,7 +170,7 @@ export function surfaceMaterial(parameters: THREE.MeshStandardMaterialParameters
     vertexPars: SURFACE_VERTEX_PARS,
     vertexMain: SURFACE_VERTEX_MAIN,
     fragmentPars: SURFACE_PARS,
-    color: `${SURFACE_AXES}${SURFACE_COLOR}${SURFACE_LIMIT}${glows ? '\ntotalEmissiveRadiance *= wallPaint;' : ''}`,
+    color: `${SURFACE_AXES}${SURFACE_COLOR}${SURFACE_LIMIT}${glows ? '\ntotalEmissiveRadiance *= wallPaint * lampLevel;' : ''}`,
     rough: SURFACE_ROUGH,
     metal: SURFACE_METAL,
     normal: SURFACE_NORMAL,

@@ -1182,6 +1182,15 @@ kbd {
   color: #fffdf7;
 }
 
+.segmented__icon {
+  display: none;
+  place-items: center;
+}
+
+.app[data-lighting='golden'] .stage {
+  background: linear-gradient(#b4c0cc 0%, #efdfbd 58%, #c9b590 100%);
+}
+
 .app[data-lighting='dusk'] .stage {
   background: linear-gradient(#8d8fb0 0%, #e8b592 58%, #b98f7f 100%);
 }
@@ -1646,12 +1655,12 @@ kbd {
   }
 
   .dock .segmented__option {
-    min-width: 52px;
-    padding: 0 9px;
+    min-width: 44px;
+    padding: 0 4px;
   }
 
   .dock__whole {
-    padding: 0 8px;
+    padding: 0 4px;
   }
 
   .readout {
@@ -1685,6 +1694,22 @@ kbd {
   .app[data-details] .walk__buttons,
   .app[data-directory] .walk__buttons {
     display: none;
+  }
+}
+
+/* Five times of day need less room as signs. */
+@media (max-width: 1100px), (max-height: 500px) {
+  .segmented__icon {
+    display: grid;
+  }
+
+  .segmented__text {
+    display: none;
+  }
+
+  .dock .segmented__option {
+    min-width: 44px;
+    padding: 0 4px;
   }
 }
 

@@ -1,0 +1,69 @@
+/**
+ * Street lamps as real lights. A small picture tells for every spot on the campus which lamps reach
+ * it, so that each surface adds up at most four of them, however many there are.
+ */
+import * as THREE from 'three'
+import { siteDetails } from '../../data/siteDetails'
+import { lightUniforms, SURROUND_M } from './state'
+
+export const LAMP_HEIGHT_M = 5
+const REACH_M = 17
+const CELLS = 128
+const CELL_M = (SURROUND_M * 2) / CELLS
+
+export const LAMP_GLSL = /* glsl */ `
+uniform sampler2D lampGrid;
+uniform sampler2D lampList;
+uniform float lampLevel;
+
+/** Light of the street lamps nearby on a surface that faces n. */
+vec3 lampsAt(vec3 at, vec3 n) {
+  vec2 cell = (at.xz + ${SURROUND_M.toFixed(1)}) / ${CELL_M.toFixed(4)};
+  if (lampLevel <= 0.0 || min(cell.x, cell.y) < 0.0 || max(cell.x, cell.y) >= ${CELLS.toFixed(1)}) return vec3(0.0);
+  vec4 near = texelFetch(lampGrid, ivec2(cell), 0) * 255.0 + 0.5;
+  float sum = 0.0;
+  for (int k = 0; k < 4; k += 1) {
+    int which = int(near[k]);
+    if (which == 0) break;
+    vec3 way = texelFetch(lampList, ivec2(which - 1, 0), 0).xyz - at;
+    float d2 = dot(way, way);
+    float d = sqrt(d2);
+    float fade = max(1.0 - d2 / ${(REACH_M * REACH_M).toFixed(1)}, 0.0);
+    // The hood throws the light down and out, hardly up.
+    sum += (0.12 + 0.88 * max(dot(n, way) / d, 0.0)) * fade * fade * smoothstep(-0.3, 0.35, way.y / d) / (d2 + 1.5);
+  }
+  return vec3(1.0, 0.72, 0.42) * (sum * lampLevel * 110.0);
+}`
+
+/** Tells every material where the lamps stand. Returns what frees the two pictures. */
+export function placeLamps(): () => void {
+  const lamps = siteDetails.lamps
+  const list = new Float32Array(lamps.length * 4)
+  lamps.forEach((lamp, index) => list.set([lamp.x, LAMP_HEIGHT_M - 0.1, lamp.z, 1], index * 4))
+  const grid = new Uint8Array(CELLS * CELLS * 4)
+  for (let row = 0; row < CELLS; row += 1) {
+    for (let column = 0; column < CELLS; column += 1) {
+      const [x0, z0] = [column * CELL_M - SURROUND_M, row * CELL_M - SURROUND_M]
+      const near = lamps
+        .map((lamp, index) => {
+          const dx = Math.max(x0 - lamp.x, 0, lamp.x - x0 - CELL_M)
+          const dz = Math.max(z0 - lamp.z, 0, lamp.z - z0 - CELL_M)
+          return { index, d: Math.hypot(dx, dz) }
+        })
+        .filter(({ d }) => d < REACH_M)
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 4)
+      near.forEach(({ index }, k) => (grid[(row * CELLS + column) * 4 + k] = index + 1))
+    }
+  }
+  const gridMap = new THREE.DataTexture(grid, CELLS, CELLS)
+  const listMap = new THREE.DataTexture(list, Math.max(1, lamps.length), 1, THREE.RGBAFormat, THREE.FloatType)
+  gridMap.needsUpdate = listMap.needsUpdate = true
+  lightUniforms.lampGrid.value = gridMap
+  lightUniforms.lampList.value = listMap
+  return () => {
+    lightUniforms.lampGrid.value = lightUniforms.lampList.value = null
+    gridMap.dispose()
+    listMap.dispose()
+  }
+}

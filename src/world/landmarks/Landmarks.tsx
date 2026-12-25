@@ -2,17 +2,17 @@
  * The landmarks seen in the owner's campus video, placed from data/landmarks.json. Everything is
  * merged into a few vertex-coloured meshes so that phones pay very few draw calls for it.
  */
-import { useEffect, useMemo } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useMemo } from 'react'
 import * as THREE from 'three'
-import type { Lighting, Quality } from '../../contracts'
+import type { Quality } from '../../contracts'
 import type { CampusData } from '../../data/campus'
 import { addGrain } from '../ground'
+import { patchMaterial } from '../materials/patch'
 import { surfaceMaterial } from '../materials/surfaceShader'
 import { useDisposable } from '../resources'
 import { buildLandmarks } from './build'
 import { Motion } from './Motion'
-import { clothMaterial, sprayMaterial } from './motionShaders'
+import { clothMaterial, clothShade, sprayMaterial } from './motionShaders'
 
 /** One square of netting, used as an alpha map: white threads on black. */
 function netTexture() {
@@ -48,10 +48,10 @@ function kerbTexture() {
   return texture
 }
 
-const SIGN_GLOW: Record<Lighting, number> = { day: 0, dusk: 0.35, night: 0.8 }
+/** Drawn into the shadow map of what moves. */
+const MOVES = { moves: true }
 
-export function Landmarks({ campus, lighting, quality }: { campus: CampusData; lighting: Lighting; quality: Quality }) {
-  const invalidate = useThree((state) => state.invalidate)
+export function Landmarks({ campus, quality }: { campus: CampusData; quality: Quality }) {
   const detail = quality === 'high'
   const geometry = useDisposable(useMemo(() => buildLandmarks(campus, detail), [campus, detail]))
   const [mesh, stripes] = useDisposable(useMemo(() => [netTexture(), kerbTexture()], []))
@@ -59,22 +59,18 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
     useMemo(
       () => ({
         solid: surfaceMaterial({ vertexColors: true }, { panel: true }),
-        glow: surfaceMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0 }, { panel: true, glows: true }),
+        glow: surfaceMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.8 }, { panel: true, glows: true }),
         ground: addGrain(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.24),
         water: sprayMaterial(),
         cloth: clothMaterial(),
+        clothShade: clothShade(),
         // Blended rather than cut out, so a distant net fades to a faint screen instead of shimmering.
-        net: new THREE.MeshLambertMaterial({ vertexColors: true, alphaMap: mesh, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+        net: patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, alphaMap: mesh, transparent: true, depthWrite: false, side: THREE.DoubleSide })),
         kerbs: surfaceMaterial({ vertexColors: true, map: stripes }, { panel: true }),
       }),
       [mesh, stripes],
     ),
   )
-
-  useEffect(() => {
-    materials.glow.emissiveIntensity = SIGN_GLOW[lighting]
-    invalidate()
-  }, [invalidate, lighting, materials])
 
   return (
     <group name="landmarks">
@@ -82,7 +78,15 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
       <mesh name="landmarks-solid" geometry={geometry.solid} material={materials.solid} castShadow receiveShadow dispose={null} />
       <mesh name="landmarks-glow" geometry={geometry.glow} material={materials.glow} castShadow dispose={null} />
       <mesh name="landmarks-water" geometry={geometry.water} material={materials.water} dispose={null} />
-      <mesh name="landmarks-flags" geometry={geometry.cloth} material={materials.cloth} castShadow={detail} dispose={null} />
+      <mesh
+        name="landmarks-flags"
+        geometry={geometry.cloth}
+        material={materials.cloth}
+        customDepthMaterial={materials.clothShade}
+        castShadow
+        userData={MOVES}
+        dispose={null}
+      />
       <mesh name="landmarks-nets" geometry={geometry.net} material={materials.net} dispose={null} />
       <mesh name="landmarks-kerbs" geometry={geometry.kerbs} material={materials.kerbs} receiveShadow dispose={null} />
       <Motion quality={quality} />

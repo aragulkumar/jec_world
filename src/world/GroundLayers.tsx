@@ -15,6 +15,7 @@ import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
 import { addGrain, landTexture, landUv } from './ground'
 import { landmarks } from '../data/landmarks'
 import { forecourtRing, isUnderCricket, outsideAvenue, PAVED, plazaApron, roadStretches, type RoadStretch } from './landmarks/replaced'
+import { patchMaterial } from './materials/patch'
 import { useDisposable } from './resources'
 import { asphaltDetail, grassDetail } from './textures'
 
@@ -120,7 +121,7 @@ export function GroundLayers({ campus }: GroundLayersProps) {
       const map = landTexture(campus.boundary, window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048)
       const top = addGrain(standardMaterial('#ffffff'), 0.34, grass)
       top.map = map
-      return [top, standardMaterial(COLORS.slabSide, 1)]
+      return [top, patchMaterial(standardMaterial(COLORS.slabSide, 1))]
     },
     [campus.boundary, grass],
   )
@@ -168,7 +169,7 @@ export function GroundLayers({ campus }: GroundLayersProps) {
       apron: addGrain(standardMaterial(COLORS.concrete, 0.93), 0.2),
       sand: addGrain(standardMaterial(COLORS.sandTrack, 0.98), 0.34),
       footway: addGrain(standardMaterial(COLORS.footway, 0.95), 0.2, asphalt),
-      trackLine: standardMaterial(COLORS.trackLine, 0.9),
+      trackLine: patchMaterial(standardMaterial(COLORS.trackLine, 0.9)),
     }),
     [asphalt, grass, slabs],
   )

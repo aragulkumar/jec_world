@@ -13,17 +13,17 @@ import type { Mesher, Point } from './mesher'
 
 const leaf = (color: string): Finish => ({ color, surface: 'leaf' })
 
-const GRASS = '#57853a'
+const GRASS = '#486332'
 const TRUNK: Finish = { color: '#b6ae9c', surface: 'wood', wear: 0.4 }
-const SHAFT: Finish = { color: '#739a44', surface: 'paint' }
-const FRONDS = ['#4b7a2c', '#5d8f35', '#6d9c3c'].map(leaf)
+const SHAFT: Finish = { color: '#5f7a3c', surface: 'paint' }
+const FRONDS = ['#3b5627', '#46622b', '#526c31'].map(leaf)
 /** Undersides are lit only by the ground, so they are painted lighter to stay green. */
-const UNDERSIDE = leaf('#a9cf62')
+const UNDERSIDE = leaf('#6d8a3e')
 const WALL: Finish = { color: '#e8e6de', wear: 0.55 }
 const POST: Finish = { color: '#3c3f43', wear: 0.4 }
 const VERGE_KERB: Finish = { color: '#b4b1a9', surface: 'concrete', wear: 0.5 }
 const STRIPES: Finish = { color: '#ffffff', surface: 'concrete', wear: 0.45 }
-const WILD = ['#4f7a30', '#618a34', '#3f6a2a', '#759a3c'].map(leaf)
+const WILD = ['#3e5727', '#4a642b', '#344c24', '#566a30'].map(leaf)
 const VERGE_KERB_M = 0.22
 
 const KERB_M = 0.26

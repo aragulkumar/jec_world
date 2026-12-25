@@ -7,6 +7,17 @@ const localChromium = process.env.CHROMIUM_PATH ?? (existsSync('/usr/bin/chromiu
 const port = Number(process.env.E2E_PORT ?? 4173)
 const baseURL = `http://127.0.0.1:${port}`
 
+/**
+ * The browser draws in software by default, which works on every machine. E2E_GPU=vulkan or E2E_GPU=gl
+ * uses the graphics card instead: the same tests, several times faster.
+ */
+const GPU: Record<string, string[]> = {
+  swiftshader: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  vulkan: ['--use-angle=vulkan', '--enable-features=Vulkan'],
+  gl: ['--use-angle=gl-egl'],
+}
+const gpu = GPU[process.env.E2E_GPU ?? 'swiftshader'] ?? GPU.swiftshader
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 90_000,
@@ -22,13 +33,7 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     launchOptions: {
       ...(localChromium ? { executablePath: localChromium } : {}),
-      args: [
-        '--no-sandbox',
-        '--use-angle=swiftshader',
-        '--enable-unsafe-swiftshader',
-        '--ignore-gpu-blocklist',
-        '--disable-dev-shm-usage',
-      ],
+      args: ['--no-sandbox', ...gpu, '--ignore-gpu-blocklist', '--disable-dev-shm-usage'],
     },
     trace: 'retain-on-failure',
   },

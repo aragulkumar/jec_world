@@ -6,20 +6,18 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../contracts'
-import type { Structure, CampusData, Vec2 } from '../data/campus'
-import { siteDetails } from '../data/siteDetails'
-import { canopyView, clearForCamera } from './canopy'
+import type { Structure, CampusData } from '../data/campus'
+import { canopyPatch, canopyView } from './canopy'
 import { runtimeState } from './debug'
 import { focusView } from './focus'
-import { campusTrees, noise, outsideTrees } from './foliage'
-import { openGround, roadClearance, roadFurniture, segmentDistance } from './furniture'
+import { noise } from './foliage'
+import { openGround, roadClearance } from './furniture'
+import { shadeState } from './light/shade'
+import { patchMaterial, type MaterialPatch } from './materials/patch'
+import { plantsOf, type Plant } from './plants'
 import { useDisposable } from './resources'
 import { barkTexture, contactShade, leafClump } from './textures'
 import { bloomGeometry, farFrondGeometry, frondGeometry, leafCrownGeometry, trunkGeometry, tuftGeometry } from './treeGeometry'
-
-const GREENS = ['#57892f', '#6a9c36', '#7daa3e', '#4a7d33', '#8fb248', '#619632', '#9bac42', '#437032']
-const BLOOMS = ['#e0307a', '#c92a9b', '#ef5da0', '#f2f0ea', '#f08a24', '#d6224a']
-const pick = <T,>(list: T[], value: number) => list[Math.floor(value * list.length) % list.length]
 
 /** How far the camera may be from its target and still count as a close view. */
 const CLOSE_ORBIT_M = 210
@@ -34,132 +32,6 @@ const ROUND = { trees: 380, range: 170, refreshM: 15, turn: 0.9 }
 const DETAIL = {
   high: { radius: 85, midRange: Infinity, trees: 220, trunkRange: Infinity, cards: 40, fronds: 12, tufts: 26, blooms: 34 },
   low: { radius: 46, midRange: 120, trees: 46, trunkRange: 130, cards: 22, fronds: 9, tufts: 17, blooms: 16 },
-}
-
-interface Plant {
-  x: number
-  z: number
-  /** crown centre height and radii */
-  y: number
-  rx: number
-  ry: number
-  yaw: number
-  girth: number
-  color: THREE.Color
-  bloom: THREE.Color | null
-}
-
-interface Plants {
-  broad: Plant[]
-  palms: Plant[]
-  woods: Plant[]
-  bushes: Plant[]
-}
-
-/** Outside trees this near the wall are drawn like campus trees, with trunks and round crowns. */
-const BESIDE_M = 60
-
-const WOODS_M = 180
-
-function within(boundary: Vec2[], x: number, z: number, reach: number): boolean {
-  return boundary.some((a, i) => segmentDistance(x, z, a, boundary[(i + 1) % boundary.length]) < reach)
-}
-
-function plantList(campus: CampusData, buildings: Structure[], thin: boolean): Plants {
-  const color = (hex: string) => new THREE.Color(hex)
-  const site = siteDetails.trees
-  const broad: Plant[] = [
-    ...site
-      .filter((tree) => tree.kind === 'broadleaf')
-      .map((tree, index): Plant => ({
-        x: tree.x,
-        z: tree.z,
-        y: 4.1 * tree.scale,
-        rx: 2.5 * tree.scale,
-        ry: 2.1 * tree.scale,
-        yaw: index * 2.4,
-        girth: tree.scale,
-        color: color(pick(GREENS, (index * 0.618) % 1)),
-        bloom: index % 11 === 3 ? color(pick(['#e8632a', '#f2b21f', '#d9447c'], (index * 0.37) % 1)) : null,
-      })),
-    ...campusTrees(campus, buildings).map((tree): Plant => {
-      // Three habits: round, tall and spreading.
-      const habit = Math.floor(noise(tree.x, tree.z, 61) * 3)
-      const [wide, tall] = [[1, 1], [0.82, 1.3], [1.15, 0.85]][habit]
-      return {
-        x: tree.x,
-        z: tree.z,
-        y: 3.6 * tree.scale * (habit === 1 ? 1.12 : 1),
-        rx: 3.3 * tree.scale * wide,
-        ry: 2.4 * tree.scale * tall,
-        yaw: tree.tint * 40,
-        girth: tree.scale,
-        color: color(pick(GREENS, tree.tint)),
-        bloom: noise(tree.x, tree.z, 62) < 0.06 ? color(pick(['#e8632a', '#f2b21f', '#d9447c'], tree.tint)) : null,
-      }
-    }),
-  ]
-  const palms = site
-    .filter((tree) => tree.kind === 'palm')
-    .map((tree, index): Plant => ({
-      x: tree.x,
-      z: tree.z,
-      y: 6.5 * tree.scale,
-      rx: tree.scale,
-      ry: tree.scale,
-      yaw: index * 1.7,
-      girth: tree.scale * 0.7,
-      color: color(pick(['#5f9436', '#74a03c', '#4f8432'], (index * 0.618) % 1)),
-      bloom: null,
-    }))
-  const outside = outsideTrees(campus.boundary)
-  const near = new Set(outside.filter((tree) => within(campus.boundary, tree.x, tree.z, BESIDE_M)))
-  // Phones draw every second one, and leave out the woods far from the wall.
-  const edge = [...near].filter((_, index) => !thin || index % 2 === 0)
-  broad.push(
-    ...edge.map((tree): Plant => ({
-      x: tree.x,
-      z: tree.z,
-      y: 3.4 * tree.scale,
-      rx: 2.9 * tree.scale,
-      ry: 2.3 * tree.scale,
-      yaw: tree.tint * 40,
-      girth: tree.scale,
-      color: color(pick(GREENS, tree.tint)),
-      bloom: null,
-    })),
-  )
-  const woods = outside.filter((tree) => !near.has(tree) && (!thin || within(campus.boundary, tree.x, tree.z, WOODS_M))).map((tree): Plant => ({
-    x: tree.x,
-    z: tree.z,
-    y: 3.3 * tree.scale,
-    rx: 3.3 * tree.scale,
-    ry: 2.5 * tree.scale,
-    yaw: tree.tint * 40,
-    girth: tree.scale,
-    color: color(pick(GREENS, tree.tint)),
-    bloom: null,
-  }))
-  const bush = (x: number, z: number, scale: number, tint: number, flower: number | null): Plant => ({
-    x,
-    z,
-    y: 0.42 * scale,
-    rx: 0.95 * scale,
-    ry: 0.75 * scale,
-    yaw: tint * 30 + x,
-    girth: 0,
-    color: color(pick(GREENS, tint)),
-    bloom: flower === null ? null : color(pick(BLOOMS, flower)),
-  })
-  const bushes = [
-    ...siteDetails.shrubs.map((shrub, index) =>
-      bush(shrub.x, shrub.z, shrub.scale, (index * 0.382) % 1, index % 3 === 0 ? (index * 0.21) % 1 : null),
-    ),
-    ...roadFurniture(campus, buildings).bushes.map((item) =>
-      bush(item.x, item.z, item.scale, noise(item.x, item.z, 63), item.tint),
-    ),
-  ]
-  return { broad, palms, woods, bushes }
 }
 
 const dummy = new THREE.Object3D()
@@ -197,28 +69,14 @@ function add(
 }
 
 /** Crossed cards are lit like a solid mass from both sides. */
-function solidLit(material: THREE.MeshStandardMaterial) {
-  const hide = clearForCamera(material)
-  const before = hide.onBeforeCompile
-  hide.onBeforeCompile = (shader, renderer) => {
-    before.call(hide, shader, renderer)
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      '#include <normal_fragment_begin>\nnormal = normalize(vNormal);',
-    )
-  }
-  hide.customProgramCacheKey = () => 'canopy-leaves'
-  return hide
-}
+const SOLID_LIT: MaterialPatch = { key: 'solid-lit', normal: 'normal = normalize(vNormal);' }
 
 export function Vegetation({ campus, buildings, quality }: { campus: CampusData; buildings: Structure[]; quality: Quality }) {
   const invalidate = useThree((state) => state.invalidate)
   const camera = useThree((state) => state.camera)
-  const gl = useThree((state) => state.gl)
-  const scene = useThree((state) => state.scene)
   const high = quality === 'high'
   const detail = DETAIL[quality]
-  const plants = useMemo(() => plantList(campus, buildings, !high), [campus, buildings, high])
+  const plants = useMemo(() => plantsOf(campus, buildings, !high), [campus, buildings, high])
 
   const resources = useDisposable(
     useMemo(() => {
@@ -245,15 +103,17 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
         bloom: bloomGeometry(detail.blooms),
         tuft: tuftGeometry(),
         shade: new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
-        bark: clearForCamera(new THREE.MeshStandardMaterial({ map: bark, roughness: 1 }), 3),
-        foliage: clearForCamera(new THREE.MeshStandardMaterial({ roughness: 1 })),
-        leaves: solidLit(
+        bark: patchMaterial(new THREE.MeshStandardMaterial({ map: bark, roughness: 1 }), canopyPatch(3)),
+        foliage: patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1 }), canopyPatch()),
+        leaves: patchMaterial(
           new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.45, roughness: 1, side: THREE.DoubleSide }),
+          canopyPatch(),
+          SOLID_LIT,
         ),
-        fronds: clearForCamera(new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide })),
-        petals: clearForCamera(new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide })),
-        grass: new THREE.MeshStandardMaterial({ color: '#9dbb55', roughness: 1, side: THREE.DoubleSide }),
-        blob: new THREE.MeshBasicMaterial({ map: shadeMap, transparent: true, depthWrite: false, opacity: 0.7 }),
+        fronds: patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide }), canopyPatch()),
+        petals: patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), canopyPatch()),
+        grass: patchMaterial(new THREE.MeshStandardMaterial({ color: '#5d7538', roughness: 1, side: THREE.DoubleSide })),
+        blob: patchMaterial(new THREE.MeshBasicMaterial({ map: shadeMap, transparent: true, depthWrite: false, opacity: 0.4 })),
       }
     }, [detail, high]),
   )
@@ -263,17 +123,17 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
     const { broad, palms, woods, bushes } = plants
     const near = detail.trees
     return {
-      farTrunks: pool('tree-trunks', r.farTrunk, r.bark, broad.length + palms.length + woods.length, false),
-      farCrowns: pool('tree-canopies', r.lowCrown, r.foliage, broad.length, high),
-      midCrowns: pool('mid-canopies', r.farCrown, r.foliage, broad.length + woods.length, high),
-      farPalms: pool('palm-crowns', r.farPalm, r.fronds, palms.length, high),
-      woods: pool('woods', r.lowCrown, r.foliage, woods.length, false),
-      farBushes: pool('shrubs', high ? r.farCrown : r.dotCrown, r.foliage, bushes.length, false),
-      trunks: pool('near-trunks', r.nearTrunk, r.bark, near, high),
-      palmTrunks: pool('near-palm-trunks', r.nearPalmTrunk, r.bark, near, high),
-      crowns: pool('near-canopies', r.nearCrown, r.leaves, near, high),
-      palmCrowns: pool('near-palm-crowns', r.nearPalm, r.fronds, near, high),
-      bushes: pool('near-shrubs', r.bush, r.leaves, bushes.length, high),
+      farTrunks: pool('tree-trunks', r.farTrunk, r.bark, broad.length + palms.length + woods.length, true),
+      farCrowns: pool('tree-canopies', r.lowCrown, r.foliage, broad.length, true),
+      midCrowns: pool('mid-canopies', r.farCrown, r.foliage, broad.length + woods.length, true),
+      farPalms: pool('palm-crowns', r.farPalm, r.fronds, palms.length, true),
+      woods: pool('woods', r.lowCrown, r.foliage, woods.length, true),
+      farBushes: pool('shrubs', high ? r.farCrown : r.dotCrown, r.foliage, bushes.length, true),
+      trunks: pool('near-trunks', r.nearTrunk, r.bark, near, true),
+      palmTrunks: pool('near-palm-trunks', r.nearPalmTrunk, r.bark, near, true),
+      crowns: pool('near-canopies', r.nearCrown, r.leaves, near, true),
+      palmCrowns: pool('near-palm-crowns', r.nearPalm, r.fronds, near, true),
+      bushes: pool('near-shrubs', r.bush, r.leaves, bushes.length, true),
       blooms: pool('blossom', r.bloom, r.petals, bushes.length + 60, false),
       tufts: pool('grass-tufts', r.tuft, r.grass, Math.ceil(detail.tufts * detail.tufts * 4), false),
       shade: pool('contact-shade', r.shade, r.blob, near + bushes.length, false),
@@ -311,11 +171,7 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
     focusView.x = x
     focusView.z = z
     rebuild(active, x, z)
-    gl.shadowMap.needsUpdate = true
-    scene.traverse((object) => {
-      const light = object as THREE.DirectionalLight
-      if (light.isDirectionalLight && light.castShadow) light.shadow.needsUpdate = true
-    })
+    shadeState.stale = true
     invalidate()
   })
 

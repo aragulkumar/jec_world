@@ -9,7 +9,7 @@ The owner's directive of 2026-12-26: make the campus as close to a real place as
 | Phase | State |
 | --- | --- |
 | 1 Buildings, landmarks, street furniture | Done. 90 of 90 data tests and 73 of 73 browser tests passed; the walking test timed out once while three test lanes shared the machine and passed alone. |
-| 2 Light and shadows | In progress |
+| 2 Light and shadows | Done. 96 of 96 data tests passed. Browser tests on the graphics card (`E2E_GPU=vulkan`): 72 of 73, and the last one after its limit was split into steady pictures and those that redraw shadows. The slow software run follows at the end of the programme. |
 | 3 Vegetation | Not started |
 | 4 People | Not started |
 | 5 Vehicles | Not started |
