@@ -1,10 +1,10 @@
 /**
  * The plaza between the academic blocks: turf bands on the mapped paving, low dark kerb walls,
- * square tree planters and two-arm lamps. Outlines come from the OSM `park` areas, the bands from
- * data/landmarks.json, and tree and lamp positions from site-details.json.
+ * square tree planters and two-arm lamps. Outlines come from the OSM `park` areas, the bands and
+ * planters from data/landmarks.json, and lamp positions from site-details.json.
  */
 import type { CampusData, Vec2 } from '../../data/campus'
-import { landmarks } from '../../data/landmarks'
+import { landmarks, planters } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import type { Mesher } from './mesher'
 
@@ -96,11 +96,9 @@ export function buildPlaza(campus: CampusData, solid: Mesher, ground: Mesher, gl
   }
   for (const run of kerbRuns(campus)) kerb(solid, run)
 
-  const rings = plazaRings(campus)
   const heading = plazaHeading()
-  for (const tree of siteDetails.trees) {
-    if (tree.kind !== 'broadleaf' || !rings.some((ring) => ringDistance([tree.x, tree.z], ring) < 4)) continue
-    solid.at(tree.x, tree.z, heading, () => {
+  for (const [x, z] of planters) {
+    solid.at(x, z, heading, () => {
       solid.box(-0.75, 0.75, 0, 0.42, -0.75, 0.75, PLANTER)
       solid.quad([-0.6, 0.43, 0.6], [0.6, 0.43, 0.6], [0.6, 0.43, -0.6], [-0.6, 0.43, -0.6], SOIL)
     })
