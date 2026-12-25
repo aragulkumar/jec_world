@@ -1,18 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
-
-interface WorldSnapshot {
-  camera: { position: [number, number, number]; target: [number, number, number]; near: number; far: number; fov: number }
-  render: { calls: number; triangles: number; points: number; lines: number }
-  shadow: { enabled: boolean; type: number }
-}
-
-declare global {
-  interface Window {
-    __JEC_WORLD__?: { snapshot: () => WorldSnapshot }
-  }
-}
+import type { WorldSnapshot } from '../../src/world/DebugBridge'
 
 const BASE_URL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4173}`
 const REPORT_DIR = fileURLToPath(new URL('../../reports/visual-qa/phase-1', import.meta.url))
