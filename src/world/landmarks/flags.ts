@@ -5,7 +5,7 @@
  */
 import type { LandmarkStructure } from '../../contracts'
 import type { Mesher, Point } from './mesher'
-import { WIND } from './motion'
+import { WIND } from './motionShaders'
 
 const POLE = '#e6e7e4'
 const COLLAR = '#3a3d42'

@@ -6,13 +6,13 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../contracts'
-import type { BuildingView, CampusData } from '../data/campus'
+import type { BuildingView, CampusData, Vec2 } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
 import { canopyView, clearForCamera } from './canopy'
 import { runtimeState } from './debug'
 import { focusView } from './focus'
 import { campusTrees, noise, outsideTrees } from './foliage'
-import { openGround, roadClearance, roadFurniture } from './furniture'
+import { openGround, roadClearance, roadFurniture, segmentDistance } from './furniture'
 import { useDisposable } from './resources'
 import { barkTexture, contactShade, leafClump } from './textures'
 import { bloomGeometry, frondGeometry, leafCrownGeometry, trunkGeometry, tuftGeometry } from './treeGeometry'
@@ -51,7 +51,14 @@ interface Plants {
   bushes: Plant[]
 }
 
-function plantList(campus: CampusData, buildings: BuildingView[]): Plants {
+/** Outside trees this near the wall are drawn like campus trees, with trunks and round crowns. */
+const BESIDE_M = 60
+
+function beside(boundary: Vec2[], x: number, z: number): boolean {
+  return boundary.some((a, i) => segmentDistance(x, z, a, boundary[(i + 1) % boundary.length]) < BESIDE_M)
+}
+
+function plantList(campus: CampusData, buildings: BuildingView[], thin: boolean): Plants {
   const color = (hex: string) => new THREE.Color(hex)
   const site = siteDetails.trees
   const broad: Plant[] = [
@@ -98,7 +105,24 @@ function plantList(campus: CampusData, buildings: BuildingView[]): Plants {
       color: color(pick(['#5f9436', '#74a03c', '#4f8432'], (index * 0.618) % 1)),
       bloom: null,
     }))
-  const woods = outsideTrees(campus.boundary).map((tree): Plant => ({
+  const outside = outsideTrees(campus.boundary)
+  const near = new Set(outside.filter((tree) => beside(campus.boundary, tree.x, tree.z)))
+  // Phones draw every second one.
+  const edge = [...near].filter((_, index) => !thin || index % 2 === 0)
+  broad.push(
+    ...edge.map((tree): Plant => ({
+      x: tree.x,
+      z: tree.z,
+      y: 3.4 * tree.scale,
+      rx: 2.9 * tree.scale,
+      ry: 2.3 * tree.scale,
+      yaw: tree.tint * 40,
+      girth: tree.scale,
+      color: color(pick(GREENS, tree.tint)),
+      bloom: null,
+    })),
+  )
+  const woods = outside.filter((tree) => !near.has(tree)).map((tree): Plant => ({
     x: tree.x,
     z: tree.z,
     y: 3.3 * tree.scale,
@@ -187,7 +211,7 @@ export function Vegetation({ campus, buildings, quality }: { campus: CampusData;
   const scene = useThree((state) => state.scene)
   const high = quality === 'high'
   const detail = DETAIL[quality]
-  const plants = useMemo(() => plantList(campus, buildings), [campus, buildings])
+  const plants = useMemo(() => plantList(campus, buildings, !high), [campus, buildings, high])
 
   const resources = useDisposable(
     useMemo(() => {

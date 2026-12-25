@@ -11,7 +11,7 @@ import { addGrain } from '../ground'
 import { useDisposable } from '../resources'
 import { buildLandmarks } from './build'
 import { Motion } from './Motion'
-import { clothMaterial, sprayMaterial } from './motion'
+import { clothMaterial, sprayMaterial } from './motionShaders'
 
 /** One square of netting, used as an alpha map: white threads on black. */
 function netTexture() {
