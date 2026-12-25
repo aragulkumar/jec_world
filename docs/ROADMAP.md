@@ -152,7 +152,7 @@ Live Phase 1 site: <https://jec.aragulkumar.com/> (Vercel). It remains on the la
 1. Better 3D up close: entrances, sunshades, roof tanks, compound wall and gate, kerbs, road markings, trees, shrubs, benches.
 2. Drive a car: chase camera, handbrake, horn, speed, get in and out, phone controls, collision.
 3. Minimap, and a full map on M.
-4. Bicycle, motorbike, auto-rickshaw, college bus; parked vehicles. (Since 2026-12-26 only college buses and two cars are parked; see the owner's rules in `AGENTS.md`.)
+4. Bicycle, motorbike, auto-rickshaw, college bus; parked vehicles. (Since 2026-12-26 only college buses and two cars are parked inside, and student bikes outside the gate; see the owner's rules in `AGENTS.md`.)
 5. People walking, standing and sitting.
 6. Light traffic that stops for people.
 7. Sound, off until turned on.

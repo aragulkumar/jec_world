@@ -16,12 +16,12 @@ Updated: 2026-12-25
 
 The owner's rules of 2026-12-26 are in `AGENTS.md`. The live site still shows the campus as of `ff20555`.
 
-- Parked: eight college buses and two cars. All motorbikes, bicycles and auto-rickshaws are gone, also the four motorbikes and the auto-rickshaw that stood outside the gate building.
+- Parked: eight college buses and two cars. All motorbikes, bicycles and auto-rickshaws are gone, also the auto-rickshaw that stood outside the gate building.
+- Outside the main gate: eight student motorbikes in a row, added at the owner's request.
 - Moving by themselves: one car and the convoy of three college buses. The car keeps to the connected roads; before, it could be set down on the road along the east wall and never leave it.
 - The Drive menu keeps all five vehicles for the visitor.
-- `pnpm data:validate` refuses a parked motorbike, bicycle or auto-rickshaw; `tests/e2e/rules.spec.ts` checks the rules in the app.
+- `pnpm data:validate` refuses a parked bicycle or auto-rickshaw, and a motorbike anywhere but outside the gate; `tests/e2e/rules.spec.ts` checks the rules in the app.
 - Full run on `287f9c4`: 90 of 90 data tests and 73 of 73 browser tests passed. Pictures of the gate, avenue, bus yard, plaza, Blue Building and the Drive menu were inspected.
-- Open: whether student bikes should be shown outside the gate.
 
 ## Moving campus and campus video (pushed and deployed on 2026-12-26 at the owner's request)
 
@@ -31,7 +31,7 @@ The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built 
 | --- | --- |
 | Walk here on phones, minimap and full map, sound (off until turned on) | Merged. Sound has not been listened to by a person. |
 | Driving: car, college bus, auto-rickshaw, motorbike, bicycle | Merged. Checked with keys and touch; browser tests for driving, its display, maps and mode switching. |
-| 36 parked vehicles that can be driven | Merged; now ten, see the section above |
+| 36 parked vehicles that can be driven | Merged; now 18, see the section above |
 | 80 students walking, standing and sitting | Merged |
 | Main gate with sign and guard house | Merged |
 | Plaza: turf, dome, channel, globe tower, letters, flags | Merged |

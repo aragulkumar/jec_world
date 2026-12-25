@@ -37,7 +37,7 @@ Tower and level counts are used for drawing only. `floors` in `data/buildings.js
 
 - College buses: orange-yellow, dark window band, pale grey roof with yellow edges, white JEPPIAAR on the top of the windscreen, long mirrors. They run in convoys along the avenue and the plaza roads and park on the open ground north of the avenue.
 - Orange-yellow auto-rickshaws, motorbikes, cars and small white campus buggies. Students in groups on the plaza and the avenue. Pigeons over the plaza.
-- **Not all of this is modelled.** The owner's rule of 2026-12-26 goes before the video: inside the campus the model has only the college buses and at most three cars. No motorbike, bicycle or auto-rickshaw is parked or drives by itself; only a visitor can bring one in, from the Drive menu.
+- **Not all of this is modelled.** The owner's rule of 2026-12-26 goes before the video: inside the campus the model has only the college buses and at most three cars. Eight student motorbikes stand outside the main gate. No motorbike, bicycle or auto-rickshaw is parked inside or drives by itself; only a visitor can bring one in.
 
 ## Left out on purpose
 
