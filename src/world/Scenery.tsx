@@ -6,12 +6,31 @@ import type { Lighting, Quality } from '../contracts'
 import type { BuildingView, CampusData, Vec2 } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
 import { appearance } from '../data/appearance'
+import { clearForCamera } from './canopy'
 import { entranceFrame, wallPoint } from './facade'
+import { campusTrees, outsideTrees, type Tree } from './foliage'
 import { flatGeometry } from './geometry'
 import { Instances } from './Instances'
 import { useDisposable, type InstanceSetup } from './resources'
 
-const BROADLEAF_GREENS = ['#5d8a42', '#6f9b4a', '#4f7c3d', '#7aa352']
+const BROADLEAF_GREENS = ['#3f6b2e', '#4f7c33', '#5f8a37', '#365f2c', '#6d9140', '#45732f', '#7c8f3c', '#2f5529']
+const green = (tint: number) => BROADLEAF_GREENS[Math.floor(tint * BROADLEAF_GREENS.length) % BROADLEAF_GREENS.length]
+
+/** A lumpy ten-sided crown: round from above at a third of the triangles of an icosahedron. */
+function crownGeometry(): THREE.BufferGeometry {
+  const ring = [1, 0.82, 1.08, 0.86, 0.98].map((radius, index) => {
+    const angle = (index / 5) * Math.PI * 2
+    return [Math.cos(angle) * radius, (index % 2) * 0.16 - 0.1, Math.sin(angle) * radius]
+  })
+  const positions = ring.flatMap((point, index) => {
+    const next = ring[(index + 1) % 5]
+    return [0, 0.95, 0, ...next, ...point, 0, -0.7, 0, ...point, ...next]
+  })
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
 const LAMP_HEIGHT_M = 5
 
 function palmCrownGeometry(): THREE.BufferGeometry {
@@ -44,7 +63,7 @@ function glowTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas)
 }
 
-function Vegetation({ quality }: { quality: Quality }) {
+function Vegetation({ campus, buildings, quality }: { campus: CampusData; buildings: BuildingView[]; quality: Quality }) {
   const resources = useDisposable(
     useMemo(() => {
       const trunk = new THREE.CylinderGeometry(0.2, 0.3, 1, 5, 1, true).translate(0, 0.5, 0)
@@ -53,11 +72,12 @@ function Vegetation({ quality }: { quality: Quality }) {
         trunk,
         palmTrunk,
         canopy: new THREE.IcosahedronGeometry(1, 0),
+        crown: crownGeometry(),
         palmCrown: palmCrownGeometry(),
         shrub: new THREE.IcosahedronGeometry(1, 0),
-        bark: new THREE.MeshStandardMaterial({ color: '#7a5f45', roughness: 1 }),
-        leaf: new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }),
-        frond: new THREE.MeshStandardMaterial({ color: '#5f9140', roughness: 1, side: THREE.DoubleSide }),
+        bark: clearForCamera(new THREE.MeshStandardMaterial({ color: '#7a5f45', roughness: 1 })),
+        leaf: clearForCamera(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true })),
+        frond: clearForCamera(new THREE.MeshStandardMaterial({ color: '#557f34', roughness: 1, side: THREE.DoubleSide })),
       }
     }, []),
   )
@@ -74,7 +94,7 @@ function Vegetation({ quality }: { quality: Quality }) {
         position: [tree.x, 4.1 * tree.scale, tree.z],
         yaw: index * 2.4,
         scale: [2.5 * tree.scale, 2.1 * tree.scale, 2.5 * tree.scale],
-        color: BROADLEAF_GREENS[index % BROADLEAF_GREENS.length],
+        color: green((index * 0.618) % 1),
       })),
       palmTrunks: palms.map((tree): InstanceSetup => ({
         position: [tree.x, 0, tree.z],
@@ -89,7 +109,7 @@ function Vegetation({ quality }: { quality: Quality }) {
         position: [shrub.x, 0.45 * shrub.scale, shrub.z],
         yaw: index,
         scale: [0.9 * shrub.scale, 0.65 * shrub.scale, 0.9 * shrub.scale],
-        color: BROADLEAF_GREENS[(index + 2) % BROADLEAF_GREENS.length],
+        color: green((index * 0.382) % 1),
       })),
     }
   }, [])
@@ -99,12 +119,39 @@ function Vegetation({ quality }: { quality: Quality }) {
   )
   const castShadow = quality === 'high'
 
+  // Fill planting and the woods outside: one crown per tree, with trunks only where one can walk.
+  const fill = useMemo(() => {
+    const crown = (tree: Tree): InstanceSetup => ({
+      position: [tree.x, 3.3 * tree.scale, tree.z],
+      yaw: tree.tint * 40,
+      scale: [3.3 * tree.scale, 2.5 * tree.scale, 3.3 * tree.scale],
+      color: green(tree.tint),
+    })
+    const inside = campusTrees(campus, buildings)
+    return {
+      inside: inside.map(crown),
+      trunks: inside.map((tree): InstanceSetup => ({
+        position: [tree.x, 0, tree.z],
+        scale: [tree.scale, 2.4 * tree.scale, tree.scale],
+      })),
+      outside: outsideTrees(campus.boundary).map(crown),
+    }
+  }, [campus, buildings])
+  // Phones keep every campus tree (they are solid) and thin only the woods outside.
+  const outside = useMemo(
+    () => (quality === 'high' ? fill.outside : fill.outside.filter((_, index) => index % 2 === 0)),
+    [fill, quality],
+  )
+
   return (
     <group name="vegetation">
       <Instances name="tree-trunks" items={items.trunks} geometry={resources.trunk} material={resources.bark} />
       <Instances name="tree-canopies" items={items.canopies} geometry={resources.canopy} material={resources.leaf} castShadow={castShadow} />
       <Instances name="palm-trunks" items={items.palmTrunks} geometry={resources.palmTrunk} material={resources.bark} />
       <Instances name="palm-crowns" items={items.palmCrowns} geometry={resources.palmCrown} material={resources.frond} castShadow={castShadow} />
+      <Instances name="fill-crowns" items={fill.inside} geometry={resources.crown} material={resources.leaf} castShadow={castShadow} />
+      <Instances name="fill-trunks" items={fill.trunks} geometry={resources.palmTrunk} material={resources.bark} />
+      <Instances name="woods" items={outside} geometry={resources.crown} material={resources.leaf} />
       <Instances name="shrubs" items={shrubs} geometry={resources.shrub} material={resources.leaf} />
     </group>
   )
@@ -303,7 +350,7 @@ export function Scenery({ campus, buildings, lighting, quality }: SceneryProps) 
     <>
       <Wetlands />
       <Forecourt campus={campus} buildings={buildings} />
-      <Vegetation quality={quality} />
+      <Vegetation campus={campus} buildings={buildings} quality={quality} />
       <Lamps lighting={lighting} />
       <Gates campus={campus} />
     </>

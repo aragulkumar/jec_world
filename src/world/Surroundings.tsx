@@ -11,6 +11,7 @@ import type { Vec2 } from '../data/campus'
 import { surroundings, type SurroundingRoadClass } from '../data/surroundings'
 import { SKY } from './Atmosphere'
 import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
+import { landTexture, landUv } from './ground'
 import { useDisposable } from './resources'
 
 const BUILDING_HEIGHT_M = 5
@@ -31,16 +32,15 @@ const ROAD_WIDTH_M: Record<SurroundingRoadClass, number> = {
 }
 
 const PAINT = {
-  ground: '#99a283',
-  green: '#7f9466',
-  water: '#6e93a0',
-  wetland: '#7d968a',
-  road: '#777d7c',
-  path: '#b8ad98',
-  rail: '#8d8172',
-  wall: '#c3bfb3',
-  roof: '#a9a69c',
-  rim: '#e7dcc0',
+  green: '#6f8448',
+  water: '#4f7582',
+  wetland: '#5f7a66',
+  road: '#6a6c68',
+  path: '#b5a688',
+  rail: '#857765',
+  wall: '#c9c0ae',
+  roof: '#a39d90',
+  rim: '#e2d3ae',
 }
 
 /** Fills the colour attribute and drops what merged vertex-coloured meshes do not need. */
@@ -69,18 +69,10 @@ const solid = (hex: string) => {
 
 function flatContext(): THREE.BufferGeometry {
   const { green, water, roads, railways } = surroundings
-  const { minX, maxX, minZ, maxZ } = surroundings.meta.extent
-  const rectangle: Vec2[] = [
-    [minX, minZ],
-    [maxX, minZ],
-    [maxX, maxZ],
-    [minX, maxZ],
-  ]
   const lines = (match: (kind: SurroundingRoadClass) => boolean) =>
     roads.filter((road) => match(road.kind)).map((road) => road.points)
 
   return merge([
-    paint(flatGeometry([[rectangle]], Y.ground), solid(PAINT.ground)),
     paint(flatGeometry(green.map((area) => area.rings), Y.green), solid(PAINT.green)),
     ...(['water', 'wetland'] as const).map((kind) =>
       paint(flatGeometry(water.filter((area) => area.kind === kind).map((area) => area.rings), Y.water), solid(PAINT[kind])),
@@ -93,6 +85,19 @@ function flatContext(): THREE.BufferGeometry {
     }),
     paint(ribbonGeometry(railways.map((line) => line.points), 6, Y.rail), solid(PAINT.rail)),
   ])
+}
+
+function landGeometry(): THREE.BufferGeometry {
+  const { minX, maxX, minZ, maxZ } = surroundings.meta.extent
+  const rectangle: Vec2[] = [
+    [minX, minZ],
+    [maxX, minZ],
+    [maxX, maxZ],
+    [minX, maxZ],
+  ]
+  const geometry = flatGeometry([[rectangle]], Y.ground)
+  landUv(geometry)
+  return geometry
 }
 
 function massing(): THREE.BufferGeometry {
@@ -118,8 +123,8 @@ export function Surroundings({ boundary, lighting }: { boundary: Vec2[]; lightin
         fadeHalf: { value: new THREE.Vector2((maxX - minX) / 2, (maxZ - minZ) / 2) },
       }
       // Blend into the sky towards the edge of the extract, on a rounded rectangle.
-      const faded = () => {
-        const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 })
+      const faded = (parameters: THREE.MeshStandardMaterialParameters) => {
+        const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...parameters })
         material.onBeforeCompile = (shader) => {
           Object.assign(shader.uniforms, uniforms)
           shader.vertexShader = shader.vertexShader
@@ -140,11 +145,15 @@ export function Surroundings({ boundary, lighting }: { boundary: Vec2[]; lightin
         }
         return material
       }
+      const landMap = landTexture(boundary, window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048)
       return {
         flat: flatContext(),
         massing: massing(),
         rim: paint(ribbonGeometry([[...boundary, boundary[0]]], 5, Y.rim), solid(PAINT.rim)),
-        material: faded(),
+        material: faded({ vertexColors: true }),
+        land: landGeometry(),
+        landMap,
+        landMaterial: faded({ map: landMap }),
       }
     }, [boundary, sky]),
   )
@@ -157,6 +166,7 @@ export function Surroundings({ boundary, lighting }: { boundary: Vec2[]; lightin
 
   return (
     <group name="surroundings">
+      <mesh name="context-land" geometry={resources.land} material={resources.landMaterial} dispose={null} />
       <mesh name="context-ground" geometry={resources.flat} material={resources.material} dispose={null} />
       <mesh name="context-buildings" geometry={resources.massing} material={resources.material} dispose={null} />
       <mesh name="campus-rim" geometry={resources.rim} material={resources.material} dispose={null} />

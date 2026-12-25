@@ -6,8 +6,10 @@ import type { CollisionWorld, WalkInput, WalkStatus } from '../contracts'
 import type { BuildingView, CampusData, Vec2 } from '../data/campus'
 import { moveCircle } from '../data/collision'
 import { siteDetails } from '../data/siteDetails'
+import { canopyView } from './canopy'
 import { runtimeState } from './debug'
 import { facadeFor } from './facade'
+import { campusTrees } from './foliage'
 import { poseStudent, Student, type StudentRig } from './Student'
 import { clearFraction, wallSegments } from './walkCamera'
 import { walkStart } from './walkStart'
@@ -46,6 +48,7 @@ function collisionWorld(campus: CampusData, buildings: BuildingView[]): Collisio
     polygons: buildings.flatMap((building) => building.geometry.polygons),
     circles: [
       ...siteDetails.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale })),
+      ...campusTrees(campus, buildings).map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
       ...siteDetails.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
       ...buildings.flatMap((building) => facadeFor(building).obstacles),
     ],
@@ -127,6 +130,7 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
       camera.near = 5
       camera.updateProjectionMatrix()
       runtimeState.mode = 'orbit'
+      canopyView.active.value = 0
       runtimeState.walk = null
     }
   }, [camera])
@@ -303,6 +307,8 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken,
     camera.position.y = Math.max(0.7, camera.position.y)
     camera.lookAt(head)
     camera.updateMatrixWorld()
+    canopyView.active.value = 1
+    canopyView.head.value.copy(head)
 
     const easing = Math.abs(wanted - walk.amount) > 0.01 || free - walk.boom > 0.05
     if (strength > 0.02 || easing) invalidate()
