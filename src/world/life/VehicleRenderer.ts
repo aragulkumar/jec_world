@@ -1,6 +1,7 @@
 /**
  * Draws any number of vehicles with a fixed handful of instanced meshes: one body per kind (plus
  * glass and lettering where it has them), and shared wheels, lamps, contact shade and a far form.
+ * Full shapes go to the nearest vehicles in view until the triangle budget is spent.
  */
 import * as THREE from 'three'
 import type { VehicleKind } from '../../contracts'
@@ -15,8 +16,14 @@ import { VEHICLE_MODELS, wheelGeometry, type VehicleModel } from './vehicleModel
 
 const KINDS = Object.keys(VEHICLE_SPECS) as VehicleKind[]
 
+/** Triangles of a far form with its shade. */
+const FAR_COST = 38
+const SEATED = 303
+
 interface Kind {
   model: VehicleModel
+  /** triangles of one in full */
+  cost: number
   body: THREE.InstancedMesh
   glass?: THREE.InstancedMesh
   signs?: THREE.InstancedMesh
@@ -32,6 +39,12 @@ export interface VehicleScene {
   dt: number
   /** who shows in this vehicle's seat, if anyone, and which crowd draws them */
   riderOf: (vehicle: FleetVehicle) => { look: PersonLook; crowd: People } | null
+  /** whether a sphere on the ground can be seen; the rest are not drawn */
+  inView: (x: number, z: number, radius: number) => boolean
+  /** triangles the vehicles may use, their riders included */
+  budget: number
+  /** the player's own vehicle, which is always drawn in full */
+  lead: FleetVehicle | null
 }
 
 export class VehicleRenderer {
@@ -75,8 +88,11 @@ export class VehicleRenderer {
     const lettering = keep(new THREE.MeshStandardMaterial({ map: keep(letteringTexture()), alphaTest: 0.4, roughness: 0.5 }))
     for (const kind of KINDS) {
       const model = VEHICLE_MODELS[kind]()
+      const triangles = (geometry?: THREE.BufferGeometry) =>
+        geometry ? (geometry.index ?? geometry.getAttribute('position')).count / 3 : 0
       this.kinds.set(kind, {
         model,
+        cost: triangles(model.body) + triangles(model.glass) + triangles(model.signs) + model.wheels.length * 116 + model.lamps.length * 12 + 2,
         body: mesh(`${kind}-body`, model.body, painted, capacity),
         glass: model.glass && mesh(`${kind}-glass`, model.glass, glass, capacity),
         signs: model.signs && mesh(`${kind}-signs`, model.signs, lettering, capacity),
@@ -115,9 +131,16 @@ export class VehicleRenderer {
     mesh.count += 1
   }
 
-  update(vehicles: Iterable<FleetVehicle>, { viewer, detailM, dark, dt, riderOf }: VehicleScene) {
+  update(vehicles: Iterable<FleetVehicle>, { viewer, detailM, dark, dt, riderOf, inView, budget, lead }: VehicleScene) {
     for (const child of this.group.children) (child as THREE.InstancedMesh).count = 0
+    const seen: { vehicle: FleetVehicle; distance: number }[] = []
     for (const vehicle of vehicles) {
+      if (!inView(vehicle.x, vehicle.z, VEHICLE_SPECS[vehicle.kind].lengthM / 2 + 1)) continue
+      seen.push({ vehicle, distance: vehicle === lead ? 0 : Math.hypot(vehicle.x - viewer.x, viewer.y, vehicle.z - viewer.z) })
+    }
+    seen.sort((a, b) => a.distance - b.distance)
+    let used = 0
+    for (const [index, { vehicle, distance }] of seen.entries()) {
       const spec = VEHICLE_SPECS[vehicle.kind]
       const kind = this.kinds.get(vehicle.kind) as Kind
       const ground = surfaceY(vehicle.x, vehicle.z)
@@ -131,13 +154,18 @@ export class VehicleRenderer {
       this.local.makeScale(spec.widthM * 1.5, 1, spec.lengthM * 1.2).setPosition(0, 0.02, 0)
       this.add(this.shade, this.matrix.multiplyMatrices(this.root, this.local))
 
-      if (viewer.distanceTo(this.position.set(vehicle.x, track.y, vehicle.z)) > detailM) {
+      const rider = kind.model.seat ? riderOf(vehicle) : null
+      const cost = kind.cost + (rider ? SEATED : 0)
+      // Enough is kept back for everything further off to show at least its far form.
+      if (distance > detailM || used + cost + (seen.length - index - 1) * FAR_COST > budget) {
+        used += FAR_COST
         // Two-wheelers are mostly air, so their far form is much thinner than the space they need.
         const thin = spec.widthM < 1 ? 0.35 : 1
         this.local.makeScale(spec.widthM * thin, spec.heightM * (thin < 1 ? 0.75 : 1), spec.lengthM)
         this.add(this.far, this.matrix.multiplyMatrices(this.root, this.local), vehicle.colour)
         continue
       }
+      used += cost
       const { model } = kind
       this.add(kind.body, this.root, vehicle.colour)
       if (kind.glass) this.add(kind.glass, this.root)
@@ -154,7 +182,6 @@ export class VehicleRenderer {
         const hex = lamp.kind === 'head' ? (dark ? '#fff3c4' : '#d8dde0') : vehicle.braking ? '#ff2a1a' : dark ? '#a3150e' : '#7c1a14'
         this.add(this.lamps, this.matrix.multiplyMatrices(this.root, this.local), hex)
       }
-      const rider = model.seat && riderOf(vehicle)
       if (model.seat && rider) {
         const seat = this.position.set(model.seat.x, model.seat.y, model.seat.z).applyMatrix4(this.root)
         const pose = { x: seat.x, y: seat.y, z: seat.z, heading: vehicle.heading, phase: track.rolled * 2.4, amount: 0, kind: model.seat.pose }
