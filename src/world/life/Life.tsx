@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Lighting, Quality, ViewMode } from '../../contracts'
 import { runtimeState } from '../debug'
-import { createPeople, STUDENT_LOOK } from '../people'
+import { createPeople, personLook, STUDENT_LOOK } from '../people'
 import { drawCrowd } from './drawCrowd'
 import { FRAME_ORDER } from './frameOrder'
 import type { LifeStore } from './store'
@@ -54,6 +54,8 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
   const silhouettes = useMemo(() => createPeople(112, 'far'), [])
   useEffect(() => () => silhouettes.dispose(), [silhouettes])
   const view = useMemo(() => ({ frustum: new THREE.Frustum(), matrix: new THREE.Matrix4(), sphere: new THREE.Sphere() }), [])
+  // Drivers of the traffic, each always dressed the same.
+  const drivers = useMemo(() => new Map(store.traffic.map((vehicle, index) => [vehicle, personLook(index + 200)])), [store])
   const clock = useRef({ last: 0, timer: 0 })
   useEffect(() => invalidate(), [invalidate, lighting, mode, quality])
 
@@ -73,7 +75,7 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
   useEffect(() => {
     runtimeState.life = () => ({
       vehicles: store.fleet.map(({ id, kind, x, z }) => ({ id, kind, position: [x, z] })),
-      traffic: [],
+      traffic: store.traffic.map(({ id, kind, x, z }) => ({ id, kind, position: [x, z] })),
       people: store.people.map(({ x, z }) => [x, z]),
       drawn: drawn([vehicles.group, player.mesh, full.mesh, silhouettes.mesh]),
     })
@@ -100,15 +102,21 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
       view.sphere.radius = radius + 3
       return view.frustum.intersectsSphere(view.sphere)
     }
+    // Stuck traffic may only be moved from and to places that cannot be seen.
+    store.onScreen = (x, z) => Math.hypot(x - camera.position.x, z - camera.position.z) < 250 && inView(x, z, 6)
     player.reset()
     full.reset()
     silhouettes.reset()
-    vehicles.update(store.fleet, {
+    vehicles.update([...store.fleet, ...store.traffic], {
       viewer: camera.position,
       detailM: DETAIL_M[quality],
       dark: lighting !== 'day',
       dt,
-      riderOf: (vehicle) => (vehicle === store.driving ? { look: STUDENT_LOOK, crowd: player } : null),
+      riderOf: (vehicle) => {
+        if (vehicle === store.driving) return { look: STUDENT_LOOK, crowd: player }
+        const look = drivers.get(vehicle)
+        return look ? { look, crowd: full, far: silhouettes } : null
+      },
       inView,
       budget: VEHICLE_BUDGET[quality],
       lead: store.driving,
