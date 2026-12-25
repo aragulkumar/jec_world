@@ -33,8 +33,9 @@ The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built 
 | Opening flight and "Fly over" tour of the video's shots | Merged; the interface fades out during the tour and place names appear |
 | Pale concrete roads and gate forecourt | Merged; generated trees on the forecourt still to be removed |
 | University Building as in the video | Merged; sides not visible in the video stay a guess |
-| Two-storey glass building north of the entrance road (owner decision, no number or name) | Being built |
-| Pink blocks and the other fronts | Being built |
+| Two-storey glass building north of the entrance road (owner decision, no number or name) | Merged; hidden sides are a guess, and the avenue wall still crosses its doorway |
+| Pink blocks 3, 4, 6, 7 and white blocks 12, 16 as in the video | Merged; Building 2 is not visible in the video and is drawn like its neighbours, marked estimated |
+| Buildings 1, 18, 19, 21 | Being built |
 | Pigeons, convoy of three college buses | Merged |
 
 Not checked yet: a real phone, and the full browser suite on the merged result.
