@@ -12,6 +12,9 @@ const read = (path) => JSON.parse(readFileSync(resolve(import.meta.dirname, '..'
 const campus = read('data/generated/campus.json')
 const life = read('data/generated/life.json')
 
+/** Busier than the campus ever is, to try the rules hard. */
+const BUSY = ['car', 'rickshaw', 'rickshaw', 'car', 'car', 'bus']
+
 const overlaps = (vehicles) => {
   const found = []
   for (let i = 0; i < vehicles.length; i += 1) {
@@ -33,7 +36,7 @@ const straight = {
 
 test('ten simulated minutes: no overlaps, everyone keeps moving, nobody enters a building', () => {
   for (const seed of [1, 2, 3]) {
-    const traffic = createTraffic(life, { seed })
+    const traffic = createTraffic(life, { seed, kinds: BUSY })
     assert.equal(traffic.vehicles.length, 6)
     const travelled = traffic.vehicles.map(() => 0)
     const still = traffic.vehicles.map(() => 0)
@@ -62,7 +65,7 @@ test('ten simulated minutes: no overlaps, everyone keeps moving, nobody enters a
 
 test('same seed, same result; frame rate does not matter', () => {
   const run = (frame) => {
-    const traffic = createTraffic(life, { seed: 7 })
+    const traffic = createTraffic(life, { seed: 7, kinds: BUSY })
     for (let i = 0; i < Math.round(30 / frame); i += 1) traffic.step(frame)
     return traffic.vehicles.map((v) => [Math.round(v.x), Math.round(v.z)])
   }
@@ -168,7 +171,7 @@ test('a convoy of college buses comes in from the gate and keeps together round 
     return [x, z]
   }
   const gate = place('main-gate')
-  const options = { convoy: { count: 3, from: gate, via: place('globe-obelisk') }, kinds: ['car', 'motorbike', 'rickshaw', 'car', 'bicycle', 'motorbike', 'rickshaw', 'bicycle'] }
+  const options = { convoy: { count: 3, from: gate, via: place('globe-obelisk') }, kinds: ['car'] }
   const traffic = createTraffic(life, { seed: 11, ...options })
   const buses = traffic.vehicles.slice(-3)
   assert.deepEqual(buses.map((bus) => bus.kind), ['bus', 'bus', 'bus'])
@@ -197,4 +200,37 @@ test('a convoy of college buses comes in from the gate and keeps together round 
   travelled.forEach((distance, i) => assert.ok(distance > 1000, `bus ${i} only ${distance}`))
   assert.ok(together / samples > 0.6, `together ${(together / samples).toFixed(2)} of the time`)
   assert.ok(west < 130, `never left the avenue: ${west}`)
+})
+
+test('the one moving car goes all round the campus and is never held up for good by the convoy', () => {
+  const marks = read('data/landmarks.json')
+  const place = (id) => {
+    const { x, z } = marks.structures.find((item) => item.id === id)
+    return [x, z]
+  }
+  for (let seed = 1; seed <= 12; seed += 1) {
+    const traffic = createTraffic(life, { seed, kinds: ['car'], convoy: { count: 3, from: place('main-gate'), via: place('globe-obelisk') } })
+    assert.deepEqual(traffic.vehicles.map((v) => v.kind), ['car', 'bus', 'bus', 'bus'])
+    assert.deepEqual(overlaps(traffic.vehicles), [], `seed ${seed} at the start`)
+    const car = traffic.vehicles[0]
+    const squares = new Set()
+    let [travelled, still, longest] = [0, 0, 0]
+    for (let step = 0; step < 600 * 30; step += 1) {
+      const [x, z] = [car.x, car.z]
+      traffic.step(1 / 30)
+      const moved = Math.hypot(car.x - x, car.z - z)
+      if (moved < 2) travelled += moved
+      still = moved < 1e-4 ? still + 1 / 30 : 0
+      longest = Math.max(longest, still)
+      if (step % 15) continue
+      squares.add(`${Math.floor(car.x / 50)},${Math.floor(car.z / 50)}`)
+      assert.deepEqual(overlaps(traffic.vehicles), [], `seed ${seed} step ${step}`)
+      // The road along the east wall meets no other inside, so a car there would never come in.
+      assert.ok(car.x < 355 || car.z > 45, `seed ${seed} on the east road`)
+    }
+    assert.ok(travelled > 2500, `seed ${seed} only ${travelled}`)
+    assert.ok(longest < 25, `seed ${seed} stood still ${longest}s`)
+    assert.ok(traffic.relocations < 4, `seed ${seed} relocated ${traffic.relocations}`)
+    assert.ok(squares.size > 15, `seed ${seed} only saw ${squares.size} squares of 50 m`)
+  }
 })

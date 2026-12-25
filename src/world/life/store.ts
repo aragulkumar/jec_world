@@ -33,8 +33,8 @@ export const PAINTS: Record<VehicleKind, string[]> = {
   bus: ['#f7a816'],
 }
 
-/** What drives round by itself (invented). */
-const TRAFFIC: VehicleKind[] = ['car', 'motorbike', 'rickshaw', 'car', 'bicycle', 'motorbike', 'rickshaw', 'bicycle']
+/** What drives round by itself besides the convoy (invented): only one car moves inside the gate at a time. */
+const TRAFFIC: VehicleKind[] = ['car']
 /** College buses that come in from the gate one behind the other (invented). */
 const CONVOY_BUSES = 3
 
