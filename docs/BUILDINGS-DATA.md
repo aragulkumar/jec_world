@@ -8,7 +8,7 @@ A machine-readable description of the same format is in [`data/buildings.schema.
 
 - The owner-approved inventory is **18 buildings**: numbers 1–9, 12–16 and 18–21.
 - Numbers **10, 11 and 17 never appear** in this file.
-- Excluded footprints `way/1067904812`, `way/1067904818`, `way/1067904831` and `way/1067904832` must not have entries.
+- Excluded footprints `way/1067904812` and `way/1067904818` must not have entries. Neither must the glass building by the avenue (`way/1067904831` and `way/1067904832`): it is drawn from `unnumberedBuildings` in `data/generated/campus.json`, without a number or a name.
 - Blank name `""` means the name is not supplied. `floors: null` means unknown; the viewer shows the 3-floor default (`defaults.assumedFloors`) and marks it estimated. Never fill unknowns by guessing.
 - Do not add unknown fields; the validator rejects them.
 - `remove: true` hides that building in the viewer. It still needs a valid entry and needs owner approval; it is not a tool for removing the owner-excluded footprints (already excluded upstream).
@@ -97,7 +97,7 @@ pnpm test:data        # data tests and validator unit tests
 `pnpm dev`, `pnpm build` and `pnpm test` run `data:validate` automatically. A valid file prints a summary such as:
 
 ```text
-Validated data/buildings.json: 18 buildings (18 numbered, 8 blank names, 7 unknown floors, 0 photos)
+Validated data/buildings.json: 18 buildings (18 numbered, 7 blank names, 7 unknown floors, 0 photos)
 ```
 
 Validation checks include: root shape, allowed/unique numbers, forbidden 10/11/17, every generated footprint matched, excluded footprints absent, name/floor rules, photo metadata completeness, local path safety, file existence and duplicate photo paths.

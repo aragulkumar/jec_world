@@ -3,29 +3,41 @@
  * grass, the pitch in the middle, practice lanes in the south-west corner and a floodlight mast
  * near each corner. It replaces the lawns and paths mapped there.
  */
-import type { Vec2 } from '../../data/campus'
-import { noise } from '../foliage'
-import { plot, type Plot } from './ground-frame'
+import * as THREE from 'three'
+import { clump } from '../foliage'
+import { blendedGround, plot } from './ground-frame'
 import type { Mesher } from './mesher'
 import { netting, paint } from './sports'
 
-const SOIL = '#a75d3d'
-const PATCHES = ['#6f7a33', '#81833a', '#5d7030', '#96703f', '#b06a45']
+const SOIL = new THREE.Color('#ac6442')
+const OLIVE = new THREE.Color('#77763a')
+const GREENER = new THREE.Color('#546b2c')
+const BRIGHT = new THREE.Color('#57882e')
 const PITCH_WORN = '#bd8254'
 const PITCH = '#d2ac7e'
 const MAT = '#3f7a48'
 const STEEL = '#6a6f74'
 const LAMP = '#f3f0d8'
 
-/** A rough, roughly round patch. */
-function patch(ground: Mesher, area: Plot, east: number, north: number, radius: number, color: string, y: number, seed: number) {
-  const ring: Vec2[] = Array.from({ length: 7 }, (_, i) => {
-    const angle = (i / 7) * Math.PI * 2
-    const reach = radius * (0.6 + noise(seed, i, 91) * 0.7)
-    const limit = (value: number, half: number) => Math.max(-half + 1, Math.min(half - 1, value))
-    return area.at(limit(east + Math.cos(angle) * reach, area.wide / 2), limit(north + Math.sin(angle) * reach, area.tall / 2))
-  })
-  ground.flat(ring, y, color)
+/** Cells along each side of the ground; each corner gets its own colour, so nothing has a hard edge. */
+const CELLS = 22
+
+const smooth = (from: number, to: number, value: number) => {
+  const t = Math.max(0, Math.min(1, (value - from) / (to - from)))
+  return t * t * (3 - 2 * t)
+}
+
+/** The colour of the ground at a spot: red soil, olive grass, greener at the edges and west of the pitch. */
+function soilAt(east: number, north: number, half: number, side: number): string {
+  const rough = clump(east, north, 17) * 0.65 + clump(east + 31, north - 17, 7) * 0.35
+  const edge = smooth(16, 2, Math.min(half - Math.abs(east), side - Math.abs(north)))
+  // The south half is barer than the north (k_033.9).
+  const grass = smooth(0.36, 0.66, rough + edge * 0.22 + (north / side) * 0.14)
+  const color = SOIL.clone().lerp(OLIVE, grass)
+  color.lerp(GREENER, edge * grass * 0.85)
+  const patch = Math.hypot((east + 13) / 9, (north - 3) / 15) + (clump(east, north, 6) - 0.5) * 0.7
+  color.lerp(BRIGHT, smooth(1.15, 0.45, patch) * 0.95)
+  return `#${color.getHexString()}`
 }
 
 export function buildCourtyard(solid: Mesher, ground: Mesher, net: Mesher, glow: Mesher) {
@@ -33,19 +45,7 @@ export function buildCourtyard(solid: Mesher, ground: Mesher, net: Mesher, glow:
   if (!area) return
   const half = area.wide / 2
   const side = area.tall / 2
-  ground.flat([area.at(-half, -side), area.at(half, -side), area.at(half, side), area.at(-half, side)], 0.12, SOIL)
-
-  const columns = 6
-  for (let column = 0; column < columns; column += 1) {
-    for (let row = 0; row < columns; row += 1) {
-      const seed = column * columns + row
-      const east = -half + ((column + 0.2 + noise(seed, 1, 92) * 0.6) * area.wide) / columns
-      const north = -side + ((row + 0.2 + noise(seed, 2, 92) * 0.6) * area.tall) / columns
-      patch(ground, area, east, north, 5 + noise(seed, 3, 92) * 7, PATCHES[Math.floor(noise(seed, 4, 92) * PATCHES.length)], 0.121 + seed * 0.00012, seed)
-    }
-  }
-  // The greener stretch just west of the pitch.
-  for (const [east, north] of [[-13, -4], [-14, 5], [-11, 11]]) patch(ground, area, east, north, 6.5, '#4f7a2e', 0.127, east + north)
+  blendedGround(ground, area, CELLS, 0.12, (east, north) => soilAt(east, north, half, side))
 
   // The pitch runs north to south.
   const strip = (w: number, t: number, y: number, color: string) =>

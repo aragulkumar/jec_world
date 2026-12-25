@@ -23,6 +23,8 @@ export interface Orbit {
 
 export interface Shot extends Orbit {
   name: string
+  /** the place named on screen while the camera is here */
+  caption: string
   /** seconds after the tour starts that the camera passes this shot */
   t: number
 }
@@ -31,6 +33,8 @@ export interface FlightSample {
   pose: Pose
   /** how far the campus has risen from its plan, 0 to 1 */
   rise: number
+  /** the place in view, during a tour */
+  caption: string | null
 }
 
 export interface FlightPlan {
@@ -51,6 +55,10 @@ export const ORBIT_LIMITS = {
 export const OPENING_S = 3.5
 export const TOUR_S = 45
 export const STILL_S = 4
+/** Downward tilt of every shot: the horizon then lies about 15 percent below the top of the picture. */
+export const SHOT_POLAR = Math.PI / 2 - 0.236
+/** A caption appears this long before the first shot and stays this long after the last. */
+const CAPTION_LEAD_S = 2
 /** The shots shown, one after another without movement, when motion is reduced. */
 const STILLS = ['gate', 'plaza', 'blue', 'university', 'turf']
 
@@ -99,6 +107,7 @@ export function openingPlan(overview: Pose): FlightPlan {
                 distance: mix(start.distance, end.distance),
               }),
         rise: 1 - (1 - clamp01((t - 0.35) / 2.6)) ** 3,
+        caption: null,
       }
     },
   }
@@ -143,25 +152,32 @@ export function tourShots(marks: LandmarkFile, buildings: Pick<BuildingView, 'id
   const [xs, zs] = [ring.map((point) => point[0]), ring.map((point) => point[1])]
   const porch: [number, number] = [Math.max(...xs) - 14, (Math.min(...zs) + Math.max(...zs)) / 2]
 
-  const shot = (name: string, t: number, [x, z]: [number, number], y: number, azimuth: number, polar: number, distance: number): Shot => ({
-    name,
-    t,
-    target: [x, y, z],
-    azimuth,
-    polar,
-    distance,
-  })
+  const shot = (
+    name: string,
+    caption: string,
+    t: number,
+    [x, z]: [number, number],
+    y: number,
+    azimuth: number,
+    distance: number,
+  ): Shot => ({ name, caption, t, target: [x, y, z], azimuth, polar: SHOT_POLAR, distance })
   return [
-    shot('gate', 5.5, [gate.x, gate.z], 5, Math.PI - gate.heading, 1.33, 75),
-    shot('avenue', 9, along(0.35), 3, behindAvenue, 1.2, 80),
-    shot('avenue-end', 12.5, along(0.8), 3, behindAvenue, 1.25, 75),
-    shot('plaza', 17, [obelisk.x + 23 * east, obelisk.z + 23 * south], 2, -(obelisk.heading + Math.PI), 1.12, 115),
-    shot('dome', 21.5, [dome.x, dome.z], 6, 0.99, 1.3, 68),
-    shot('blue', 26, [flags[0] - 12 * east, flags[1] - 12 * south], 9, 1.02, 1.3, 90),
-    shot('courts', 31, courts, 2, 0.91, 1.15, 92),
-    shot('university', 35.5, porch, 7, Math.PI / 2, 1.2, 112),
-    shot('turf', 39.5, turf, 1, 2.51, 1.05, 90),
+    shot('gate', 'Main gate', 5.5, [gate.x, gate.z], 5, Math.PI - gate.heading, 100),
+    shot('avenue', 'Avenue', 9, along(0.35), 3, behindAvenue, 95),
+    shot('avenue-end', 'Avenue', 12.5, along(0.8), 3, behindAvenue, 95),
+    shot('plaza', 'Plaza', 17, [obelisk.x - 8 * east, obelisk.z - 8 * south], 8, -(obelisk.heading + Math.PI), 92),
+    shot('dome', 'Plaza', 21.5, [dome.x, dome.z], 8, 0.99, 90),
+    shot('blue', 'Blue Building', 26, [flags[0] - 12 * east, flags[1] - 12 * south], 9, 1.02, 110),
+    shot('courts', 'Sports courts', 31, courts, 3, 0.91, 110),
+    shot('university', 'University Building', 35.5, porch, 7, Math.PI / 2, 130),
+    shot('turf', 'Sports courts', 39.5, turf, 2, 2.51, 110),
   ]
+}
+
+/** The caption at a moment of the tour: that of the nearest shot, and none while arriving or leaving. */
+function captionAt(shots: Shot[], t: number): string | null {
+  if (!shots.length || t < shots[0].t - CAPTION_LEAD_S || t > shots[shots.length - 1].t + CAPTION_LEAD_S) return null
+  return shots.reduce((best, shot) => (Math.abs(shot.t - t) < Math.abs(best.t - t) ? shot : best)).caption
 }
 
 /** Slopes for a curve through the keys that never overshoots them and starts and ends at rest. */
@@ -195,9 +211,9 @@ function curve(times: number[], values: number[]) {
 /** From wherever the camera is, through the shots, back to the overview. */
 export function tourPlan(from: Pose, overview: Pose, shots: Shot[]): FlightPlan {
   const keys: Shot[] = [
-    { name: 'start', t: 0, ...toOrbit(from) },
+    { name: 'start', caption: '', t: 0, ...toOrbit(from) },
     ...shots,
-    { name: 'overview', t: TOUR_S, ...toOrbit(overview) },
+    { name: 'overview', caption: '', t: TOUR_S, ...toOrbit(overview) },
   ]
   for (let i = 1; i < keys.length; i += 1) keys[i] = { ...keys[i], azimuth: unwrap(keys[i].azimuth, keys[i - 1].azimuth) }
   const times = keys.map((key) => key.t)
@@ -211,17 +227,21 @@ export function tourPlan(from: Pose, overview: Pose, shots: Shot[]): FlightPlan 
     durationS: TOUR_S,
     at(t) {
       const pose = t >= TOUR_S ? overview : toPose({ target: [x(t), y(t), z(t)], azimuth: azimuth(t), polar: polar(t), distance: Math.exp(distance(t)) })
-      return { pose, rise: 1 }
+      return { pose, rise: 1, caption: captionAt(shots, t) }
     },
   }
 }
 
 /** With reduced motion the tour is a few still views, ending on the overview. */
 export function stillPlan(overview: Pose, shots: Shot[]): FlightPlan {
-  const views = [...shots.filter((shot) => STILLS.includes(shot.name)).map(toPose), overview]
+  const stills = shots.filter((shot) => STILLS.includes(shot.name))
+  const views = [...stills.map(toPose), overview]
   return {
     durationS: views.length * STILL_S,
-    at: (t) => ({ pose: views[Math.min(views.length - 1, Math.max(0, Math.floor(t / STILL_S)))], rise: 1 }),
+    at: (t) => {
+      const index = Math.min(views.length - 1, Math.max(0, Math.floor(t / STILL_S)))
+      return { pose: views[index], rise: 1, caption: stills[index]?.caption ?? null }
+    },
   }
 }
 
@@ -235,7 +255,7 @@ export function planFlight(
   kind: FlightRequest['kind'],
   { from, overview, shots, reducedMotion, aspect = 16 / 9 }: { from: Pose; overview: Pose; shots: Shot[]; reducedMotion: boolean; aspect?: number },
 ): FlightPlan {
-  if (kind === 'opening') return reducedMotion ? { durationS: 0, at: () => ({ pose: overview, rise: 1 }) } : openingPlan(overview)
+  if (kind === 'opening') return reducedMotion ? { durationS: 0, at: () => ({ pose: overview, rise: 1, caption: null }) } : openingPlan(overview)
   const framed = fitShots(shots, aspect)
   return reducedMotion ? stillPlan(overview, framed) : tourPlan(from, overview, framed)
 }

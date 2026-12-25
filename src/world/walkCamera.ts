@@ -1,4 +1,4 @@
-import type { BuildingView } from '../data/campus'
+import type { Structure } from '../data/campus'
 
 export interface Wall {
   ax: number
@@ -8,7 +8,7 @@ export interface Wall {
   height: number
 }
 
-export function wallSegments(buildings: BuildingView[]): Wall[] {
+export function wallSegments(buildings: Structure[]): Wall[] {
   return buildings.flatMap((building) =>
     building.geometry.polygons.flatMap((polygon) =>
       polygon.flatMap((ring) =>

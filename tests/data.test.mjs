@@ -60,7 +60,7 @@ test('all generated geometry stays inside the campus boundary', () => {
   const boundary = campus.boundary
   const points = [
     ...campus.boundary,
-    ...campus.buildings.flatMap((building) => building.polygons.flat(2)),
+    ...[...campus.buildings, ...campus.unnumberedBuildings].flatMap((building) => building.polygons.flat(2)),
     ...campus.buildings.map((building) => building.anchor),
     ...campus.roads.flatMap((road) => road.points),
     ...campus.trackLines.flatMap((line) => line.points),
@@ -78,8 +78,9 @@ test('footprints include the 18 owner-approved buildings and exclude outside and
   assert.equal(counts.buildingRelations, 2)
   assert.deepEqual(
     [...counts.excludedBuildings].sort(),
-    ['way/1067904812', 'way/1067904818', 'way/1067904831', 'way/1067904832'],
+    ['way/1067904812', 'way/1067904818'],
   )
+  assert.deepEqual(campus.unnumberedBuildings.map((building) => building.id), ['way/1067904831', 'way/1067904832'])
   const ids = campus.buildings.map((building) => building.id)
   assert.equal(new Set(ids).size, 18)
   assert.ok(ids.includes('relation/14231039'))
@@ -95,7 +96,7 @@ test('footprints include the 18 owner-approved buildings and exclude outside and
     'way/1067922693',
     'way/746567380',
   ]) {
-    assert.ok(!ids.includes(excluded), `${excluded} must not be drawn`)
+    assert.ok(!ids.includes(excluded), `${excluded} must not be a numbered building`)
   }
   for (const building of campus.buildings) {
     assert.ok(building.areaM2 > 100, `${building.id} should have a positive area`)
@@ -152,7 +153,7 @@ test('editable building data joins to every footprint with required gaps intact'
   for (const excluded of ['way/1067904812', 'way/1067904818', 'way/1067904831', 'way/1067904832']) {
     assert.ok(!entries.some((entry) => entry.osm_id === excluded), `${excluded} must not have an entry`)
   }
-  assert.equal(entries.filter((entry) => entry.name === '').length, 8)
+  assert.equal(entries.filter((entry) => entry.name === '').length, 7)
   assert.equal(entries.filter((entry) => entry.floors === null).length, 7)
   assert.equal(entries.filter((entry) => entry.floors === 3).length, 11)
   for (const entry of entries) {

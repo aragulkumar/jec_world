@@ -19,6 +19,10 @@ export interface SignPlacement {
   yaw: number
   width: number
   height: number
+  /** colour of the letters, blue where not given */
+  ink?: string | string[]
+  /** colour of the board, white where not given; null for letters that stand free */
+  ground?: string | null
 }
 
 export interface Obstacle {
@@ -66,6 +70,7 @@ export interface PorchLook {
   round: boolean
   finish: { column: Finish; slab: Finish; deck: Finish; floor: Finish }
   sign?: string
+  board?: { ground: string; ink: string[] }
   fine: boolean
 }
 
@@ -108,5 +113,7 @@ export function porch(parts: Parts, id: string, frame: Frame, look: PorchLook) {
   for (const x of [x0, x1 - 0.2]) solid.box(frame, [x, x + 0.2], [deckY, low], [0, depth], finish.slab, { bottom: false, back: false })
   if (!look.sign) return
   const [sx, sz] = onWall(frame, centre, depth + 0.24)
-  signs.push({ id, text: look.sign, x: sx, y: deckY + 0.62, z: sz, yaw: yawOf(frame), width: Math.min(width * 0.62, 14), height: 0.85 })
+  // A coloured board carries two lines and reaches into the peak.
+  const size = look.board ? { y: deckY + 0.85, width: 8, height: 1.35 } : { y: deckY + 0.62, width: Math.min(width * 0.62, 14), height: 0.85 }
+  signs.push({ id, text: look.sign, x: sx, z: sz, yaw: yawOf(frame), ...size, ...look.board })
 }

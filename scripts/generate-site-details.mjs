@@ -13,7 +13,7 @@ import polygonClipping from 'polygon-clipping'
 import proj4 from 'proj4'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M, TRACK_LINE_WIDTH_M } from '../src/world/config.ts'
 import { footprint } from '../src/data/landmarks.ts'
-import { CLEARANCE, inForecourt, lineDistance, obstruction, pointInRing, porticoForecourts, ringDistance, signedArea } from './site-geometry.mjs'
+import { CLEARANCE, inForecourt, lineDistance, obstruction, pointInRing, porchAreas, porticoForecourts, ringDistance, signedArea } from './site-geometry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT_PATH = resolve(ROOT, 'data/generated/site-details.json')
@@ -27,6 +27,7 @@ const APART = { tree: 1.8, shrub: 0.8, lamp: 1, spawn: 1 }
 /** The open apron before and behind the gate. */
 const GATE_APRON_M = 12
 const MAX_TREES = 900
+const PORCH_MARGIN = { tree: 2, shrub: 0.8, lamp: 1 }
 
 export const roadWidth = (kind) => (kind === 'track' ? TRACK_LINE_WIDTH_M : (ROAD_WIDTH_M[kind] ?? DEFAULT_ROAD_WIDTH_M))
 
@@ -128,7 +129,13 @@ export function buildSiteDetails() {
     life.gatherings.some((group) => Math.hypot(point[0] - group.x, point[1] - group.z) < 2.6) ||
     life.walks.some((walk) => lineDistance(point, walk) < 1.6)
 
+  // A porch is a floor under a roof: nothing is planted or lit there, nor close enough to reach into it.
+  const porches = porchAreas(campus, appearance)
+  const inPorch = (point, margin) =>
+    porches.some((porch) => inForecourt(point, { ...porch, width: porch.width + 2 * margin, depth: porch.depth + margin }))
+
   const clear = (point, kind) =>
+    !inPorch(point, PORCH_MARGIN[kind]) &&
     obstruction(campus, roadWidth, wetlands, point, CLEARANCE[kind]) === null &&
     !inApproach(point) &&
     !inUse(point) &&
@@ -152,6 +159,7 @@ export function buildSiteDetails() {
     if (
       obstruction(campus, roadWidth, wetlands, point, CLEARANCE.tree) !== null ||
       approach.some((item) => inForecourt(point, item)) ||
+      inPorch(point, PORCH_MARGIN.tree) ||
       onLandmark(point, APART.shrub)
     ) {
       throw new Error(`No room for the planter at ${point}`)

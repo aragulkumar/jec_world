@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Lighting, Quality } from '../contracts'
-import type { BuildingView } from '../data/campus'
+import type { Structure } from '../data/campus'
 import { facadeMaterials } from './buildings/facadeMaterial'
 import { HIGHLIGHT } from './config'
 import { facadeFor, type SignPlacement, type WindowPlacement } from './facade'
@@ -12,7 +12,7 @@ import { Instances } from './Instances'
 import { useDisposable, type InstanceSetup } from './resources'
 
 interface BuildingMassingProps {
-  buildings: BuildingView[]
+  buildings: Structure[]
   selectedId: string | null
   lighting: Lighting
   quality: Quality
@@ -59,21 +59,30 @@ function finialGeometry(fine: boolean): THREE.BufferGeometry {
 
 function signTexture(sign: SignPlacement): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
-  canvas.width = 1024
-  canvas.height = Math.max(64, Math.round((1024 * sign.height) / sign.width))
+  canvas.width = sign.ground === null ? 2048 : 1024
+  canvas.height = Math.max(64, Math.round((canvas.width * sign.height) / sign.width))
   const context = canvas.getContext('2d') as CanvasRenderingContext2D
-  context.fillStyle = '#fbfaf5'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.fillStyle = '#1d4c8f'
+  if (sign.ground !== null) {
+    context.fillStyle = sign.ground ?? '#fbfaf5'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+  }
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   const lines = sign.text.toUpperCase().split('\n')
-  let size = (canvas.height * 0.72) / lines.length
-  context.font = `700 ${size}px "Instrument Sans Variable", sans-serif`
+  // Free-standing letters fill their whole height and are spread over the width.
+  const free = sign.ground === null
+  let size = (canvas.height * (free ? 1.3 : 0.72)) / lines.length
+  const setFont = () => (context.font = `700 ${size}px "Instrument Sans Variable", sans-serif`)
+  setFont()
   const widest = Math.max(...lines.map((line) => context.measureText(line).width))
   if (widest > canvas.width * 0.94) size *= (canvas.width * 0.94) / widest
-  context.font = `700 ${size}px "Instrument Sans Variable", sans-serif`
-  lines.forEach((line, index) => context.fillText(line, canvas.width / 2, ((index + 0.5) * canvas.height) / lines.length))
+  else if (free) context.letterSpacing = `${Math.floor((canvas.width * 0.94 - widest) / sign.text.length)}px`
+  setFont()
+  const inks = [sign.ink ?? '#1d4c8f'].flat()
+  lines.forEach((line, index) => {
+    context.fillStyle = inks[index % inks.length]
+    context.fillText(line, canvas.width / 2, ((index + 0.5) * canvas.height) / lines.length)
+  })
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
@@ -86,12 +95,17 @@ function Sign({ sign, lighting }: { sign: SignPlacement; lighting: Lighting }) {
   return (
     <mesh name={`sign-${sign.id}`} position={[sign.x, sign.y, sign.z]} rotation={[0, sign.yaw, 0]}>
       <planeGeometry args={[sign.width, sign.height]} />
-      <meshBasicMaterial map={texture} color={lighting === 'night' ? '#c9c4b4' : '#e8e6e0'} />
+      <meshBasicMaterial
+        map={texture}
+        color={lighting === 'night' ? '#c9c4b4' : '#e8e6e0'}
+        alphaTest={sign.ground === null ? 0.4 : 0}
+        side={sign.ground === null ? THREE.DoubleSide : THREE.FrontSide}
+      />
     </mesh>
   )
 }
 
-function SelectionOutline({ building }: { building: BuildingView }) {
+function SelectionOutline({ building }: { building: Structure }) {
   const geometry = useMemo(() => {
     const rings = building.geometry.polygons.map((polygon) => [...polygon[0], polygon[0][0]])
     // Half of the ribbon sits under the walls, leaving a thin rim around the base.
@@ -223,13 +237,14 @@ export function BuildingMassing({ buildings, selectedId, lighting, quality }: Bu
         {models.map(({ building, facade }) => (
           <mesh
             key={building.id}
-            name={`building-${building.number}-${building.id}`}
+            name={`building-${building.number ?? 'unnumbered'}-${building.id}`}
             geometry={facade.geometry}
             material={(facade.shaded ? facades : materials)[building.id === selectedId ? 'selected' : 'wall']}
             castShadow
             receiveShadow
             dispose={null}
-            userData={{ osmId: building.id, number: building.number }}
+            // Without an id the picker takes a tap on it as a tap on nothing.
+            userData={building.number === null ? {} : { osmId: building.id, number: building.number }}
           />
         ))}
       </group>

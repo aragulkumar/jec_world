@@ -2,6 +2,7 @@
 import { campus, type BuildingView, type Polygon, type Vec2 } from '../../data/campus'
 import { siteDetails } from '../../data/siteDetails'
 import { surroundings } from '../../data/surroundings'
+import { forecourtRing, isUnderCricket, PAVED, roadStretches } from '../../world/landmarks/replaced'
 
 const MARGIN_M = 160
 const PX_PER_M = 1.5
@@ -55,11 +56,18 @@ export function mapLayer(): HTMLCanvasElement {
   strokeLines(context, surroundings.roads.filter((road) => road.kind !== 'footway').map((road) => road.points), 7, '#eceae2')
   fill(context, surroundings.buildings, '#b9b8b0')
   fill(context, [[campus.boundary]], '#dde5cc')
-  for (const area of campus.areas) fill(context, area.polygons, area.kind === 'track' ? '#d59a7c' : '#b5ca98')
+  for (const area of campus.areas) {
+    fill(context, area.polygons.filter(([ring]) => !isUnderCricket(ring)), area.kind === 'track' ? '#d59a7c' : '#b5ca98')
+  }
   fill(context, siteDetails.wetlands.flatMap((area) => area.polygons), '#8fbccb')
-  strokeLines(context, campus.roads.filter((road) => road.kind === 'footway').map((road) => road.points), 2.5, '#f4ead6')
-  strokeLines(context, campus.roads.filter((road) => road.kind !== 'footway').map((road) => road.points), 6.5, '#ffffff')
-  fill(context, campus.buildings.flatMap((building) => building.polygons), '#7d8b99')
+  // As the 3D view draws them: replaced paths left out, and the walk past the globe tower not a road.
+  const stretches = roadStretches(campus)
+  const lines = (...surfaces: string[]) => stretches.filter((stretch) => surfaces.includes(stretch.surface)).map((stretch) => stretch.points)
+  strokeLines(context, lines('footway', 'walk'), 2.5, '#f4ead6')
+  strokeLines(context, lines('sand'), 6.5, '#e3c9a4')
+  strokeLines(context, lines('concrete'), 6.5, '#ffffff')
+  for (const ring of [forecourtRing(campus), ...PAVED]) fill(context, [[ring]], '#ffffff')
+  fill(context, [...campus.buildings, ...campus.unnumberedBuildings].flatMap((building) => building.polygons), '#7d8b99')
   strokeLines(context, [[...campus.boundary, campus.boundary[0]]], 2, '#8a9478')
   return layer
 }

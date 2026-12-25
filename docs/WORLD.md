@@ -14,7 +14,7 @@ data/buildings.json (owner-edited names, floors, flags) ────────
 - `scripts/normalize-campus.mjs` projects OSM lat/lon to EPSG:32644, subtracts the boundary centroid, clips to boundary `way/1067904862`, resolves multipolygon courtyards and writes `data/generated/campus.json`. `pnpm data:check` fails if the generated file is stale.
 - `src/data/campus.ts` joins each generated footprint to its entry in `data/buildings.json` by `osm_id`. Entries with `remove: true` are skipped. Every generated footprint must have a valid numbered entry; missing entries or invalid numbers throw instead of inventing a label.
 - Floors come from the owner file when supplied. `null` floors use `defaults.assumedFloors` (3) and are marked estimated in the summary and information.
-- The owner-approved inventory is 18 buildings, numbered 1–9, 12–16 and 18–21. Numbers 10, 11 and 17 are never assigned, and the three owner-excluded footprints are removed in `scripts/normalize-campus.mjs`.
+- The owner-approved inventory is 18 buildings, numbered 1–9, 12–16 and 18–21. Numbers 10, 11 and 17 are never assigned, and the two owner-excluded footprints are removed in `scripts/normalize-campus.mjs`. The glass building by the avenue is kept apart as `unnumberedBuildings` / `unnumberedStructures`: drawn and solid everywhere, but absent from labels, lists, search and selection.
 
 ## Rendering modules
 
@@ -42,7 +42,10 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 
 - **Walls** are plain panels. `buildings/facadeMaterial.ts` draws the openings in the fragment shader from the library in `buildings/openings.ts`: it follows the view line through the wall, so arches and windows are real recesses with jambs, ledges, a corridor with doors behind, their own sun patches and lamp light after dark. An opening costs no triangles, and the pattern is filtered by pixel size, so distant walls do not flicker.
 - **`buildings/solid.ts`** collects panels, boxes, gables and columns. Each vertex carries its place on the wall, the bay width and the opening's number, plus how weathered the surface is.
-- **`buildings/arcade.ts`** builds the teaching blocks from `arcade` in the data: runs of bays listed left to right as seen from outside, towers one level taller and as deep as the block, gables, porch, end walls. The backs are drawn like the one back that the video shows (building 15, east side).
+- **`buildings/arcade.ts`** builds the teaching blocks from `arcade` in the data: runs of bays listed left to right as seen from outside, towers one level taller and as deep as the block, gables, porch, end walls. The backs are drawn like the one back that the video shows (building 15, east side). `stepAfter` splits a front with a step in it into two blocks (building 6), `sheds` are the white rooms on the roofs of 12 and 16, `porch.board` colours a sign board, and `stripes` paints an end wall in upright bands.
+- **`buildings/blue.ts`** builds the Blue Building (8), measured in the frame at 69.5 s: glass wall, arched end frames, round tower, open ground floor. Its other three sides are not seen in the video and are a guess. `model` in the data picks such a builder.
+- **`buildings/university.ts`** builds the University Building (20): the east front measured at 24.6 s, the courtyard as seen at 26.6 s. Its outer south and west sides are not seen and repeat the north side.
+- **`buildings/glasshouse.ts`** builds the unnumbered glass building by the avenue from its two footprints.
 - `topM` in the data is the top of the highest part. It places the label and frames the camera.
 
 To compare with a frame of the video, render the model from the same place and look at both side by side.

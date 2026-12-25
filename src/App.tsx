@@ -107,6 +107,8 @@ export function App() {
   const driving = mode === 'drive'
   // Walking or driving: the view follows the visitor and details stay folded.
   const moving = mode !== 'orbit'
+  // During the tour the interface steps back, leaving the logo, the stop button and the attribution.
+  const touring = flight?.kind === 'tour'
   const detailsShown = selected !== null && (!moving || walkDetails)
 
   const select = useCallback((id: string | null, trigger?: HTMLElement | null) => {
@@ -285,7 +287,7 @@ export function App() {
         canWalk={canWalk}
         onWalk={() => changeMode('walk')}
         onDrive={bringVehicle}
-        touring={flight?.kind === 'tour'}
+        touring={touring}
         onTour={toggleTour}
         onBack={() => changeMode('orbit')}
         onWholeCampus={() => {
@@ -351,7 +353,7 @@ export function App() {
       </Hud>
 
       {/* After the HUD in the DOM so keyboard users reach the tools before the map labels. */}
-      <BuildingLabels buildings={buildings} selectedId={selectedId} labelElements={labelElements} onSelect={select} />
+      <BuildingLabels hidden={touring} buildings={buildings} selectedId={selectedId} labelElements={labelElements} onSelect={select} />
 
       <Suspense fallback={null}>
         {moving && mapOpen && (

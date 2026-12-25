@@ -30,9 +30,11 @@ export const COLORS = {
   slabSide: '#5e6f6d',
   grass: '#7f9450',
   // The mapped `park` areas are the paved plaza; its turf bands are drawn with the landmarks.
-  park: '#c9c6bd',
+  park: '#cac9c3',
   track: '#b96f52',
-  serviceRoad: '#505356',
+  // The campus roads are pale concrete, and the tracks round the sports grounds dusty sand.
+  concrete: '#c8c7c2',
+  sandTrack: '#c9af92',
   footway: '#cdbb98',
   trackLine: '#b96f52',
   labelBackground: '#183039',

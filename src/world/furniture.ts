@@ -2,7 +2,8 @@
  * Where the estimated street furniture stands: benches, bins and flowering bushes beside the
  * mapped roads, and the openings in the compound wall. Shared by drawing and walk collision.
  */
-import type { BuildingView, CampusData, Vec2 } from '../data/campus'
+import type { Structure, CampusData, Vec2 } from '../data/campus'
+import { life } from '../data/life'
 import { siteDetails } from '../data/siteDetails'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M } from './config'
 import { noise } from './foliage'
@@ -20,6 +21,12 @@ export interface RoadFurniture {
   bins: Placement[]
   bushes: { x: number; z: number; scale: number; tint: number }[]
 }
+
+/** How near a parked vehicle of each kind nothing else may stand. */
+const PARKED_M: Record<string, number> = { bus: 6.5, car: 3.5, rickshaw: 2.5, motorbike: 1.8 }
+
+const parkedOn = (x: number, z: number) =>
+  life.parking.some((spot) => Math.hypot(spot.x - x, spot.z - z) < (PARKED_M[spot.kind] ?? 3.5))
 
 export function segmentDistance(x: number, z: number, [ax, az]: Vec2, [bx, bz]: Vec2): number {
   const [dx, dz] = [bx - ax, bz - az]
@@ -53,7 +60,7 @@ export function roadClearance(campus: CampusData, x: number, z: number, skip?: s
 }
 
 /** True where something could grow or stand: `margin` metres clear of buildings, the boundary, paving and courts. */
-export function openGround(campus: CampusData, buildings: BuildingView[], x: number, z: number, margin: number): boolean {
+export function openGround(campus: CampusData, buildings: Structure[], x: number, z: number, margin: number): boolean {
   if (!inRing(x, z, campus.boundary) || onLandmark(x, z, margin) || inClearing(x, z)) return false
   const paved = campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))
   if (paved.some((ring) => inRing(x, z, ring) || ring.some((point, i) => segmentDistance(x, z, point, ring[(i + 1) % ring.length]) < margin))) {
@@ -72,7 +79,7 @@ export function openGround(campus: CampusData, buildings: BuildingView[], x: num
 
 const cache = new WeakMap<CampusData, RoadFurniture>()
 
-export function roadFurniture(campus: CampusData, buildings: BuildingView[]): RoadFurniture {
+export function roadFurniture(campus: CampusData, buildings: Structure[]): RoadFurniture {
   const cached = cache.get(campus)
   if (cached) return cached
   const benches: Placement[] = []
@@ -81,6 +88,7 @@ export function roadFurniture(campus: CampusData, buildings: BuildingView[]): Ro
   const posts = [...siteDetails.trees, ...siteDetails.lamps, ...siteDetails.gates, siteDetails.spawn]
   const free = (x: number, z: number, gap: number) =>
     openGround(campus, buildings, x, z, 2) &&
+    !parkedOn(x, z) &&
     roadClearance(campus, x, z) > 0.9 &&
     !posts.some((post) => Math.hypot(post.x - x, post.z - z) < gap) &&
     !benches.some((bench) => Math.hypot(bench.x - x, bench.z - z) < gap)
@@ -133,7 +141,7 @@ export function roadFurniture(campus: CampusData, buildings: BuildingView[]): Ro
 }
 
 /** Walk-mode circles: two along each bench, one per bin. */
-export function furnitureObstacles(campus: CampusData, buildings: BuildingView[]) {
+export function furnitureObstacles(campus: CampusData, buildings: Structure[]) {
   const { benches, bins } = roadFurniture(campus, buildings)
   return [
     ...benches.flatMap((bench) =>

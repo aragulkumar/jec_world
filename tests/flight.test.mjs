@@ -11,8 +11,9 @@ const { ORBIT_LIMITS, TOUR_S, OPENING_S, STILL_S } = flight
 
 const read = (path) => JSON.parse(readFileSync(resolve(import.meta.dirname, '..', path), 'utf8'))
 const campus = read('data/generated/campus.json')
+const { buildings: looks } = read('data/appearance.json')
 const floors = new Map(read('data/buildings.json').buildings.map((record) => [record.osm_id, record.floors ?? 3]))
-const buildings = campus.buildings.map((geometry) => ({ id: geometry.id, geometry, heightM: floors.get(geometry.id) * 3.2 + 0.9 }))
+const buildings = [...campus.buildings, ...campus.unnumberedBuildings].map((geometry) => ({ id: geometry.id, geometry, heightM: looks[geometry.id]?.topM ?? floors.get(geometry.id) * 3.2 + 0.9 }))
 const shots = flight.tourShots(landmarks, buildings)
 
 const overview = flight.toPose({ target: [0, 0, 0], azimuth: 0.63, polar: 0.89, distance: 950 })
@@ -100,7 +101,8 @@ test('the tour moves smoothly and control can be taken back at any instant', () 
 
 test('the camera flies clear of buildings, landmarks and trees', () => {
   const masses = [
-    ...buildings.flatMap((building) => building.geometry.polygons.map((polygon) => ({ name: building.id, ring: polygon[0], top: building.heightM + 4 }))),
+    ...buildings.flatMap((building) => building.geometry.polygons.map((polygon) => ({ name: building.id, ring: polygon[0], // topM already is the highest point drawn; the others may carry roof parts above their walls.
+      top: looks[building.id]?.topM ?? building.heightM + 4 }))),
     ...landmarks.structures.map((item) => ({ name: item.id, ring: footprint(item), top: item.heightM })),
   ]
   for (const [name, from] of Object.entries(starts)) {
@@ -149,6 +151,20 @@ test('every shot looks at its subject from the side the video shows', () => {
   assert.ok(byName.university.position[0] > byName.university.target[0] + 60, 'University Building is seen from its porch')
   const turf = landmarks.surfaces.find((item) => item.id === 'football-turf')
   assert.ok(pointInRing([byName.turf.target[0], byName.turf.target[2]], turf.polygon))
+})
+
+test('every shot keeps the horizon near the top, and captions name the place', () => {
+  for (const shot of shots) {
+    // The orbit camera has a vertical field of view of 38 degrees.
+    const horizon = 0.5 - Math.tan(Math.PI / 2 - shot.polar) / (2 * Math.tan((19 * Math.PI) / 180))
+    assert.ok(horizon > 0.12 && horizon < 0.18, `${shot.name} horizon at ${horizon.toFixed(2)}`)
+  }
+  const plan = flight.planFlight('tour', { from: overview, overview, shots, reducedMotion: false })
+  const seen = []
+  for (const { caption } of samples(plan, 0.1)) if (seen.at(-1) !== caption) seen.push(caption)
+  assert.deepEqual(seen, [null, 'Main gate', 'Avenue', 'Plaza', 'Blue Building', 'Sports courts', 'University Building', 'Sports courts', null])
+  assert.equal(plan.at(0).caption, null)
+  assert.equal(plan.at(TOUR_S).caption, null)
 })
 
 test('with reduced motion the tour is a few still views that end on the overview', () => {

@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import test from 'node:test'
 import './ts-resolve.mjs'
 import { buildSiteDetails } from '../scripts/generate-site-details.mjs'
-import { lineDistance, pointInRing, porticoForecourts } from '../scripts/site-geometry.mjs'
+import { inForecourt, lineDistance, pointInRing, porchAreas, porticoForecourts } from '../scripts/site-geometry.mjs'
 import { validateAppearance, validateDetails } from '../scripts/validate-details.mjs'
 import './ts-resolve.mjs'
 
@@ -21,8 +21,8 @@ const { moveCircle } = await import('../src/data/collision.ts')
 const planted = new Set(marks.planting.planters.map(([x, z]) => `${x},${z}`))
 const isPlanter = ({ x, z }) => planted.has(`${x},${z}`)
 
-test('appearance covers exactly the 18 buildings with valid styles', () => {
-  assert.equal(Object.keys(appearance.buildings).length, 18)
+test('appearance covers exactly the 18 buildings and the glass building with valid styles', () => {
+  assert.equal(Object.keys(appearance.buildings).length, 20)
   assert.deepEqual(validateAppearance(appearance, campus), [])
   const photo = Object.entries(appearance.buildings).filter(([, item]) => item.evidence === 'photo')
   assert.deepEqual(photo.map(([id]) => id).sort(), ['relation/14231039', 'way/1067904814'])
@@ -43,6 +43,9 @@ test('the validator rejects looks that do not fit the video or the wall', () => 
   assert.match(broken((item) => (item.arcade.runs[1].stair = true)).join(), /only towers/)
   assert.match(broken((item) => (item.arcade.finials = true)).join(), /unknown finials/)
   assert.match(broken((item) => (item.arcade.porch.columns = [0, 9])).join(), /columns outside/)
+  assert.match(broken((item) => (item.arcade.stepAfter = 4)).join(), /stepAfter must fall/)
+  assert.match(broken((item) => (item.arcade.sheds = [{ from: 0.5, to: 0.4, riseM: 3 }])).join(), /shed out of range/)
+  assert.match(broken((item) => (item.arcade.left.stripes = 'blue')).join(), /not a hex colour/)
 })
 
 /** Low-detail budget for all buildings together is 55,000; the arcade blocks may use this much each. */
@@ -137,7 +140,7 @@ test('the walk starts on the plaza with a clear way towards the CSE door', () =>
   const solids = landmarkSolids()
   const world = {
     boundary: campus.boundary,
-    polygons: [...campus.buildings.flatMap((building) => building.polygons), ...solids.polygons],
+    polygons: [...[...campus.buildings, ...campus.unnumberedBuildings].flatMap((building) => building.polygons), ...solids.polygons],
     circles: [...solids.circles, ...details.trees.map((tree) => ({ x: tree.x, z: tree.z, r: 0.3 * tree.scale }))],
   }
   const { x, z, heading } = details.spawn
@@ -151,4 +154,14 @@ test('the ground south of the avenue is wild green', () => {
   const inside = (list) => list.filter((item) => pointInRing([item.x, item.z], grove)).length
   assert.ok(inside(details.trees) >= 80, `${inside(details.trees)} trees`)
   assert.ok(inside(details.shrubs) >= 150, `${inside(details.shrubs)} shrubs`)
+})
+
+test('no tree, bush, lamp or parked vehicle stands in a porch', () => {
+  const porches = porchAreas(read('data/generated/campus.json'), read('data/appearance.json'))
+  assert.equal(porches.length, 7)
+  const life = read('data/generated/life.json')
+  const placed = [...details.trees, ...details.shrubs, ...details.lamps, ...life.parking]
+  for (const porch of porches) {
+    for (const item of placed) assert.ok(!inForecourt([item.x, item.z], porch), `${item.x}, ${item.z} is in the porch of ${porch.id}`)
+  }
 })

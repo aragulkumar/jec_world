@@ -1,16 +1,18 @@
 /**
- * The plaza between the academic blocks: turf bands on the mapped paving, low dark kerb walls,
- * square tree planters and two-arm lamps. Outlines come from the OSM `park` areas, the bands and
+ * The plaza between the academic blocks: turf bands on the mapped paving, low dark kerb walls, the
+ * low pale kerbs of the walk across the middle, square tree planters and two-arm lamps. Outlines come from the OSM `park` areas, the bands and
  * planters from data/landmarks.json, and lamp positions from site-details.json.
  */
 import type { CampusData, Vec2 } from '../../data/campus'
 import { landmarks, planters } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import type { Mesher } from './mesher'
+import { ringDistance } from './replaced'
 
 const KERB = '#3c3a40'
 const KERB_CAP = '#605c63'
 const PLANTER = '#4a474d'
+const WALK_KERB = '#b4b1a9'
 const SOIL = '#6b5037'
 const LAMP_METAL = '#3d4a4f'
 const LENS = '#e9e2c8'
@@ -22,20 +24,34 @@ const CROSS_WALK_M = 13
 
 export const SURFACE_Y = 0.125
 
-function segmentDistance([x, z]: Vec2, [ax, az]: Vec2, [bx, bz]: Vec2): number {
-  const [dx, dz] = [bx - ax, bz - az]
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
-  return Math.hypot(x - ax - dx * t, z - az - dz * t)
+/**
+ * A four-cornered turf piece pushed out a little on every side, so that neighbouring pieces overlap
+ * and no line of paving shows between them. They share one colour, so the overlap cannot be seen.
+ */
+function grown(ring: Vec2[], by: number): Vec2[] {
+  const centre: Vec2 = [ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length]
+  return ring.map((corner, i) => {
+    let [x, z] = corner
+    // Both edges that meet at this corner move outwards along their normals.
+    for (const other of [ring[(i + 1) % ring.length], ring[(i + ring.length - 1) % ring.length]]) {
+      const length = Math.hypot(other[0] - corner[0], other[1] - corner[1]) || 1
+      let [nx, nz] = [-(other[1] - corner[1]) / length, (other[0] - corner[0]) / length]
+      if (nx * (corner[0] - centre[0]) + nz * (corner[1] - centre[1]) < 0) [nx, nz] = [-nx, -nz]
+      x += nx * by
+      z += nz * by
+    }
+    return [x, z]
+  })
 }
-
-const ringDistance = (point: Vec2, ring: Vec2[]) =>
-  Math.min(...ring.map((corner, i) => segmentDistance(point, corner, ring[(i + 1) % ring.length])))
 
 export const plazaRings = (campus: CampusData): Vec2[][] =>
   campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))
 
-/** Straight runs of kerb wall: round each half, open towards the cross walk and where a path leaves. */
-export function kerbRuns(campus: CampusData): [Vec2, Vec2][] {
+/**
+ * Straight runs round each half, broken where a path leaves: the tall kerb walls everywhere but
+ * beside the cross walk, or with `besideWalk` just the edges along it.
+ */
+export function kerbRuns(campus: CampusData, besideWalk = false): [Vec2, Vec2][] {
   const rings = plazaRings(campus)
   const paths = landmarks.surfaces.filter((surface) => surface.kind === 'path')
   const runs: [Vec2, Vec2][] = []
@@ -50,7 +66,7 @@ export function kerbRuns(campus: CampusData): [Vec2, Vec2][] {
         const middle = at(piece + 0.5)
         const kept =
           piece < pieces &&
-          !others.some((other) => ringDistance(middle, other) < CROSS_WALK_M) &&
+          others.some((other) => ringDistance(middle, other) < CROSS_WALK_M) === besideWalk &&
           !paths.some(({ polygon }) => ringDistance(middle, polygon) < 1.4)
         if (kept && from === null) from = piece
         if (!kept && from !== null) {
@@ -91,10 +107,21 @@ function plazaHeading(): number {
 export function buildPlaza(campus: CampusData, solid: Mesher, ground: Mesher, glow: Mesher) {
   for (const surface of landmarks.surfaces) {
     if (!surface.id.startsWith('plaza-')) continue
-    if (surface.kind === 'turf') ground.flat(surface.polygon, SURFACE_Y, '#4b8a3d')
-    else ground.flat(surface.polygon, SURFACE_Y + 0.008, '#dcd8ce')
+    if (surface.kind === 'turf') ground.flat(grown(surface.polygon, 0.12), SURFACE_Y, '#4b8a3d')
+    else ground.flat(surface.polygon, SURFACE_Y + 0.008, '#d6d5cf')
   }
   for (const run of kerbRuns(campus)) kerb(solid, run)
+  for (const [a, b] of kerbRuns(campus, true)) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+    const [nx, nz] = [-uz * 0.16, ux * 0.16]
+    solid.prism(
+      [[a[0] - ux * 0.1 + nx, a[1] - uz * 0.1 + nz], [b[0] + ux * 0.1 + nx, b[1] + uz * 0.1 + nz], [b[0] + ux * 0.1 - nx, b[1] + uz * 0.1 - nz], [a[0] - ux * 0.1 - nx, a[1] - uz * 0.1 - nz]],
+      0,
+      0.26,
+      WALK_KERB,
+    )
+  }
 
   const heading = plazaHeading()
   for (const [x, z] of planters) {

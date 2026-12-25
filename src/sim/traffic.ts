@@ -20,6 +20,10 @@ const RELOCATE_ANY_S = 40
 /** How long to wait after `canRelocate` turned down every spot. */
 const RETRY_S = 3
 
+/** Centre to centre of buses in a convoy, when it sets off. */
+const CONVOY_SPACING_M = 17
+/** A follower further behind than this hurries to close up. */
+const CONVOY_STRAGGLE_M = 24
 const CRUISE: Record<VehicleKind, number> = { car: 7, motorbike: 7.5, rickshaw: 5.5, bicycle: 3.5, bus: 5 }
 const DEFAULT_KINDS: VehicleKind[] = ['car', 'motorbike', 'rickshaw', 'car', 'bicycle', 'bus']
 
@@ -46,6 +50,8 @@ interface Driver {
   blockedS: number
   /** junctions reserved; `until` is the odometer reading at which to let go */
   holds: { node: number; until: number }[]
+  /** members of the convoy only: where route[0] is in its round, and the one in front */
+  convoy?: { at: number; follows: Driver | null }
 }
 
 export interface Traffic {
@@ -157,6 +163,59 @@ function buildLanes(life: LifeData, area: 'campus' | 'outside' | 'any'): Path[] 
   return lanes
 }
 
+const headingWest = (path: Path) => path.xs[path.xs.length - 1] - path.xs[0] < -path.length * 0.8
+
+/** Metres from a point to the nearest point of a path. */
+function distanceTo(path: Path, [x, z]: [number, number]): number {
+  const probe = { x: 0, z: 0 }
+  let best = Infinity
+  for (let s = 0; s <= path.length; s += 2) {
+    pointOn(path, s, probe)
+    best = Math.min(best, Math.hypot(probe.x - x, probe.z - z))
+  }
+  return best
+}
+
+/** The shortest way along the lanes from the end of `from` to the start of `to`, both left out. */
+function way(from: Path, to: Path): Path[] | null {
+  const reached = new Map<Path, number>([[from, 0]])
+  const back = new Map<Path, Path>()
+  const open = [from]
+  while (open.length) {
+    open.sort((a, b) => (reached.get(b) as number) - (reached.get(a) as number))
+    const path = open.pop() as Path
+    for (const next of path.next) {
+      const length = (reached.get(path) as number) + next.length
+      if (next === to) {
+        const found: Path[] = []
+        for (let step = path; step !== from; step = back.get(step) as Path) found.unshift(step)
+        return found
+      }
+      if (length >= (reached.get(next) ?? Infinity)) continue
+      reached.set(next, length)
+      back.set(next, path)
+      open.push(next)
+    }
+  }
+  return null
+}
+
+/** The convoy's round: in from the gate along the avenue, past `via`, and back to the gate. */
+function convoyRound(lanes: Path[], from: [number, number], via: [number, number] | undefined): Path[] {
+  const long = lanes.filter((lane) => lane.length > CONVOY_SPACING_M)
+  const nearest = (point: [number, number], list: Path[]) =>
+    list.reduce<Path | null>((best, lane) => (!best || distanceTo(lane, point) < distanceTo(best, point) ? lane : best), null)
+  const first = nearest(from, long.filter(headingWest))
+  if (!first) return []
+  const middle = via ? nearest(via, long.filter((lane) => lane !== first)) : null
+  if (!middle) {
+    const home = way(first, first)
+    return home ? [first, ...home] : []
+  }
+  const [out, home] = [way(first, middle), way(middle, first)]
+  return out && home ? [first, ...out, middle, ...home] : []
+}
+
 export function createTraffic(
   life: LifeData,
   options: {
@@ -165,9 +224,14 @@ export function createTraffic(
     area?: 'campus' | 'outside' | 'any'
     /** May veto moving a stuck vehicle, e.g. when either place is on screen. Not used at start-up. */
     canRelocate?: (from: { x: number; z: number }, to: { x: number; z: number }) => boolean
+    /**
+     * College buses that follow one another in from the gate at `from` and round the campus by `via`.
+     * They come after `kinds` in `vehicles`.
+     */
+    convoy?: { count: number; from: [number, number]; via?: [number, number] }
   } = {},
 ): Traffic {
-  const { seed = 1, kinds = DEFAULT_KINDS, area = 'campus', canRelocate } = options
+  const { seed = 1, kinds = DEFAULT_KINDS, area = 'campus', canRelocate, convoy } = options
   const random = createRandom(seed)
   const lanes = buildLanes(life, area)
   const owners = new Int16Array(life.nodes.length).fill(-1)
@@ -179,8 +243,17 @@ export function createTraffic(
   let relocations = 0
   let actors: Actors = {}
 
-  const fillRoute = (route: Path[]) => {
+  const round = convoy ? convoyRound(lanes, convoy.from, convoy.via) : []
+  /** How far along the round each of its paths begins, and the whole way round. */
+  const roundAt = round.map((_, i) => round.slice(0, i).reduce((sum, path) => sum + path.length, 0))
+  const roundM = round.reduce((sum, path) => sum + path.length, 0)
+
+  const fillRoute = ({ route, convoy: member }: Driver) => {
     while (route.length < 4) {
+      if (member) {
+        route.push(round[(member.at + route.length) % round.length])
+        continue
+      }
       const next = route[route.length - 1].next
       route.push(next[Math.floor(random() * next.length)])
     }
@@ -255,7 +328,15 @@ export function createTraffic(
   /** Set by `place` when `canRelocate` turned a spot down. */
   let refused = false
 
-  /** Puts a driver on a random lane, well clear of everything. */
+  /** Sets a driver down `s` metres along its first path, standing still. */
+  const settle = (driver: Driver, s: number) => {
+    driver.s = s
+    driver.blockedS = 0
+    poseAt(driver, s)
+    Object.assign(driver.body, { x: pose.x, z: pose.z, heading: pose.heading, speed: 0 })
+  }
+
+  /** Puts a driver on a random lane, well clear of everything; a bus of the convoy stays on its round. */
   const place = (driver: Driver, index: number, allowed?: typeof canRelocate): boolean => {
     refused = false
     const spec = VEHICLE_SPECS[driver.body.kind]
@@ -263,7 +344,9 @@ export function createTraffic(
     const playerX = Array.isArray(player) ? player[0] : (player as VehicleBody | undefined)?.x
     const playerZ = Array.isArray(player) ? player[1] : (player as VehicleBody | undefined)?.z
     for (let attempt = 0; attempt < 60; attempt += 1) {
-      const lane = lanes[Math.floor(random() * lanes.length)]
+      const pool = driver.convoy ? round : lanes
+      const chosen = Math.floor(random() * pool.length)
+      const lane = pool[chosen]
       if (lane.length < spec.lengthM + 2) continue
       const s = spec.lengthM / 2 + random() * (lane.length - spec.lengthM - 1)
       pointOn(lane, s, probe)
@@ -276,16 +359,11 @@ export function createTraffic(
         continue
       }
       release(driver, index)
+      if (driver.convoy) driver.convoy.at = chosen
       driver.route.length = 0
       driver.route.push(lane)
-      fillRoute(driver.route)
-      driver.s = s
-      driver.blockedS = 0
-      poseAt(driver, s)
-      driver.body.x = pose.x
-      driver.body.z = pose.z
-      driver.body.heading = pose.heading
-      driver.body.speed = 0
+      fillRoute(driver)
+      settle(driver, s)
       return true
     }
     return false
@@ -305,11 +383,40 @@ export function createTraffic(
     if (!lanes.length || !place(driver, index)) drivers.pop()
   })
 
+  // The convoy sets off nose to tail at the gate end of its round, the last bus at the very start.
+  let ahead_: Driver | null = null
+  for (let i = 0; round.length && i < (convoy?.count ?? 0); i += 1) {
+    const along = ((convoy as { count: number }).count - 1 - i) * CONVOY_SPACING_M + VEHICLE_SPECS.bus.lengthM / 2
+    let at = round.length - 1
+    while (at > 0 && roundAt[at] > along % roundM) at -= 1
+    const driver: Driver = {
+      body: { id: `convoy-${i + 1}`, kind: 'bus', x: 1e6, z: 1e6, heading: 0, speed: 0 },
+      route: [round[at]],
+      s: 0,
+      odometer: 0,
+      blockedS: 0,
+      holds: [],
+      convoy: { at, follows: ahead_ },
+    }
+    fillRoute(driver)
+    settle(driver, (along % roundM) - roundAt[at])
+    drivers.push(driver)
+    ahead_ = driver
+  }
+
+  /** Metres along the round from a bus to the one in front of it. */
+  const behindBy = (driver: Driver, leader: Driver) => {
+    const along = (member: Driver) => roundAt[(member.convoy as { at: number }).at] + member.s
+    return (along(leader) - along(driver) + roundM) % roundM
+  }
+
   const drive = (driver: Driver, index: number) => {
     const { body, route } = driver
     const spec = VEHICLE_SPECS[body.kind]
     const half = spec.lengthM / 2
     let target = CRUISE[body.kind]
+    const leader = driver.convoy?.follows
+    if (leader && behindBy(driver, leader) > CONVOY_STRAGGLE_M) target *= 1.3
     let cause = 0
     let waiting = false
 
@@ -378,7 +485,8 @@ export function createTraffic(
         while (driver.s > route[0].length) {
           driver.s -= route[0].length
           route.shift()
-          fillRoute(route)
+          if (driver.convoy) driver.convoy.at = (driver.convoy.at + 1) % round.length
+          fillRoute(driver)
         }
       }
     }
