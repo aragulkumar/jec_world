@@ -36,6 +36,7 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
         solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }),
         glow: glowingPaint(),
         ground: addGrain(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.24),
+        water: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, transparent: true, opacity: 0.8 }),
       }),
       [],
     ),
@@ -51,6 +52,7 @@ export function Landmarks({ campus, lighting, quality }: { campus: CampusData; l
       <mesh name="landmarks-ground" geometry={geometry.ground} material={materials.ground} receiveShadow dispose={null} />
       <mesh name="landmarks-solid" geometry={geometry.solid} material={materials.solid} castShadow receiveShadow dispose={null} />
       <mesh name="landmarks-glow" geometry={geometry.glow} material={materials.glow} castShadow dispose={null} />
+      <mesh name="landmarks-water" geometry={geometry.water} material={materials.water} dispose={null} />
     </group>
   )
 }
