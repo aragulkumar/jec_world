@@ -207,6 +207,8 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     camera.updateProjectionMatrix()
     camera.lookAt(TARGET)
     controls.update()
+    // Report the move now rather than on the next frame, which can be a while away on a slow device.
+    runtimeState.target.copy(controls.target)
     invalidate()
   }, [boundary, camera, invalidate, resetToken])
 
