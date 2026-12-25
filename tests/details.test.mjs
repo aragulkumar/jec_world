@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import test from 'node:test'
 import './ts-resolve.mjs'
 import { buildSiteDetails } from '../scripts/generate-site-details.mjs'
-import { lineDistance, pointInRing, porticoForecourts } from '../scripts/site-geometry.mjs'
+import { inForecourt, lineDistance, pointInRing, porchAreas, porticoForecourts } from '../scripts/site-geometry.mjs'
 import { validateAppearance, validateDetails } from '../scripts/validate-details.mjs'
 import './ts-resolve.mjs'
 
@@ -151,4 +151,14 @@ test('the ground south of the avenue is wild green', () => {
   const inside = (list) => list.filter((item) => pointInRing([item.x, item.z], grove)).length
   assert.ok(inside(details.trees) >= 80, `${inside(details.trees)} trees`)
   assert.ok(inside(details.shrubs) >= 150, `${inside(details.shrubs)} shrubs`)
+})
+
+test('no tree, bush, lamp or parked vehicle stands in a porch', () => {
+  const porches = porchAreas(read('data/generated/campus.json'), read('data/appearance.json'))
+  assert.equal(porches.length, 5)
+  const life = read('data/generated/life.json')
+  const placed = [...details.trees, ...details.shrubs, ...details.lamps, ...life.parking]
+  for (const porch of porches) {
+    for (const item of placed) assert.ok(!inForecourt([item.x, item.z], porch), `${item.x}, ${item.z} is in the porch of ${porch.id}`)
+  }
 })

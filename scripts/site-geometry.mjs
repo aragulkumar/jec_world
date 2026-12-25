@@ -1,4 +1,5 @@
 /** Small planar helpers shared by the site-details generator, validator and tests. */
+import { facingEdge, wallPoint } from '../src/world/buildings/frames.ts'
 export function pointInRing([x, z], ring) {
   let inside = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
@@ -113,4 +114,22 @@ export function inForecourt([x, z], { mid, normal, width, depth }) {
   const forward = dx * normal[0] + dz * normal[1]
   const side = Math.abs(dx * normal[1] - dz * normal[0])
   return forward > -1 && forward <= depth && side <= width / 2
+}
+
+/**
+ * The floor of each arcade porch in data/appearance.json, as inForecourt reads it: from the wall out
+ * to the columns. Nothing is to be planted, lit or parked there.
+ */
+export function porchAreas(campus, appearance) {
+  return Object.entries(appearance.buildings).flatMap(([id, item]) => {
+    const porch = item.arcade?.porch
+    if (!porch) return []
+    const building = campus.buildings.find((entry) => entry.id === id)
+    // The same wall the drawing hangs the porch on.
+    const wall = building && facingEdge(building.polygons, item.arcade.front)
+    if (!wall) throw new Error(`No ${item.arcade.front} wall for the porch of ${id}`)
+    const bays = item.arcade.runs.reduce((sum, run) => sum + run.bays, 0)
+    const mid = wallPoint(wall, wall.length / 2, 0)
+    return [{ id, mid, normal: [wall.nx, wall.nz], width: (porch.bays * wall.length) / bays, depth: porch.depthM }]
+  })
 }
