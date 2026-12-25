@@ -4,19 +4,16 @@ A browser-based 3D model of **Jeppiaar Engineering College, Chennai**, built fro
 
 ![JEC World campus overview](reports/visual-qa/phase-1/desktop-initial.png)
 
-> **Phase 2 is in progress locally.** The live Phase 1 site is <https://jec.aragulkumar.com/> (Vercel). From Phase 2 onward commits stay local until the owner approves a push or deployment. See [`docs/STATUS.md`](docs/STATUS.md) and [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> The live site <https://jec.aragulkumar.com/> (Vercel) still shows Phase 1. Later work is committed locally until the owner approves a push or deployment. See [`docs/STATUS.md`](docs/STATUS.md).
 
-## Current model (Phase 2 local update)
+## Current model
 
-- **18 mapped buildings** numbered 1–9, 12–16, 18–21, extruded in local metres from their OSM footprints.
-- Numbers **10, 11 and 17 are never used**. The three previously unassigned footprints (`way/1067904818`, `way/1067904831`, `way/1067904832`) are excluded by owner decision and are not drawn or listed.
-- 29 service roads, 6 footways, 2 parks, 4 grass areas, a running-track area and a short track line, all clipped to boundary `way/1067904862`.
-- Courtyard holes preserved for the two multipolygon buildings (`relation/14231039`, `relation/14231040`).
-- Mouse orbit/zoom/pan, one-finger touch orbit, pinch zoom, two-finger pan and Reset view.
-- Responsive HUD: legend, dataset summary, data notes, credits dialog, visible **© OpenStreetMap contributors** attribution and building badges.
-- Unknown floors use the approved 3-floor default and are flagged as estimates; floor height, parapet, road widths and colours are documented display assumptions.
-
-Phase 2 work in progress adds the 18-building inventory, validated owner data schema, building directory and details card. Names, floors and photos supplied later by the owner are merged into `data/buildings.json`; nothing is invented.
+- 18 campus buildings with facades, windows and roof detail; names on the map for those the owner has named.
+- Building search and directory, details panel, camera fly-to, and walking with collision.
+- Morning, sunset and night lighting; high and low detail.
+- Real surroundings from OpenStreetMap, drawn as plain unlabelled context.
+- Trees, lamps, ground texture and facade detail are estimates, not surveyed.
+- Four footprints are excluded by owner decision (`way/1067904812`, `way/1067904818`, `way/1067904831`, `way/1067904832`). Building numbers 10, 11 and 17 are unused.
 
 ## Quick start
 
@@ -44,8 +41,9 @@ pnpm preview
 | Left-drag / one finger | Orbit |
 | Wheel / pinch | Zoom |
 | Right-drag / two fingers | Pan |
-| **Reset view** | Return to the fitted view for the current screen shape |
-| **Credits** or footer link | Open attribution and licences |
+| Label, place bar or search (`/`) | Fly to a building |
+| **Walk here**, then W A S D or arrows, Shift | Walk and run |
+| Escape or **Whole campus** | Leave walking or return to the overview |
 
 ## Checks
 
@@ -63,12 +61,12 @@ pnpm test
 
 ## Data truth
 
-- **Geographic source**: unchanged owner-supplied OSM extract at `data/source/map.osm`. Only geometry inside boundary `way/1067904862` is kept. Coordinates are projected to EPSG:32644 and stored in metres with `+X` east, `+Y` up, `-Z` grid north.
+- **Geographic source**: owner-supplied OSM extract at `data/source/map.osm`. Campus data is the geometry inside boundary `way/1067904862`; geometry outside it is surroundings only. Coordinates are projected to EPSG:32644 and stored in metres with `+X` east, `+Y` up, `-Z` grid north.
 - **Editable building file**: [`data/buildings.json`](data/buildings.json) is the single file for building numbers, names, floors, removal flags and photo references. It currently has 18 entries. Entries with blank names or `null` floors stay unknown.
-- **Owner exclusions**: `way/1067904818`, `way/1067904831`, `way/1067904832` are excluded in the normalizer; numbers 10, 11 and 17 are unused and must never be assigned.
+- **Owner exclusions**: `way/1067904812`, `way/1067904818`, `way/1067904831`, `way/1067904832` are excluded in the normalizer; numbers 10, 11 and 17 are unused and must never be assigned.
 - **Display estimates**: unknown floors default to 3 (marked estimated), storey height 3.2 m, parapet 0.9 m, service-road width 4.6 m, footway width 1.8 m, track-line width 3.0 m, plus colours and layer offsets. Details are in [`docs/DATA-PROVENANCE.md`](docs/DATA-PROVENANCE.md).
 - **Photos and permission**: the owner confirmed college permission on 2026-12-25. Permission and photo metadata are kept in the repository only; **no college photo-credit line is shown in the live interface**. OSM attribution remains visible live. No photos have been added yet.
-- **Not invented**: names, confirmed floors, trees, lamps, windows, roofs, signs, entrances and terrain elevation are absent until supplied. No GLB models or external image assets are used.
+- **Not invented**: names, confirmed floors and landmarks stay absent until supplied. Trees, lamps, windows, roof detail and ground texture are illustrative estimates, approved by the owner. No GLB models or third-party 3D assets are used.
 
 ## Project layout
 

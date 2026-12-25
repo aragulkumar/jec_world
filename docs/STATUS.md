@@ -2,6 +2,17 @@
 
 Updated: 2026-12-25
 
+## Current state, 2026-12-25
+
+- Phases 1–5 are built and committed locally. Nothing has been pushed or deployed; the live site is still Phase 1.
+- Added since: larger OSM extract with surroundings, name labels, SSN-style interface, college logo, "Under development" badge, GitHub star link.
+- `way/1067904812` is excluded by owner decision.
+- Final full browser run: pending.
+- Open: floors for Block 4 (photo shows G+3, data says 3); 8 buildings have no name; no landmarks supplied; written permission for the college logo not recorded.
+- Not tested: a real phone, and the photo gallery (no photos published).
+
+The sections below are history.
+
 ## Phase overview
 
 | Phase | Scope | Status |
