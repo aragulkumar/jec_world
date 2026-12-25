@@ -140,24 +140,37 @@ export interface ArcadeRun {
   tower?: 'gable' | 'flat'
   /** bay with a doorway on the ground, counted from 0 at the left of the run */
   door?: number
+  /** a projecting box round that doorway, or a blank blue board over it */
+  doorFrame?: 'box' | 'board'
+  /** roof room set back behind the tower front, or with `open` only its raised parapet */
+  room?: { riseM: number; open?: boolean }
+  /** outside stair to the tower roof, on the side facing the middle of the block */
+  stair?: boolean
 }
 export interface ArcadeEnd {
   wall: string
   /** paired arches on every level beside the front corner */
   arches: boolean
+  /** 0 clean to 0.9 heavily stained */
+  wear?: number
 }
 /** The pattern shared by most teaching blocks: paired round arches between pilasters, with taller towers. */
 export interface ArcadeLook {
   front: Facing
   runs: ArcadeRun[]
+  /** ground floor above the ground outside */
+  baseM: number
+  arches: 'round' | 'tall'
   /** onion-shaped turrets on the parapet above each pilaster between the towers */
-  finials: boolean
+  finials: 'front' | 'both' | 'none'
   left: ArcadeEnd
   right: ArcadeEnd
   /** what opens in the side walls of the towers, above the main roof */
   towerSides: 'arches' | 'door'
-  /** one-storey porch in the middle of the front */
-  porch?: { bays: number; depthM: number; sign?: string }
+  /** colours of the back where they differ from the style; its windows then have deep pale shades */
+  back?: { wall: string; pilaster: string }
+  /** one-storey porch in the middle of the front; `columns` are bays from its left end */
+  porch?: { bays: number; depthM: number; columns: number[]; round?: boolean; sign?: string }
 }
 export interface BuildingAppearance {
   style: string

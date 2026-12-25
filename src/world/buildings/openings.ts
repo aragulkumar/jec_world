@@ -17,7 +17,8 @@ export interface Opening {
   rise: number
   /** wall thickness seen in the jambs */
   reveal: number
-  behind: 'corridor' | 'glass' | 'void'
+  /** `curtain` is mirror glass; an opening taller than two panes shows the grid of the glass wall behind it */
+  behind: 'corridor' | 'glass' | 'void' | 'curtain'
   /** back wall of the corridor, or the pane */
   inner: string
   /** depth of the corridor behind the wall */
@@ -28,6 +29,8 @@ export interface Opening {
   ledge: number
   /** thin concrete shade over the opening: how far it reaches past each side, 0 for none */
   shade: number
+  /** height of the cladding panels round the opening, for their level joints */
+  joints?: number
 }
 
 const ARCH: Opening = {
@@ -35,7 +38,7 @@ const ARCH: Opening = {
   height: 1.8,
   sill: 0.82,
   gap: 0.3,
-  level: 4.2,
+  level: 4.1,
   rise: 0.54,
   reveal: 0.32,
   behind: 'corridor',
@@ -51,7 +54,7 @@ const WINDOW: Opening = {
   height: 1.25,
   sill: 1.05,
   gap: 0,
-  level: 4.2,
+  level: 4.1,
   rise: 0,
   reveal: 0.2,
   behind: 'glass',
@@ -62,15 +65,42 @@ const WINDOW: Opening = {
   shade: 0.25,
 }
 
+const TALL: Opening = { ...ARCH, width: 1.16, height: 2.15, rise: 0.58, gap: 0.32 }
+const DOORWAY: Opening = { ...ARCH, width: 2.5, height: 3.2, sill: 0, gap: 0, level: 60, rise: 0.12, behind: 'void', inner: '#7d756a', depth: 4, ledge: 0 }
+
+/** Height of a pane and of a cladding panel on the Blue Building. */
+export const PANE_M = 1.18
+const PANE: Opening = {
+  width: 1.63, height: PANE_M - 0.06, sill: 0.03, gap: 0, level: PANE_M, rise: 0, reveal: 0.04,
+  behind: 'curtain', inner: '#2b57b8', depth: 0, trim: '#24345c', ledge: 0, shade: 0,
+}
+
 export const OPENINGS = {
   /** pair of round arches opening onto a corridor, on every arcade block */
   arcade: ARCH,
   /** the same pair in an end wall or a roof room, with a dark room behind */
   arches: { ...ARCH, behind: 'void', inner: '#6f6c66' },
+  /** the taller arches of buildings 13 and 14 */
+  tallArcade: TALL,
+  tallArches: { ...TALL, behind: 'void', inner: '#6f6c66' },
   /** classroom window under a thin shade, on the back of the arcade blocks */
   window: WINDOW,
-  /** wide ground-floor doorway in a tower bay; the level is out of reach so that it never repeats */
-  doorway: { ...ARCH, width: 2.7, height: 3.05, sill: 0, gap: 0, level: 60, rise: 0.35, behind: 'void', inner: '#7d756a', depth: 4, ledge: 0 },
+  /** small window under a deep shade, on the maroon side of building 15; the shade itself is geometry */
+  slit: { ...WINDOW, width: 0.95, height: 1.15, sill: 1.05, shade: 0, inner: '#30373b', trim: '#5d504d' },
+  /** wide louvred panel between the windows of a tower */
+  louvre: { ...WINDOW, width: 1.75, height: 0.62, sill: 1.6, behind: 'void', inner: '#453a38', reveal: 0.1, depth: 0.3, shade: 0 },
+  /** ground-floor doorway in a tower bay; the level is out of reach so that it never repeats */
+  doorway: DOORWAY,
+  /** open bays behind a porch, with the rooms of the corridor in view */
+  portal: { ...DOORWAY, width: 2.75, height: 3.05, rise: 0.4, behind: 'corridor', inner: ARCH.inner, depth: ARCH.depth },
+  /** Blue Building: panes of the glass wall, the slots and arches of its white frames, and the glass of its tower */
+  pane: PANE,
+  glassSlot: { ...PANE, width: 1.46, height: 11.3, sill: 0.25, level: 60, reveal: 1.25, joints: PANE_M },
+  glassArch: { ...PANE, width: 2.98, height: 12.2, sill: 0.25, level: 60, rise: 1, reveal: 1.25, joints: PANE_M },
+  towerPane: { ...PANE, width: 0.83, height: 3.3, sill: 0, level: 4.5, reveal: 0.06, joints: PANE_M },
+  lantern: { ...PANE, width: 0.62, height: 1.75, sill: 0.1, level: 60, inner: '#6f8f80', trim: '#aeb8ae' },
+  /** plain cladding with level joints and no opening */
+  cladding: { ...PANE, width: 0, height: 0, joints: PANE_M },
 } satisfies Record<string, Opening>
 
 export type OpeningName = keyof typeof OPENINGS
@@ -80,6 +110,9 @@ const NAMES = Object.keys(OPENINGS) as OpeningName[]
 export const OPENING_SLOTS = 5
 /** A head this flat is treated as straight. */
 const FLAT_RADIUS_M = 1000
+
+/** Floor-to-floor height an opening was drawn for; walls with other levels stretch to it. */
+export const openingLevel = (name: OpeningName) => OPENINGS[name].level
 
 /** Table index used in the vertex data; 0 means a plain surface. */
 export const openingIndex = (name: OpeningName) => NAMES.indexOf(name) + 1
@@ -95,10 +128,10 @@ export function openingTable(): THREE.Vector4[] {
     const trim = color.set(item.trim).toArray() as [number, number, number]
     return [
       new THREE.Vector4(half, item.height, item.sill, item.gap > 0 ? (item.gap + item.width) / 2 : 0),
-      new THREE.Vector4(item.level, radius, item.reveal, { corridor: 0, glass: 1, void: 2 }[item.behind]),
+      new THREE.Vector4(item.level, radius, item.reveal, { corridor: 0, glass: 1, void: 2, curtain: 3 }[item.behind]),
       new THREE.Vector4(...inner, item.depth),
       new THREE.Vector4(...trim, item.ledge),
-      new THREE.Vector4(item.shade, 0, 0, 0),
+      new THREE.Vector4(item.shade, item.joints ?? 0, 0, 0),
     ]
   })
 }

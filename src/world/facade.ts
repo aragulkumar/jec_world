@@ -375,7 +375,7 @@ function buildFacade(building: BuildingView): FacadeModel {
           if (style.pilasters) builder.box(edge, u - 0.24, u + 0.24, 0, height, 0, 0.28, style.trim)
           if (style.finials && line % 2 === 0) {
             const [x, z] = wallPoint(edge, u, 0)
-            finials.push({ x, y: height, z, color: style.trim })
+            finials.push({ x, y: height, z, yaw: Math.atan2(nx, nz), color: style.trim })
           }
         }
 

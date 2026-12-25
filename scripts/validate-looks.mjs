@@ -5,6 +5,14 @@ export const COLOR = /^#[0-9a-f]{6}$/i
 const VIDEO_SECONDS = 75
 /** Bay width that still reads as the arcade pattern, metres. */
 const BAY_M = [2.8, 4.6]
+const CHOICES = {
+  tower: ['gable', 'flat'],
+  doorFrame: ['box', 'board'],
+  arches: ['round', 'tall'],
+  finials: ['front', 'both', 'none'],
+  towerSides: ['arches', 'door'],
+}
+const OPTIONAL = { tower: true, doorFrame: true }
 
 /** Checks the drawing data read from the video: where it was seen, plausible heights and a front that fits its wall. */
 export function lookErrors(item, building) {
@@ -24,13 +32,22 @@ export function lookErrors(item, building) {
   const bays = arcade.runs.reduce((sum, run) => sum + run.bays, 0)
   const bay = wall.length / bays
   if (!(bay >= BAY_M[0] && bay <= BAY_M[1])) errors.push(`arcade: ${bays} bays of ${bay.toFixed(2)} m`)
+  if (!(arcade.baseM >= 0 && arcade.baseM <= 1.5)) errors.push('arcade: baseM out of range')
   for (const run of arcade.runs) {
     if (!(Number.isInteger(run.bays) && run.bays > 0)) errors.push('arcade: a run needs whole bays')
-    if (run.tower !== undefined && !['gable', 'flat'].includes(run.tower)) errors.push(`arcade: unknown tower ${run.tower}`)
     if (run.door !== undefined && !(run.door >= 0 && run.door < run.bays)) errors.push('arcade: door outside its run')
+    if (run.room && !(run.room.riseM > 0.5 && run.room.riseM < 6)) errors.push('arcade: roof room out of range')
+    if (!run.tower && (run.door !== undefined || run.room || run.stair)) errors.push('arcade: only towers have doors, roof rooms and stairs')
   }
-  for (const end of ['left', 'right']) if (!COLOR.test(arcade[end]?.wall)) errors.push(`arcade.${end}: not a hex colour`)
-  if (!['arches', 'door'].includes(arcade.towerSides)) errors.push('arcade: unknown towerSides')
-  if (arcade.porch && !(arcade.porch.bays < bays && arcade.porch.depthM > 1.5 && arcade.porch.depthM < 12)) errors.push('arcade: porch does not fit')
+  for (const [name, value] of [['tower', arcade.runs.map((run) => run.tower)], ['doorFrame', arcade.runs.map((run) => run.doorFrame)], ['arches', [arcade.arches]], ['finials', [arcade.finials]], ['towerSides', [arcade.towerSides]]]) {
+    for (const item of value) if (!(CHOICES[name].includes(item) || (item === undefined && name in OPTIONAL))) errors.push(`arcade: unknown ${name} ${item}`)
+  }
+  const paints = { left: arcade.left?.wall, right: arcade.right?.wall, ...(arcade.back && { back: arcade.back.wall, 'back pilaster': arcade.back.pilaster }) }
+  for (const [name, paint] of Object.entries(paints)) if (!COLOR.test(paint)) errors.push(`arcade.${name}: not a hex colour`)
+  const { porch } = arcade
+  if (porch) {
+    if (!(porch.bays < bays && porch.depthM > 1.5 && porch.depthM < 12)) errors.push('arcade: porch does not fit')
+    if (!(porch.columns?.length > 1 && porch.columns.every((column) => column >= 0 && column <= porch.bays))) errors.push('arcade: porch columns outside the porch')
+  }
   return errors
 }

@@ -40,10 +40,13 @@ test('the validator rejects looks that do not fit the video or the wall', () => 
   assert.match(broken((item) => (item.arcade.runs[1].bays = 30)).join(), /bays of/)
   assert.match(broken((item) => (item.arcade.runs[0].door = 2)).join(), /door outside/)
   assert.match(broken((item) => (item.topM = 9)).join(), /topM/)
+  assert.match(broken((item) => (item.arcade.runs[1].stair = true)).join(), /only towers/)
+  assert.match(broken((item) => (item.arcade.finials = true)).join(), /unknown finials/)
+  assert.match(broken((item) => (item.arcade.porch.columns = [0, 9])).join(), /columns outside/)
 })
 
 /** Low-detail budget for all buildings together is 55,000; the arcade blocks may use this much each. */
-const ARCADE_TRIANGLES = 1500
+const ARCADE_TRIANGLES = 1900
 
 test('arcade blocks stay on their footprint, reach the stated height and keep to the budget', () => {
   const numbers = new Map(read('data/buildings.json').buildings.map((record) => [record.osm_id, record.number]))
