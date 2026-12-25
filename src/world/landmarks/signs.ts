@@ -1,0 +1,46 @@
+/** The dark stepped platform in the plaza and the red letters standing on it. */
+import type { LandmarkStructure } from '../../contracts'
+import { localX } from './layout'
+import { addLettering } from './letters'
+import type { Mesher } from './mesher'
+
+const STONE = '#4c4b51'
+const TREAD = '#66646b'
+const RED = '#c4291c'
+
+/** Height of the platform under a point, or the ground. */
+export function floorUnder(structures: LandmarkStructure[], x: number, z: number): number {
+  const platform = structures.find((item) => {
+    if (item.kind !== 'platform') return false
+    const ahead = (x - item.x) * Math.sin(item.heading) - (z - item.z) * Math.cos(item.heading)
+    return Math.abs(localX(item, [x, z])) <= item.widthM / 2 && Math.abs(ahead) <= item.depthM / 2
+  })
+  return platform?.heightM ?? 0
+}
+
+/** Three low steps down towards the front, a narrower margin at the sides and back. */
+export function buildPlatform(item: LandmarkStructure, mesher: Mesher) {
+  const half = item.widthM / 2
+  const end = item.depthM / 2
+  mesher.at(item.x, item.z, item.heading, () => {
+    for (let level = 0; level < 3; level += 1) {
+      const [x, back, front] = [half - level * 0.5, -end + level * 0.5, end - level * 1.05]
+      const [low, high] = [(level * item.heightM) / 3, ((level + 1) * item.heightM) / 3]
+      mesher.box(-x, x, low, high - 0.05, back, front, STONE)
+      mesher.box(-x - 0.04, x + 0.04, high - 0.05, high, back - 0.04, front + 0.04, TREAD)
+    }
+  })
+}
+
+export function buildLetterSign(item: LandmarkStructure, glow: Mesher, foot: number) {
+  glow.at(item.x, item.z, item.heading, () => {
+    addLettering(glow, item.text ?? '', {
+      widthM: item.widthM,
+      heightM: item.heightM,
+      depthM: item.depthM,
+      foot,
+      back: -item.depthM / 2,
+      color: RED,
+    })
+  })
+}

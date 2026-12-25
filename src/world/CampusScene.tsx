@@ -37,7 +37,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
       <Atmosphere lighting={lighting} quality={quality} />
       <Surroundings boundary={campus.boundary} lighting={lighting} />
       <GroundLayers campus={campus} />
-      <Landmarks lighting={lighting} quality={quality} />
+      <Landmarks campus={campus} lighting={lighting} quality={quality} />
       <BuildingMassing buildings={buildings} selectedId={selectedId} lighting={lighting} quality={quality} />
       <Scenery campus={campus} buildings={buildings} lighting={lighting} quality={quality} />
       <Picker onSelect={onSelect} />
