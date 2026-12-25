@@ -4,7 +4,7 @@ import { collectProblems, DESKTOP, openCampus, PHONE, reportDir, snapshot, withC
 import { expectDriving } from './drive'
 
 const REPORT_DIR = reportDir('rules')
-const OFFERED = ['vehicle-car', 'vehicle-rickshaw', 'vehicle-bus']
+const OFFERED = ['vehicle-car', 'vehicle-bicycle', 'vehicle-motorbike', 'vehicle-rickshaw', 'vehicle-bus']
 
 const life = async (page: Page) => (await snapshot(page)).life!
 const count = (vehicles: { kind: string }[], kind: string) => vehicles.filter((vehicle) => vehicle.kind === kind).length
@@ -20,7 +20,7 @@ for (const [name, options] of [
   ['desktop', { viewport: DESKTOP }],
   ['phone', PHONE],
 ] as const) {
-  test(`${name}: only cars and college buses inside, and three vehicles to drive`, async ({ browser }) => {
+  test(`${name}: only cars and college buses inside, and five vehicles to drive`, async ({ browser }) => {
     test.setTimeout(150_000)
     await withContext(browser, options, async (page) => {
       const problems = collectProblems(page)
@@ -28,7 +28,7 @@ for (const [name, options] of [
 
       const { vehicles, traffic } = await life(page)
       const all = [...vehicles, ...traffic]
-      expect([...new Set(all.map((vehicle) => vehicle.kind))].sort(), 'no motorbike, bicycle or auto-rickshaw').toEqual(['bus', 'car'])
+      expect([...new Set(all.map((vehicle) => vehicle.kind))].sort(), 'no motorbike, bicycle or auto-rickshaw before the visitor drives').toEqual(['bus', 'car'])
       expect(count(all, 'car'), 'cars inside before the visitor drives').toBeLessThanOrEqual(3)
       expect({ cars: count(vehicles, 'car'), buses: count(vehicles, 'bus') }, 'parked').toEqual({ cars: 2, buses: 8 })
       expect({ cars: count(traffic, 'car'), buses: count(traffic, 'bus') }, 'driving by themselves').toEqual({ cars: 1, buses: 3 })
@@ -36,12 +36,13 @@ for (const [name, options] of [
       await expectMenu(page, 'vehicle-menu')
       await page.screenshot({ path: `${REPORT_DIR}/menu-${name}.jpg`, quality: 80 })
 
-      // An auto-rickshaw is there only because the visitor brought it, and the menu stays the same.
-      await page.getByTestId('vehicle-rickshaw').click()
-      await expectDriving(page, 'rickshaw')
+      // A motorbike is there only because the visitor brought it, and the menu stays the same.
+      await page.getByTestId('vehicle-motorbike').click()
+      await expectDriving(page, 'motorbike')
+      expect((await snapshot(page)).drive!.vehicleId).toBe('own-motorbike')
       const after = await life(page)
-      expect(count(after.vehicles, 'rickshaw')).toBe(1)
-      expect(count(after.traffic, 'rickshaw')).toBe(0)
+      expect(after.vehicles.filter((vehicle) => vehicle.kind === 'motorbike').map((vehicle) => vehicle.id)).toEqual(['own-motorbike'])
+      expect(count(after.traffic, 'motorbike')).toBe(0)
       await expectMenu(page, 'vehicle-switch')
       expect(problems).toEqual([])
     })

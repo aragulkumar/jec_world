@@ -62,8 +62,8 @@ for (const [name, options, touch] of VIEWS) {
       await page.getByTestId('vehicle-switch').click()
       // The open list may cover controls behind it, but all of it must be on screen and usable.
       expect.soft(await offscreen(page, ['.picker__list']), 'picker offscreen').toEqual([])
-      await expect(page.locator('.picker__list button')).toHaveCount(3)
-      for (const kind of ['car', 'rickshaw', 'bus']) {
+      await expect(page.locator('.picker__list button')).toHaveCount(5)
+      for (const kind of ['car', 'bicycle', 'motorbike', 'rickshaw', 'bus']) {
         const reachable = await page.getByTestId(`vehicle-${kind}`).evaluate((button) => {
           const rect = button.getBoundingClientRect()
           return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))

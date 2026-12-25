@@ -5,7 +5,7 @@ import { bodyPoints, driven, expectDriving, fresh, offset, speed, standstill, st
 import { waitForRest } from './walk'
 
 const REPORT_DIR = reportDir('drive')
-const KINDS = ['car', 'rickshaw', 'bus'] as const
+const KINDS = ['car', 'bicycle', 'motorbike', 'rickshaw', 'bus'] as const
 
 // With reduced motion the traffic and the crowd stand still, so these tests measure only the player's
 // vehicle. Parked vehicles are still there. Moving traffic and people have their own tests.
@@ -182,7 +182,7 @@ test('getting out is refused above 5 km/h, and the same car can be taken again',
   expect(problems).toEqual([])
 })
 
-test('the vehicle picker offers three vehicles, before and during a drive', async ({ page }) => {
+test('the vehicle picker offers five vehicles, before and during a drive', async ({ page }) => {
   test.setTimeout(150_000)
   const problems = collectProblems(page)
   await openCampus(page)
@@ -199,8 +199,8 @@ test('the vehicle picker offers three vehicles, before and during a drive', asyn
   await page.mouse.click(700, 250)
   await expect(page.getByTestId('vehicle-car')).toHaveCount(0)
 
-  await startDrive(page, 'bus')
-  expect((await driven(page)).vehicleId).toBe('own-bus')
+  await startDrive(page, 'bicycle')
+  expect((await driven(page)).vehicleId).toBe('own-bicycle')
 
   const change = page.getByTestId('vehicle-switch')
   // Escape closes the list only; the drive goes on.
@@ -208,7 +208,7 @@ test('the vehicle picker offers three vehicles, before and during a drive', asyn
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('vehicle-car')).toHaveCount(0)
   await expect(page.locator('.app')).toHaveAttribute('data-mode', 'drive')
-  for (const kind of ['rickshaw', 'bus', 'car'] as const) {
+  for (const kind of ['motorbike', 'rickshaw', 'bus', 'car'] as const) {
     await change.click()
     await page.getByTestId(`vehicle-${kind}`).click()
     await expectDriving(page, kind)
