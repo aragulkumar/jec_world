@@ -8,6 +8,10 @@ import type { CollisionWorld, LandmarkFile, LandmarkLine, LandmarkStructure } fr
 import type { Vec2 } from './campus'
 
 export const landmarks = raw as unknown as LandmarkFile
+/** Open paving and bare ground seen in the video: scatter no trees or bushes there. */
+export const clearings = raw.clearings as unknown as Vec2[][]
+/** The trees in square planters along the plaza (they are also in site-details.json). */
+export const planters = raw.planting.planters as unknown as Vec2[]
 
 export type LandmarkSolids = Pick<CollisionWorld, 'polygons' | 'circles'>
 

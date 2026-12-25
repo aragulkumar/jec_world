@@ -75,7 +75,8 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Two gates, wetland outline | Mapped | OSM `barrier=gate` nodes and `way/1131919642`, clipped to the boundary. |
 | Facades, porticos, signs on buildings 13 and 20 | Photo-referenced, hand-modelled | Private owner photos; building 20 identification is an assumption. See `docs/APPEARANCE.md`. |
 | Facades of the other 16 buildings | Estimated | Same campus family; no photos. |
-| Trees, palms, shrubs, lamps, garden, walk spawn | Estimated | Seeded generator; no surveyed positions. |
+| Trees, palms, shrubs, lamps, walk spawn | Estimated | Seeded generator; no surveyed positions. |
+| Plaza planter rows, wild green and hedge south of the avenue, open paving | Read from the owner's video | `planting` and `clearings` in `data/landmarks.json`; individual trees are estimated. |
 | Walk collision | Gameplay approximation | Solid footprints, boundary and obstacle circles. Obstacle radii are not measured; courtyards with no mapped passage cannot be walked into. |
 | Terrain elevation | Not present | Ground is flat. |
 
@@ -94,4 +95,4 @@ OSM source and derived geometry are provided under the [Open Database License 1.
 
 ## Street and building detail (estimated)
 
-All of this is illustrative, placed by code and approved by the owner as scenery: compound wall and gate frames (the wall follows the mapped boundary; its height, look and openings are guesses), kerbs and road markings, benches, bins, roadside bushes, grass tufts, and estimated doors, sunshades, plinths, roof tanks and stair heads.
+Nothing is planted on anything listed in `data/landmarks.json` (turf, courts, structures, fences, medians, the gate and its apron). Planter trees cross the portico forecourts as they do in the video, but never within 9 m of a door's centre line. All of this is illustrative, placed by code and approved by the owner as scenery: compound wall and gate frames (the wall follows the mapped boundary; its height, look and openings are guesses), kerbs and road markings, benches, bins, roadside bushes, grass tufts, and estimated doors, sunshades, plinths, roof tanks and stair heads.
