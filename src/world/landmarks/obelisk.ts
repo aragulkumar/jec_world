@@ -14,12 +14,12 @@ export function buildObelisk(item: LandmarkStructure, mesher: Mesher, detail: bo
   const middle = item.heightM - radius
   const foot = 0.45
   const head = item.heightM - radius * 2 - 0.7
-  const base = item.widthM / 2 - 0.2
+  const base = item.widthM / 2 - 0.3
   const crown = base * 0.3
   const half = (y: number) => base + ((crown - base) * (y - foot)) / (head - foot)
 
   mesher.at(item.x, item.z, item.heading, () => {
-    mesher.box(-item.widthM / 2 - 0.3, item.widthM / 2 + 0.3, 0, foot, -item.depthM / 2 - 0.3, item.depthM / 2 + 0.3, PLINTH)
+    mesher.box(-item.widthM / 2, item.widthM / 2, 0, foot, -item.depthM / 2, item.depthM / 2, PLINTH)
     for (let side = 0; side < 4; side += 1) {
       /** `s` runs across one face, `d` out of it. */
       const on = (s: number, y: number, d: number): Point =>
