@@ -78,11 +78,12 @@ const PANE: Opening = {
 export const OPENINGS = {
   /** pair of round arches opening onto a corridor, on every arcade block */
   arcade: ARCH,
-  /** the same pair in an end wall or a roof room, with a dark room behind */
-  arches: { ...ARCH, behind: 'void', inner: '#6f6c66' },
+  /** the same pair in an end wall with a dark room behind, and in a roof room, where daylight comes in from above */
+  arches: { ...ARCH, behind: 'void', inner: '#8b8780' },
+  roomArches: { ...ARCH, behind: 'void', inner: '#d3dadc' },
   /** the taller arches of buildings 13 and 14 */
   tallArcade: TALL,
-  tallArches: { ...TALL, behind: 'void', inner: '#6f6c66' },
+  tallArches: { ...TALL, behind: 'void', inner: '#8b8780' },
   /** classroom window under a thin shade, on the back of the arcade blocks */
   window: WINDOW,
   /** small window under a deep shade, on the maroon side of building 15; the shade itself is geometry */
