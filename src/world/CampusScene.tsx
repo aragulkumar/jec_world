@@ -36,6 +36,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
           walkInput={walkInput}
           onWalkStatus={onWalkStatus}
           resetToken={resetToken}
+          selectedId={selectedId}
         />
       )}
       {walking && selected && <Beacon building={selected} />}

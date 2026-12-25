@@ -1,5 +1,5 @@
 /** Walk mode: keyboard, joystick and drag-to-look input, collision, character and follow camera. */
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { CollisionWorld, WalkInput, WalkStatus } from '../contracts'
@@ -10,6 +10,7 @@ import { runtimeState } from './debug'
 import { facadeFor } from './facade'
 import { poseStudent, Student, type StudentRig } from './Student'
 import { clearFraction, wallSegments } from './walkCamera'
+import { walkStart } from './walkStart'
 
 const WALK_SPEED = 3.6
 const RUN_SPEED = 8.5
@@ -60,9 +61,10 @@ interface WalkerProps {
   walkInput: RefObject<WalkInput>
   onWalkStatus: (status: WalkStatus) => void
   resetToken: number
+  selectedId: string | null
 }
 
-export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken }: WalkerProps) {
+export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken, selectedId }: WalkerProps) {
   const gl = useThree((state) => state.gl)
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const invalidate = useThree((state) => state.invalidate)
@@ -72,6 +74,9 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
   const rig = useRef<Partial<StudentRig>>({})
   const statusCallback = useRef(onWalkStatus)
   statusCallback.current = onWalkStatus
+  // Read when walking begins; selecting another building mid-walk must not move the student.
+  const selected = useRef(selectedId)
+  selected.current = selectedId
 
   const state = useRef({
     position: [siteDetails.spawn.x, siteDetails.spawn.z] as Vec2,
@@ -89,15 +94,27 @@ export function Walker({ campus, buildings, walkInput, onWalkStatus, resetToken 
   const keys = useRef(new Map<string, Held>())
   const stickSince = useRef<number | null>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const walk = state.current
-    walk.position = [siteDetails.spawn.x, siteDetails.spawn.z]
-    walk.heading = walk.yaw = siteDetails.spawn.heading
+    // The camera still holds the orbit view here, which tells us where the visitor was looking.
+    const target = runtimeState.target
+    const building = buildings.find((candidate) => candidate.id === selected.current)
+    const from: Vec2 = building ? building.geometry.anchor : [target.x, target.z]
+    const start = walkStart(
+      world,
+      buildings,
+      building,
+      [target.x, target.z],
+      [camera.position.x - from[0], camera.position.z - from[1]],
+      { position: [siteDetails.spawn.x, siteDetails.spawn.z], heading: siteDetails.spawn.heading },
+    )
+    walk.position = start.position
+    walk.heading = walk.yaw = start.heading
     walk.pitch = 0.28
     walk.boom = BOOM_M
     walk.moved = true
     invalidate()
-  }, [invalidate, resetToken])
+  }, [buildings, camera, invalidate, resetToken, world])
 
   useEffect(() => {
     const previousFov = camera.fov

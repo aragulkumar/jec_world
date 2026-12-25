@@ -99,7 +99,7 @@ function signedArea(ring: Ring): number {
   return sum / 2
 }
 
-function ringEdges(ring: Ring, hole: boolean): Edge[] {
+export function ringEdges(ring: Ring, hole: boolean): Edge[] {
   // With the shoelace sign taken in (x, z), positive area means the outward normal is (uz, -ux).
   const sign = signedArea(ring) > 0 !== hole ? 1 : -1
   return ring.flatMap(([ax, az], index) => {
