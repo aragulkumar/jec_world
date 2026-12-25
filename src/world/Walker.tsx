@@ -136,6 +136,10 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     }
   }, [camera])
 
+  useEffect(() => () => {
+    life.player = null
+  }, [life])
+
   useEffect(() => {
     const element = gl.domElement
     const pressed = keys.current
@@ -290,6 +294,7 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     }
 
     if (travelled > 0.001) life.exit = null
+    life.player = walk.position
     const near = life.near(walk.position)
     if ((near?.id ?? null) !== nearId.current) {
       nearId.current = near?.id ?? null

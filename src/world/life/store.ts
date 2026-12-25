@@ -7,6 +7,7 @@ import type { BuildingView, CampusData, Vec2 } from '../../data/campus'
 import { life } from '../../data/life'
 import { landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
+import { createCrowd, type CrowdPerson } from '../../sim/crowd'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
 import { facadeFor } from '../facade'
 import { campusTrees } from '../foliage'
@@ -58,8 +59,12 @@ export interface LifeStore {
   /** where the walker stands after getting out; set when driving ends */
   exit: { position: Vec2; heading: number } | null
   driving: FleetVehicle | null
-  /** people on foot that vehicles must not drive into */
-  people: readonly { x: number; z: number }[]
+  /** where the walking student is, so people step round them */
+  player: Vec2 | null
+  /** students on foot (invented), who vehicles must not drive into */
+  people: readonly CrowdPerson[]
+  /** moves everyone who moves by themselves */
+  step: (dt: number) => void
   /** true when a person is inside the vehicle or just ahead of the way it is moving */
   personAhead: (body: VehicleBody) => boolean
 }
@@ -79,12 +84,18 @@ export function createLifeStore(campus: CampusData, buildings: BuildingView[]): 
     braking: false,
   }))
   const world: CollisionWorld = { boundary: base.boundary, polygons: base.polygons, circles: base.circles.slice() }
+  // Vehicles move, so the crowd learns of them as it goes and is only walled in by what stands still.
+  const crowd = createCrowd(life, base, { seed: 7 })
 
   const store: LifeStore = {
     fleet,
     exit: null,
     driving: null,
-    people: [],
+    player: null,
+    people: crowd.people,
+    step(dt) {
+      crowd.step(dt, { player: store.player ?? undefined, vehicles: fleet })
+    },
     personAhead(body) {
       const spec = VEHICLE_SPECS[body.kind]
       const [fx, fz] = [Math.sin(body.heading), -Math.cos(body.heading)]
@@ -137,5 +148,7 @@ export function createLifeStore(campus: CampusData, buildings: BuildingView[]): 
       return best
     },
   }
+  // One stride, so that nobody starts out facing the same way.
+  store.step(0.25)
   return store
 }
