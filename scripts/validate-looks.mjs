@@ -12,7 +12,7 @@ const CHOICES = {
   finials: ['front', 'both', 'none'],
   towerSides: ['arches', 'door'],
 }
-const MODELS = ['blue', 'university', 'shops', 'annex']
+const MODELS = ['blue', 'university', 'shops', 'annex', 'hostel', 'hall', 'block', 'kiosk']
 const OPTIONAL = { tower: true, doorFrame: true }
 
 /** Checks the drawing data read from the video: where it was seen, plausible heights and a front that fits its wall. */

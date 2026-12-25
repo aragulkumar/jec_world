@@ -97,10 +97,31 @@ export function roadStretches(campus: CampusData): RoadStretch[] {
   })
 }
 
+/**
+ * A four-cornered piece of ground pushed out a little on every side, so that it overlaps its
+ * neighbours of the same colour and nothing shows between them.
+ */
+export function grown(ring: Vec2[], by: number): Vec2[] {
+  const centre: Vec2 = [ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length]
+  return ring.map((corner, i) => {
+    let [x, z] = corner
+    // Both edges that meet at this corner move outwards along their normals.
+    for (const other of [ring[(i + 1) % ring.length], ring[(i + ring.length - 1) % ring.length]]) {
+      const length = Math.hypot(other[0] - corner[0], other[1] - corner[1]) || 1
+      let [nx, nz] = [-(other[1] - corner[1]) / length, (other[0] - corner[0]) / length]
+      if (nx * (corner[0] - centre[0]) + nz * (corner[1] - centre[1]) < 0) [nx, nz] = [-nx, -nz]
+      x += nx * by
+      z += nz * by
+    }
+    return [x, z]
+  })
+}
+
 /** The video's open ground around the plaza is paved right up to the buildings. */
 export function plazaApron(campus: CampusData): Vec2[][] {
   const parks = campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))
-  return clearings.filter((clearing) => parks.some((park) => inside(park[0], clearing)))
+  // Out to the middle of the roads beside it, which run a little off its edges.
+  return clearings.filter((clearing) => parks.some((park) => inside(park[0], clearing))).map((clearing) => grown(clearing, 1))
 }
 
 /** The part of a ring inside a convex window (Sutherland-Hodgman). */

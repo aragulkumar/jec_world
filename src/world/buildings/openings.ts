@@ -111,6 +111,8 @@ export const OPENINGS = {
   /** glass building by the avenue: its long upper window and its shop windows */
   bandGlass: { ...PANE, width: 2.04, height: 3.1, sill: 0.03, level: 60, reveal: 0.12, inner: '#31435a', trim: '#25303a' },
   shopPane: { ...PANE, width: 2.1, height: 2.94, sill: 0.03, level: 60, inner: '#6f8f8e', trim: '#8fa09f' },
+  /** round arches along the one-storey hall */
+  hallArch: { ...DOORWAY, width: 2.6, height: 3.8, sill: 0.45, rise: 1.3, reveal: 0.4, inner: '#6d675f', ledge: 0.1 },
   /** plain cladding with level joints and no opening */
   cladding: { ...PANE, width: 0, height: 0, joints: PANE_M },
 } satisfies Record<string, Opening>

@@ -9,7 +9,7 @@ Updated: 2026-12-25
 - `way/1067904812` is excluded by owner decision.
 - The layout defects found at first deploy are fixed. Full run on 2026-12-25: 33/33 data tests and 37/37 browser tests passed.
 - Known limitation: on phones "Walk here" is hidden while building details are open.
-- Open: floors for Block 4 (photo shows G+3, data says 3); 7 buildings have no name (Building 12 was named by the owner on 2026-12-25); no landmarks supplied; written permission for the college logo not recorded.
+- Open: floors for Block 4 (photo shows G+3, data says 3); floors for the Food Mess (18), drawn with one storey as in the video while the data has none; 7 buildings have no name (Building 12 was named by the owner on 2026-12-25); no landmarks supplied; written permission for the college logo not recorded.
 - Not tested: a real phone, and the photo gallery (no photos published).
 
 ## In progress: moving campus and campus video (local commits only, nothing pushed since `1f64f19`)
@@ -31,11 +31,11 @@ The owner's video is the reference (`docs/VIDEO-SURVEY.md`). Each part is built 
 | Football turf, clay courts, nets, cricket ground, palm avenue | Merged; colour corrections open |
 | Waving flags and fountain jets | Merged |
 | Opening flight and "Fly over" tour of the video's shots | Merged; the interface fades out during the tour and place names appear |
-| Pale concrete roads and gate forecourt | Merged; generated trees on the forecourt still to be removed |
+| Pale concrete roads, clear gate forecourt, bare earth under the bus parking | Merged |
 | University Building as in the video | Merged; sides not visible in the video stay a guess |
-| Two-storey glass building north of the entrance road (owner decision, no number or name) | Merged; hidden sides are a guess, and the avenue wall still crosses its doorway |
+| Two-storey glass building north of the entrance road (owner decision, no number or name) | Merged; hidden sides are a guess, and the avenue wall is open at its doorway |
 | Pink blocks 3, 4, 6, 7 and white blocks 12, 16 as in the video | Merged; Building 2 is not visible in the video and is drawn like its neighbours, marked estimated |
-| Buildings 1, 18, 19, 21 | Being built |
+| Buildings 1, 18, 21 as far as the video shows them | Merged; 19 is marked estimated except its roof, and sides not visible in the video stay a guess |
 | Pigeons, convoy of three college buses | Merged |
 
 Not checked yet: a real phone, and the full browser suite on the merged result.

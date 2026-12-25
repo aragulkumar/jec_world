@@ -178,7 +178,7 @@ export interface ArcadeLook {
   /** bays left of a step in the mapped front, which is then drawn as two blocks side by side */
   stepAfter?: number
 }
-export type BuildingModel = 'blue' | 'university' | 'shops' | 'annex'
+export type BuildingModel = 'blue' | 'university' | 'shops' | 'annex' | 'hostel' | 'hall' | 'block' | 'kiosk'
 export interface BuildingAppearance {
   style: string
   evidence: EvidenceLevel
