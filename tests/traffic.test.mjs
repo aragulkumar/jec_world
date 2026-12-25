@@ -110,3 +110,53 @@ test('a road blocked for good does not hold traffic for ever', () => {
   assert.equal(traffic.relocations, 1)
   assert.ok(!campus.roads.every((road) => road.points.every((p, i) => i === 0 || segmentDistance([car.x, car.z], road.points[i - 1], p) > 3)))
 })
+
+/** One car held for 90 s by a person just ahead of it. */
+const heldCar = (canRelocate) => {
+  const traffic = createTraffic(life, { seed: 1, kinds: ['car'], canRelocate })
+  const car = traffic.vehicles[0]
+  const start = { x: car.x, z: car.z }
+  const block = { people: [{ x: car.x + Math.sin(car.heading) * 6, z: car.z - Math.cos(car.heading) * 6 }] }
+  const run = (seconds) => {
+    for (let i = 0; i < seconds * 30; i += 1) traffic.step(1 / 30, block)
+  }
+  return { traffic, car, start, run }
+}
+
+test('canRelocate is not asked at start-up and can turn spots down one by one', () => {
+  const asked = []
+  const { traffic, car, run } = heldCar((from, to) => {
+    asked.push({ from, to })
+    return asked.length > 3
+  })
+  assert.equal(asked.length, 0)
+  run(45)
+  assert.equal(asked.length, 4)
+  assert.equal(traffic.relocations, 1)
+  assert.ok(Math.hypot(asked[0].from.x - asked[3].to.x, asked[0].from.z - asked[3].to.z) > 1)
+  assert.ok(Math.hypot(car.x - asked[3].to.x, car.z - asked[3].to.z) < 30)
+})
+
+test('when every spot is refused the car stays, asks again later and can still be moved', () => {
+  let allow = false
+  let calls = 0
+  const { traffic, car, start, run } = heldCar(() => {
+    calls += 1
+    return allow
+  })
+  run(45)
+  assert.ok(calls > 0)
+  const first = calls
+  const held = { x: car.x, z: car.z }
+  run(1)
+  assert.ok(calls - first <= 60, 'not asked again every step')
+  run(30)
+  assert.equal(traffic.relocations, 0)
+  assert.deepEqual({ x: car.x, z: car.z }, held)
+  assert.ok(Math.hypot(held.x - start.x, held.z - start.z) < 7)
+  // At most one round of 60 attempts per retry interval.
+  assert.ok(calls <= first + 60 * 12, `${calls}`)
+  allow = true
+  run(5)
+  assert.equal(traffic.relocations, 1)
+})
