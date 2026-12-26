@@ -282,6 +282,23 @@ function connected(lanes: Path[]): Path[] {
   return lanes.filter((lane) => largest.has(lane))
 }
 
+/** The lines vehicles drive along, lanes and the turns between them, with as few points as their bends need. */
+export function laneLines(life: LifeData, area: 'campus' | 'outside' | 'any' = 'campus'): Point[][] {
+  const lanes = connected(buildLanes(life, area, () => true))
+  return lanes.flatMap((lane) => [lane, ...lane.next]).map(({ xs, zs }) => {
+    const line: Point[] = [[xs[0], zs[0]]]
+    let way = Math.atan2(zs[1] - zs[0], xs[1] - xs[0])
+    for (let i = 1; i < xs.length - 1; i += 1) {
+      const onward = Math.atan2(zs[i + 1] - zs[i], xs[i + 1] - xs[i])
+      if (Math.abs(Math.atan2(Math.sin(onward - way), Math.cos(onward - way))) < 0.025) continue
+      line.push([xs[i], zs[i]])
+      way = onward
+    }
+    line.push([xs[xs.length - 1], zs[zs.length - 1]])
+    return line
+  })
+}
+
 const headingWest = (path: Path) => path.xs[path.xs.length - 1] - path.xs[0] < -path.length * 0.8
 
 /** Metres from a point to the nearest point of a path. */

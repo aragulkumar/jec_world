@@ -3,180 +3,134 @@
  * Building heights are not mapped, so every one gets the same low display height.
  */
 import { useMemo } from 'react'
-import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { Quality } from '../contracts'
 import type { Vec2 } from '../data/campus'
 import { surroundings, type SurroundingRoadClass } from '../data/surroundings'
-import { OUTSIDE_LEVEL_M } from './config'
-import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
-import { landTexture, landUv } from './ground/land'
-import { patchMaterial, type MaterialPatch } from './materials/patch'
+import { OUTSIDE_LEVEL_M, ROAD_LAYER_Y } from './config'
+import { noise } from './foliage'
+import { buildBanks } from './ground/edges'
+import { groundMaterial, HORIZON_M } from './ground/groundShader'
+import { openEdges } from './ground/outline'
+import { roadPieces } from './ground/roads'
+import { buildShore } from './ground/shore'
+import { GROUND_ORDER } from './GroundLayers'
+import { Mesher, type Flat } from './landmarks/mesher'
+import { ringDistance } from './landmarks/replaced'
+import type { Finish } from './materials/kinds'
+import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable } from './resources'
 
 const BUILDING_HEIGHT_M = 5
-/** Width of the soft edge where the map extract runs out. */
-const FADE_M = 260
-/** How far the unmapped land goes on, and from where it melts into the haze for good. */
-const HORIZON_M = 13000
-const MELT_M = 7000
+const PARAPET_M = { high: 0.55, thick: 0.24 }
 
-/** Colour of the land nobody mapped for us: dry fields, scrub and roofs in broad patches. Made up, and too far away to tell. */
-const OPEN_LAND = /* glsl */ `
-vec3 openLand(vec2 at) {
-  vec4 wide = macroAt(at / 5200.0 + 0.21);
-  vec4 plots = macroAt(at / 1400.0 + 0.4);
-  vec3 land = mix(vec3(0.105, 0.125, 0.05), vec3(0.24, 0.205, 0.12), smoothstep(0.35, 0.7, plots.x));
-  land = mix(land, vec3(0.06, 0.085, 0.035), smoothstep(0.5, 0.7, plots.y));
-  return mix(land, vec3(0.33, 0.31, 0.27), 0.65 * smoothstep(0.55, 0.7, wide.y) * smoothstep(0.45, 0.65, plots.w));
-}`
+/** Layers lie well apart: phones view them from kilometres away, where small steps flicker. */
+const Y = { green: -0.54, water: -0.5, road: -0.42, rail: -0.3 }
+/** From here to the boundary a road climbs to the level of the campus. */
+const CLIMB_M = 16
 
-/** Layers sit just under the campus slab, lowest first. */
-const Y = { ground: OUTSIDE_LEVEL_M, green: -0.45, water: -0.35, road: -0.2, rail: -0.12, rim: -0.04 }
-
-const ROAD_WIDTH_M: Record<SurroundingRoadClass, number> = {
-  primary: 11,
-  primary_link: 7,
-  tertiary: 8,
-  residential: 5.5,
-  living_street: 5,
-  service: 3.5,
-  footway: 1.8,
+/** Narrow roads end under wider ones. */
+const ROADS: Record<SurroundingRoadClass, { wide: number; over: number }> = {
+  primary: { wide: 11, over: 0.06 },
+  primary_link: { wide: 7, over: 0.05 },
+  tertiary: { wide: 8, over: 0.04 },
+  residential: { wide: 5.5, over: 0.03 },
+  living_street: { wide: 5, over: 0.02 },
+  service: { wide: 3.5, over: 0.01 },
+  footway: { wide: 1.8, over: 0 },
 }
 
-const PAINT = {
-  green: '#4b5835',
-  water: '#46585a',
-  road: '#61615e',
-  path: '#a2957e',
-  rail: '#766c61',
-  wall: '#c5bfb1',
-  roof: '#9b978e',
-  rim: '#ada289',
+const LAND: Finish = { color: '#ffffff', surface: 'open' }
+const ASPHALT: Finish = { color: '#5c5a55', surface: 'asphalt' }
+const PATH: Finish = { color: '#8f8368', surface: 'asphalt' }
+const RAIL: Finish = { color: '#7a7066', surface: 'gravel' }
+const FIELD: Finish = { color: '#5f6340', surface: 'land' }
+
+/** Everything flat outside the campus, highest first so that what lies below it is not drawn for nothing. */
+function outsideGround(boundary: Vec2[]) {
+  const mesh = new Mesher({ laid: true })
+  const { green, water, roads, railways, meta } = surroundings
+  const climb = (point: Vec2) => Math.max(0, 1 - ringDistance(point, boundary) / CLIMB_M)
+
+  for (const { points } of railways) for (const { ring } of roadPieces([{ surface: 'concrete', points }], 6)) mesh.flat(ring, Y.rail, RAIL)
+  for (const [kind, { wide, over }] of Object.entries(ROADS)) {
+    const lines = roads.filter((road) => road.kind === kind).map(({ points }) => ({ surface: 'concrete' as const, points }))
+    const look = kind === 'footway' ? PATH : ASPHALT
+    mesh.lay({ along: [1, 0], from: [0, 0], bay: [0, wide] }, () => {
+      for (const { ring, laid } of roadPieces(lines, wide)) {
+        const heights = ring.map((corner) => Y.road + over + (ROAD_LAYER_Y.service - Y.road - over) * climb(corner))
+        mesh.sheet(ring.map(([x, z], i) => [x, heights[i], z]), look, laid ?? ring.map((): Flat => [0, wide / 2]))
+      }
+    })
+  }
+  for (const { kind, rings } of water) buildShore(mesh, rings[0], Y.water, kind === 'water' ? 'water' : 'marsh')
+  for (const { rings } of green) mesh.flat(rings[0], Y.green, FIELD)
+  // The campus lies a little higher than the land around it.
+  buildBanks(mesh, openEdges([{ ring: boundary, y: 0 }]), () => [[0, 0], [0.9, -0.05], [3.6, OUTSIDE_LEVEL_M - 0.03]])
+  const [x, z] = [(meta.extent.minX + meta.extent.maxX) / 2, (meta.extent.minZ + meta.extent.maxZ) / 2]
+  const [west, east, north, south] = [x - HORIZON_M, x + HORIZON_M, z - HORIZON_M, z + HORIZON_M]
+  mesh.flat([[west, north], [east, north], [east, south], [west, south]], OUTSIDE_LEVEL_M, LAND)
+  return mesh.geometry()
 }
 
-/** Fills the colour attribute and drops what merged vertex-coloured meshes do not need. */
-function paint(source: THREE.BufferGeometry, colorOf: (normalY: number) => THREE.Color): THREE.BufferGeometry {
-  const geometry = source.index ? source.toNonIndexed() : source
-  if (geometry !== source) source.dispose()
-  geometry.deleteAttribute('uv')
-  geometry.clearGroups()
-  const normals = geometry.getAttribute('normal')
-  const colors = new Float32Array(normals.count * 3)
-  for (let index = 0; index < normals.count; index += 1) colorOf(normals.getY(index)).toArray(colors, index * 3)
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  return geometry
+const WALLS = ['#cfc8b8', '#d8d1c3', '#c4bcab', '#d3c6ae', '#c9c9c2']
+const ROOFS = ['#a39e95', '#8f8a80', '#b0a99c']
+
+/** Each corner moved inwards by the same distance from both of its walls. */
+function inset(ring: Vec2[], by: number): Vec2[] {
+  const turning = ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)
+  const sign = turning >= 0 ? 1 : -1
+  const inward = (a: Vec2, b: Vec2): Vec2 => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    return [(-(b[1] - a[1]) / length) * sign, ((b[0] - a[0]) / length) * sign]
+  }
+  return ring.map((corner, i) => {
+    const [p, q] = [inward(ring[(i + ring.length - 1) % ring.length], corner), inward(corner, ring[(i + 1) % ring.length])]
+    const reach = by / Math.max(0.35, 1 + p[0] * q[0] + p[1] * q[1])
+    return [corner[0] + (p[0] + q[0]) * reach, corner[1] + (p[1] + q[1]) * reach]
+  })
 }
 
-function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const merged = mergeGeometries(parts) as THREE.BufferGeometry
-  for (const part of parts) part.dispose()
-  return merged
+function massing(detail: boolean) {
+  const mesh = new Mesher()
+  surroundings.buildings.forEach(([ring], index) => {
+    const wall: Finish = { color: WALLS[Math.floor(noise(index, 1, 91) * WALLS.length)], wear: 0.45 + 0.4 * noise(index, 2, 91) }
+    const roof: Finish = { color: ROOFS[Math.floor(noise(index, 3, 91) * ROOFS.length)], surface: 'roof', wear: 0.6 }
+    const [foot, top] = [OUTSIDE_LEVEL_M, OUTSIDE_LEVEL_M + BUILDING_HEIGHT_M]
+    if (!detail) {
+      mesh.prism(ring, foot, top, wall, roof)
+      return
+    }
+    mesh.walls(ring, foot, top + PARAPET_M.high, wall)
+    const inner = inset(ring, PARAPET_M.thick)
+    ring.forEach((a, i) => {
+      const next = (i + 1) % ring.length
+      const [b, c, d] = [ring[next], inner[next], inner[i]]
+      const rim = top + PARAPET_M.high
+      mesh.face([a[0], rim, a[1]], [b[0], rim, b[1]], [c[0], rim, c[1]], [d[0], rim, d[1]], [0, 1, 0], wall, [1, 0, 1, 0])
+      mesh.face([d[0], top, d[1]], [c[0], top, c[1]], [c[0], rim, c[1]], [d[0], rim, d[1]], [d[0] - a[0], 0, d[1] - a[1]], wall, [-1, 0, 1, 0])
+    })
+    mesh.flat(inner, top, roof)
+  })
+  return mesh.geometry()
 }
 
-const solid = (hex: string) => {
-  const color = new THREE.Color(hex)
-  return () => color
-}
-
-function flatContext(): THREE.BufferGeometry {
-  const { green, water, roads, railways } = surroundings
-  const lines = (match: (kind: SurroundingRoadClass) => boolean) =>
-    roads.filter((road) => match(road.kind)).map((road) => road.points)
-
-  return merge([
-    paint(flatGeometry(green.map((area) => area.rings), Y.green), solid(PAINT.green)),
-    // Wetland is painted into the land texture, reeds and all.
-    paint(flatGeometry(water.filter((area) => area.kind === 'water').map((area) => area.rings), Y.water), solid(PAINT.water)),
-    ...(Object.keys(ROAD_WIDTH_M) as SurroundingRoadClass[]).flatMap((kind) => {
-      const points = lines((candidate) => candidate === kind)
-      if (!points.length) return []
-      const color = kind === 'footway' ? PAINT.path : PAINT.road
-      return [paint(ribbonGeometry(points, ROAD_WIDTH_M[kind], Y.road), solid(color))]
-    }),
-    paint(ribbonGeometry(railways.map((line) => line.points), 6, Y.rail), solid(PAINT.rail)),
-  ])
-}
-
-function landGeometry(): THREE.BufferGeometry {
-  const { minX, maxX, minZ, maxZ } = surroundings.meta.extent
-  const rectangle: Vec2[] = [
-    [minX, minZ],
-    [maxX, minZ],
-    [maxX, maxZ],
-    [minX, maxZ],
-  ]
-  const geometry = flatGeometry([[rectangle]], Y.ground)
-  landUv(geometry)
-  return geometry
-}
-
-/** Level land around the extract, with the extract itself left out. */
-function openLandGeometry(): THREE.BufferGeometry {
-  const { minX, maxX, minZ, maxZ } = surroundings.meta.extent
-  const rectangle = (a: number, b: number, c: number, d: number): Vec2[] => [[a, c], [b, c], [b, d], [a, d]]
-  const [x, z] = [(minX + maxX) / 2, (minZ + maxZ) / 2]
-  return flatGeometry([[rectangle(x - HORIZON_M, x + HORIZON_M, z - HORIZON_M, z + HORIZON_M), rectangle(minX, maxX, minZ, maxZ)]], Y.ground)
-}
-
-function massing(): THREE.BufferGeometry {
-  const wall = new THREE.Color(PAINT.wall)
-  const roof = new THREE.Color(PAINT.roof)
-  return merge(
-    surroundings.buildings.map((polygon) =>
-      paint(extrudedGeometry([polygon], BUILDING_HEIGHT_M), (normalY) => (normalY > 0.5 ? roof : wall)),
-    ),
-  )
-}
-
-export function Surroundings({ boundary }: { boundary: Vec2[] }) {
-
+export function Surroundings({ boundary, quality }: { boundary: Vec2[]; quality: Quality }) {
   const resources = useDisposable(
-    useMemo(() => {
-      const { minX, maxX, minZ, maxZ } = surroundings.meta.extent
-      const uniforms = {
-        fadeCentre: { value: new THREE.Vector2((minX + maxX) / 2, (minZ + maxZ) / 2) },
-        fadeHalf: { value: new THREE.Vector2((maxX - minX) / 2, (maxZ - minZ) / 2) },
-      }
-      // Thin out into the open land towards the edge of the extract, on a rounded rectangle.
-      const fade: MaterialPatch = {
-        key: 'context',
-        uniforms,
-        fragmentPars: `uniform vec2 fadeCentre;\nuniform vec2 fadeHalf;${OPEN_LAND}`,
-        color: /* glsl */ `
-{
-  vec2 past = abs(vPlace.xz - fadeCentre) - (fadeHalf - ${FADE_M.toFixed(1)});
-  float away = smoothstep(0.0, 1.0, length(max(past, 0.0)) / ${FADE_M.toFixed(1)});
-  diffuseColor.rgb = mix(diffuseColor.rgb, openLand(vPlace.xz), away);
-}`,
-      }
-      const faded = (parameters: THREE.MeshStandardMaterialParameters) =>
-        patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...parameters }), fade)
-      return {
-        flat: flatContext(),
-        massing: massing(),
-        rim: paint(ribbonGeometry([[...boundary, boundary[0]]], 5, Y.rim), solid(PAINT.rim)),
-        material: faded({ vertexColors: true }),
-        beyond: openLandGeometry(),
-        beyondMaterial: patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1 }), {
-          key: 'open-land',
-          fragmentPars: OPEN_LAND,
-          color: 'diffuseColor.rgb = openLand(vPlace.xz);',
-          output: /* glsl */ `
-outgoingLight = mix(outgoingLight, skyAt(vec3(vPlace.x - cameraPosition.x, 0.0, vPlace.z - cameraPosition.z), 1.5), smoothstep(${MELT_M.toFixed(1)}, ${(HORIZON_M * 0.93).toFixed(1)}, length(vPlace.xz)));`,
-        }),
-        land: landGeometry(),
-        landMaterial: faded({ map: landTexture(boundary) }),
-      }
-    }, [boundary]),
+    useMemo(
+      () => ({
+        ground: outsideGround(boundary),
+        groundMaterial: groundMaterial(),
+        massing: massing(quality === 'high'),
+        massingMaterial: surfaceMaterial({ vertexColors: true }, { panel: true }),
+      }),
+      [boundary, quality],
+    ),
   )
 
   return (
     <group name="surroundings">
-      <mesh name="open-land" geometry={resources.beyond} material={resources.beyondMaterial} renderOrder={900} dispose={null} />
-      <mesh name="context-land" geometry={resources.land} material={resources.landMaterial} dispose={null} />
-      <mesh name="context-ground" geometry={resources.flat} material={resources.material} dispose={null} />
-      <mesh name="context-buildings" geometry={resources.massing} material={resources.material} dispose={null} />
-      <mesh name="campus-rim" geometry={resources.rim} material={resources.material} dispose={null} />
+      <mesh name="context-ground" geometry={resources.ground} material={resources.groundMaterial} receiveShadow renderOrder={GROUND_ORDER + 100} dispose={null} />
+      <mesh name="context-buildings" geometry={resources.massing} material={resources.massingMaterial} dispose={null} />
     </group>
   )
 }

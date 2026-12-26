@@ -1,13 +1,9 @@
-/** Planting, streets, lamps, wetland and forecourt paving. All placement is estimated. */
+/** Street furniture and lamps. All placement is estimated. */
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { Lighting, Quality } from '../contracts'
 import type { Structure, CampusData } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
-import { COLORS } from './config'
-import { flatGeometry } from './geometry'
-import { FORECOURT_Y, forecourtTiles } from './ground/forecourt'
-import { groundMaterial } from './ground/groundShader'
 import { Instances } from './Instances'
 import { isPlazaLamp } from './landmarks/plaza'
 import { LAMP_HEIGHT_M } from './light/lamps'
@@ -76,58 +72,6 @@ function Lamps({ campus, lighting, quality }: { campus: CampusData; lighting: Li
   )
 }
 
-/** Plain pale concrete in front of the photographed main block (k_023.4). */
-function Forecourt({ campus, buildings }: { campus: CampusData; buildings: Structure[] }) {
-  const resources = useDisposable(
-    useMemo(() => {
-      const positions = forecourtTiles(campus, buildings).flatMap((corners) => {
-        // Wind each tile so its front face points up whichever way the wall runs.
-        const [a, b, , d] = corners
-        const up = (b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) > 0
-        return (up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).flatMap((index) => [corners[index][0], FORECOURT_Y, corners[index][1]])
-      })
-      const geometry = new THREE.BufferGeometry()
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-      geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
-      return {
-        geometry,
-        material: groundMaterial({ color: COLORS.concrete }, { kind: 'concrete', wear: 0.5 }),
-      }
-    }, [buildings, campus]),
-  )
-  return <mesh name="forecourt" geometry={resources.geometry} material={resources.material} receiveShadow dispose={null} />
-}
-
-function Wetlands() {
-  const resources = useDisposable(
-    useMemo(
-      () => [
-        ...siteDetails.wetlands.map((wetland) => flatGeometry(wetland.polygons, 0.12)),
-        // Offset in depth too: phones view it from kilometres away, where small gaps flicker.
-        patchMaterial(
-          new THREE.MeshStandardMaterial({
-            // Still, murky water: what is seen in it is mostly the sky.
-            color: '#3a463a',
-            roughness: 0.16,
-            polygonOffset: true,
-            polygonOffsetFactor: -2,
-            polygonOffsetUnits: -8,
-          }),
-        ),
-      ],
-      [],
-    ),
-  )
-  const material = resources[resources.length - 1] as THREE.Material
-  return (
-    <group name="wetlands">
-      {(resources.slice(0, -1) as THREE.BufferGeometry[]).map((geometry, index) => (
-        <mesh key={index} geometry={geometry} material={material} receiveShadow dispose={null} />
-      ))}
-    </group>
-  )
-}
-
 interface SceneryProps {
   campus: CampusData
   buildings: Structure[]
@@ -138,8 +82,6 @@ interface SceneryProps {
 export function Scenery({ campus, buildings, lighting, quality }: SceneryProps) {
   return (
     <>
-      <Wetlands />
-      <Forecourt campus={campus} buildings={buildings} />
       <Streets campus={campus} buildings={buildings} quality={quality} />
       <Lamps campus={campus} lighting={lighting} quality={quality} />
     </>

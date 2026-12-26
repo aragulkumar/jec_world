@@ -17,7 +17,7 @@ export function buildLandmarks(campus: CampusData, detail: boolean) {
   const solid = new Mesher()
   const glow = new Mesher()
   const kerbs = new Mesher({ uv: true })
-  const ground = new Mesher()
+  const ground = new Mesher({ laid: true })
   const water = new Mesher({ motion: true, bare: true })
   const cloth = new Mesher({ motion: true, bare: true })
   const net = new Mesher({ uv: true, bare: true })

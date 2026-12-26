@@ -52,33 +52,6 @@ export const isUnderCricket = (ring: Vec2[]) => {
   return CRICKET.some((ground) => inside(centre, ground))
 }
 
-/** The stretches of a polyline outside the avenue's concrete, to within half a metre. */
-export function outsideAvenue(points: Vec2[]): Vec2[][] {
-  const covered = (point: Vec2) => PAVED.some((ring) => inside(point, ring))
-  const runs: Vec2[][] = []
-  let run: Vec2[] = []
-  const close = () => {
-    if (run.length > 1) runs.push(run)
-    run = []
-  }
-  points.slice(1).forEach((end, index) => {
-    const start = points[index]
-    const steps = Math.max(1, Math.ceil(Math.hypot(end[0] - start[0], end[1] - start[1]) / 0.5))
-    const at = (step: number): Vec2 => [
-      start[0] + ((end[0] - start[0]) * step) / steps,
-      start[1] + ((end[1] - start[1]) * step) / steps,
-    ]
-    for (let step = index ? 1 : 0; step <= steps; step += 1) {
-      const point = at(step)
-      if (covered(point)) close()
-      // Only the mapped corners are kept, and the two points where a road enters or leaves.
-      else if (step === 0 || step === steps || !run.length || covered(at(step + 1))) run.push(point)
-    }
-  })
-  close()
-  return runs
-}
-
 /** The mapped roads and paths, each as what it really is; also what the maps show. */
 export function roadStretches(campus: CampusData): RoadStretch[] {
   const halves = campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))

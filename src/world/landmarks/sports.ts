@@ -11,7 +11,7 @@ import { COLORS } from '../config'
 import { clump } from '../foliage'
 import { blendedGround, plot, type Plot } from './ground-frame'
 import type { Finish } from '../materials/kinds'
-import type { Mesher, Point } from './mesher'
+import type { Laying, Mesher, Point } from './mesher'
 import { SURFACE_Y as PLAZA_Y } from './plaza'
 
 const LINE = '#f1f2ec'
@@ -31,24 +31,25 @@ const WORN_GREEN = new THREE.Color('#5b5f34')
 function practiceGround(ground: Mesher) {
   const area = plot('cricket-practice-turf')
   if (!area) return
-  blendedGround(ground, area, 10, 0.127, (east, north) => {
+  blendedGround(ground, area, 10, SURFACE.cricket.y, (east, north) => {
     const grass = Math.max(0, Math.min(1, (clump(east + 5, north + 11, 11) - 0.35) * 2.2))
     return `#${RUST.clone().lerp(WORN_GREEN, grass).getHexString()}`
   })
 }
 
-/** Height and make of each kind of surface; small steps keep overlapping patches from flickering. */
+/**
+ * Height and make of each kind of surface; small steps keep overlapping patches from flickering.
+ * Yards of bare earth are not among them: they are part of the open ground (ground/pads.ts).
+ */
 const SURFACE: Record<string, { y: number; look: Finish }> = {
-  // Pale pinkish beige, as the bare ground looks from above (k_033.9).
-  earth: { y: 0.116, look: { color: COLORS.earth, surface: 'sand' } },
-  concrete: { y: 0.122, look: { color: COLORS.concrete, surface: 'concrete', wear: 0.5 } },
-  gravel: { y: 0.125, look: { color: COLORS.gravel, surface: 'gravel' } },
-  clay: { y: 0.128, look: { color: COLORS.clay, surface: 'clay' } },
-  cricket: { y: 0.127, look: { color: COLORS.cricket, surface: 'land' } },
-  turf: { y: 0.129, look: { color: COLORS.netTurf, surface: 'concrete' } },
-  'sports-turf': { y: 0.13, look: { color: COLORS.footballTurf, surface: 'turf' } },
+  concrete: { y: 0.07, look: { color: COLORS.concrete, surface: 'concrete', wear: 0.5 } },
+  gravel: { y: 0.045, look: { color: COLORS.gravel, surface: 'gravel' } },
+  clay: { y: 0.05, look: { color: COLORS.clay, surface: 'clay' } },
+  cricket: { y: 0.02, look: { color: COLORS.cricket, surface: 'land' } },
+  turf: { y: 0.06, look: { color: COLORS.netTurf, surface: 'concrete' } },
+  'sports-turf': { y: 0.06, look: { color: COLORS.footballTurf, surface: 'turf' } },
 }
-const MARK_Y = 0.142
+const MARK_Y = 0.072
 
 /** Height at which one of the surfaces in data/landmarks.json is drawn. */
 export const surfaceLevel = ({ id, kind }: LandmarkSurface) =>
@@ -80,7 +81,7 @@ function football(ground: Mesher) {
   const bands = 24
   for (let band = 0; band < bands; band += 2) {
     const [a, b] = [-half + (band * pitch.wide) / bands, -half + ((band + 1) * pitch.wide) / bands]
-    const corners = [pitch.at(a, -side), pitch.at(b, -side), pitch.at(b, side), pitch.at(a, side)].map(([x, z]): Point => [x, 0.136, z])
+    const corners = [pitch.at(a, -side), pitch.at(b, -side), pitch.at(b, side), pitch.at(a, side)].map(([x, z]): Point => [x, 0.066, z])
     ground.face(corners[0], corners[1], corners[2], corners[3], [0, 1, 0], { color: COLORS.footballBand, surface: 'turf' })
   }
   const inset = 1
@@ -238,7 +239,12 @@ export function buildSports(solid: Mesher, ground: Mesher, net: Mesher, detail: 
   for (const surface of surfaces) {
     const paintOf = SURFACE[surface.kind]
     if (surface.id === 'cricket-practice-turf') practiceGround(ground)
-    else if (paintOf) ground.flat(surface.polygon, paintOf.y, { ...paintOf.look, ...(NET_FLOORS[surface.id] && { color: NET_FLOORS[surface.id] }) })
+    else if (paintOf) {
+      const [[ax, az], [bx, bz]] = surface.polygon
+      const long = Math.hypot(bx - ax, bz - az) || 1
+      const slabs: Laying | undefined = surface.kind === 'concrete' ? { along: [(bx - ax) / long, (bz - az) / long], from: [ax, az], bay: [4.5, 4.5] } : undefined
+      ground.lay(slabs, () => ground.flat(surface.polygon, paintOf.y, { ...paintOf.look, ...(NET_FLOORS[surface.id] && { color: NET_FLOORS[surface.id] }) }))
+    }
   }
   football(ground)
   courts(solid, ground, net)

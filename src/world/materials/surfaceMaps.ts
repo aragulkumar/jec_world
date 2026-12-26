@@ -11,7 +11,7 @@ export const SURFACE = {
   macro: 0,
   /** sand-faced cement plaster under paint */
   plaster: 1,
-  /** cast concrete: smooth, with pores and cloudy tone */
+  /** cast concrete: cloudy, with a few pores and the grit in it showing */
   concrete: 2,
   asphalt: 3,
   /** mown turf seen from above */
@@ -53,7 +53,7 @@ interface Recipe {
 const RECIPES: Record<keyof typeof SURFACE, Recipe> = {
   macro: { clouds: [[4, 4, 5], [9, 9, 4], [12, 4, 2]], ripples: [[46, 3], [110, 5]], grains: [6], bend: 0.05 },
   plaster: { clouds: [[5, 7, 3]], ripples: [[110, 110], [200, 200]], grains: [26] },
-  concrete: { clouds: [[4, 4, 5]], ripples: [[150, 150], [230, 230]], grains: [34, 80] },
+  concrete: { clouds: [[4, 4, 5]], ripples: [[150, 150], [230, 230]], grains: [31, 118] },
   asphalt: { clouds: [[5, 5, 3]], grains: [62, 128] },
   turf: { clouds: [[5, 5, 3]], blades: [30, 38, 26] },
   soil: { clouds: [[4, 4, 5]], ripples: [[170, 170]], grains: [90, 24] },
@@ -174,8 +174,9 @@ vec4 surface(vec2 uv) {
   }
   if (layer == ${SURFACE.concrete}) {
     float sand = fine.x * 0.6 + fine.y * 0.5;
-    float hole = smoothstep(0.17, 0.05, big.x) * step(0.72, big.z) + 0.6 * smoothstep(0.2, 0.05, small.x) * step(0.7, small.z);
-    return vec4(wide.x * 0.5 + sand * 0.05 - hole * 0.16, 0.5 + wide.x * 0.26 + sand * 0.05 - hole * 0.16, 0.5 - wide.x * 0.3 + hole * 0.2, 0.0);
+    float hole = smoothstep(0.05 + 0.11 * big.w, 0.03, big.x) * step(0.9, big.z);
+    float grit = smoothstep(0.55, 0.3, small.x) * (small.w - 0.5);
+    return vec4(wide.x * 0.45 + sand * 0.05 + grit * 0.05 - hole * 0.14, 0.5 + wide.x * 0.2 + sand * 0.09 + grit * 0.2 * step(0.35, small.z) - hole * 0.16, 0.5 - wide.x * 0.3 + hole * 0.2, 0.0);
   }
   if (layer == ${SURFACE.asphalt}) {
     float dome = smoothstep(0.62, 0.1, big.x) * step(0.24, big.z);

@@ -45,8 +45,8 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
     <>
       <SurfaceMaps quality={quality} />
       <Sky />
-      <Surroundings boundary={campus.boundary} />
-      <GroundLayers campus={campus} />
+      <Surroundings boundary={campus.boundary} quality={quality} />
+      <GroundLayers campus={campus} buildings={structures} quality={quality} />
       <Landmarks campus={campus} quality={quality} />
       <BuildingMassing buildings={structures} selectedId={selectedId} quality={quality} />
       <Scenery campus={campus} buildings={structures} lighting={lighting} quality={quality} />
