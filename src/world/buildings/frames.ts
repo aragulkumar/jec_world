@@ -1,6 +1,9 @@
 /** Wall geometry of the mapped footprints: edges, compass sides and local wall frames. */
 import type { Facing } from '../../contracts'
 import type { MultiPolygon, Ring, Vec2 } from '../../data/campus'
+import type { Point } from '../materials/surfaceMesh'
+
+export type { Point } from '../materials/surfaceMesh'
 
 /** Outward direction of each compass facing in world XZ. */
 export const COMPASS: Record<Facing, Vec2> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }
@@ -26,8 +29,6 @@ export interface Frame {
   nz: number
   length: number
 }
-
-export type Point = [number, number, number]
 
 function signedArea(ring: Ring): number {
   let sum = 0

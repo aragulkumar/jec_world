@@ -4,15 +4,17 @@
  * back (local -z), against the platform.
  */
 import type { LandmarkStructure } from '../../contracts'
+import type { Finish } from '../materials/kinds'
+import type { Edges } from '../materials/surfaceMesh'
 import type { Mesher, Point } from './mesher'
 
-const TILE = '#dedbd2'
-const GROUT = '#a6a299'
-const SIDE = '#c4c0b6'
-const SOIL = '#6b5037'
-const WATER = '#4d8096'
-const SHRUB = '#a7bb38'
-const SHRUB_DARK = '#8aa531'
+const TILE: Finish = { color: '#dedbd2', surface: 'tile', wear: 0.35 }
+const GROUT: Finish = { color: '#a6a299', surface: 'concrete', wear: 0.5 }
+const SIDE: Finish = { color: '#c9c5bb', surface: 'concrete', wear: 0.4 }
+const SOIL: Finish = { color: '#5f4833', surface: 'soil' }
+const WATER: Finish = { color: '#3f6d7e', surface: 'water' }
+const SHRUB: Finish = { color: '#a7bb38', surface: 'leaf' }
+const SHRUB_DARK: Finish = { color: '#8aa531', surface: 'leaf' }
 const SPRAY = '#e4f4fa'
 
 const LOW_END_M = 0.34
@@ -27,33 +29,34 @@ export function buildChannel(item: LandmarkStructure, solid: Mesher, water: Mesh
 
   solid.at(item.x, item.z, item.heading, () => {
     /** A strip of the sloping surface between two offsets across the channel. */
-    const strip = (x0: number, x1: number, drop: number, color: string, z0 = -end, z1 = end) =>
-      solid.face([x0, top(z0) - drop, z0], [x1, top(z0) - drop, z0], [x1, top(z1) - drop, z1], [x0, top(z1) - drop, z1], up, color)
+    const strip = (x0: number, x1: number, drop: number, finish: Finish, edges?: Edges, z0 = -end, z1 = end) =>
+      solid.face([x0, top(z0) - drop, z0], [x1, top(z0) - drop, z0], [x1, top(z1) - drop, z1], [x0, top(z1) - drop, z1], up, finish, edges)
     /** An upright face along the channel, from `low` below the surface to `high` below it. */
-    const flank = (x: number, low: number | null, high: number, facing: number, color: string) =>
+    const flank = (x: number, low: number | null, high: number, facing: number, finish: Finish) =>
       solid.face(
         [x, low === null ? 0 : top(-end) - low, -end],
         [x, low === null ? 0 : top(end) - low, end],
         [x, top(end) - high, end],
         [x, top(-end) - high, -end],
         [facing, 0, 0],
-        color,
+        finish,
+        [-1, 0, 1, 0],
       )
 
     for (const side of [-1, 1]) {
-      strip(side * TROUGH_HALF_M, side * bed, 0, TILE)
-      strip(side * bed, side * (half - 0.14), 0.1, SOIL)
-      strip(side * (half - 0.14), side * half, -0.04, SIDE)
+      strip(side * TROUGH_HALF_M, side * bed, 0, TILE, [0, 1, 0, 1])
+      strip(side * bed, side * (half - 0.14), 0.1, SOIL, [0, -1, 0, -1])
+      strip(side * (half - 0.14), side * half, -0.04, SIDE, [0, 1, 0, 1])
       flank(side * TROUGH_HALF_M, 0.22, 0, -side, SIDE)
       flank(side * bed, 0.1, 0, side, SIDE)
       flank(side * (half - 0.14), 0.1, -0.04, -side, SIDE)
       flank(side * half, null, -0.04, side, SIDE)
       strip(side * ((TROUGH_HALF_M + bed) / 2) - 0.03, side * ((TROUGH_HALF_M + bed) / 2) + 0.03, -0.006, GROUT)
       for (let z = -end + 1.4; z < end - 0.3; z += detail ? 1.4 : 2.8) {
-        strip(side * TROUGH_HALF_M, side * bed, -0.008, GROUT, z, z + 0.07)
+        strip(side * TROUGH_HALF_M, side * bed, -0.008, GROUT, undefined, z, z + 0.07)
       }
     }
-    strip(-TROUGH_HALF_M, TROUGH_HALF_M, 0.22, WATER)
+    strip(-TROUGH_HALF_M, TROUGH_HALF_M, 0.22, WATER, [0, -1, 0, -1])
     for (const z of [-end, end]) {
       solid.face([-half, 0, z], [half, 0, z], [half, top(z) - 0.1, z], [-half, top(z) - 0.1, z], [0, 0, Math.sign(z)], SIDE)
     }
@@ -66,9 +69,7 @@ export function buildChannel(item: LandmarkStructure, solid: Mesher, water: Mesh
         const size = count % 3 === 0 ? 1.15 : 0.95
         const x = side * (half - 0.55)
         const profile = [[0.28, 0], [0.42, 0.14], [0.4, 0.3], [0.24, 0.43], [0, 0.48]]
-        solid.dome([x, foot + 0.18, z], 0.42 * size, 0.32 * size, () =>
-          solid.lathe(x, z, profile.map(([r, y]) => [r * size, foot + y * size]), detail ? 8 : 5, count % 2 ? SHRUB : SHRUB_DARK),
-        )
+        solid.lathe(x, z, profile.map(([r, y]) => [r * size, foot + y * size] as const), detail ? 8 : 5, count % 2 ? SHRUB : SHRUB_DARK, true)
         count += 1
       }
     }

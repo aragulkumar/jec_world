@@ -77,7 +77,9 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Fence entrances | Assumed | A gap in each fence so that it can be entered. |
 | Two gates, wetland outline | Mapped | OSM `barrier=gate` nodes and `way/1131919642`, clipped to the boundary. |
 | Facades, porticos, signs on buildings 13 and 20 | Photo-referenced, hand-modelled | Private owner photos; building 20 identification is an assumption. See `docs/APPEARANCE.md`. |
-| Facades of the other 16 buildings | Estimated | Same campus family; no photos. |
+| Facades of buildings 1, 3–9, 12, 14–16, 18, 21 and the unnumbered glass building | Read from the owner's video where seen | Sides that the video does not show are a guess; see `docs/APPEARANCE.md`. |
+| Facades of buildings 2 and 19 | Estimated | Same campus family; only the roof of 19 is seen. |
+| Surface patterns, sheen, stains, drips, worn edges | Visual estimate | Drawn by code; character as in the photos, places invented. |
 | Trees, palms, shrubs, lamps, walk spawn | Estimated | Seeded generator; no surveyed positions. |
 | Plaza planter rows, wild green and hedge south of the avenue, open paving | Read from the owner's video | `planting` and `clearings` in `data/landmarks.json`; individual trees are estimated. |
 | Walk collision | Gameplay approximation | Solid footprints, boundary and obstacle circles. Obstacle radii are not measured; courtyards with no mapped passage cannot be walked into. |
@@ -98,4 +100,6 @@ OSM source and derived geometry are provided under the [Open Database License 1.
 
 ## Street and building detail (estimated)
 
-Nothing is planted on anything listed in `data/landmarks.json` (turf, courts, structures, fences, medians, the gate and its apron). Planter trees cross the portico forecourts as they do in the video, but never within 9 m of a door's centre line. All of this is illustrative, placed by code and approved by the owner as scenery: compound wall and gate frames (the wall follows the mapped boundary; its height, look and openings are guesses), kerbs and road markings, benches, bins, roadside bushes, grass tufts, and estimated doors, sunshades, plinths, roof tanks and stair heads.
+Nothing is planted on anything listed in `data/landmarks.json` (turf, courts, structures, fences, medians, the gate and its apron). Planter trees cross the portico forecourts as they do in the video, but never within 9 m of a door's centre line. All of this is illustrative, placed by code and approved by the owner as scenery: compound wall and gate frames (the wall follows the mapped boundary; its height, look and openings are guesses), kerbs and road markings, benches, bins, roadside bushes, grass tufts, and estimated doors, sunshades and plinths.
+
+The finer shapes added on 2026-12-26 are estimates of the same kind: the capping and piers of the compound wall, the slats and legs of benches, the bins, the lamp posts and their heads, rims and steps of planters, and the grain, stains, drips and worn edges of every surface. The roof turrets follow a private photo (flared neck, four posts round a dark opening, broad eave, bulging cap, knob and spire); their sizes are read by eye. The photos show weathering in general; no single stain is surveyed.

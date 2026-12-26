@@ -35,15 +35,15 @@ const RECESS_M = 5
 const OPEN_PANES = [[22, 7], [22, 3], [12, 3], [25, 3]]
 
 const CLADDING: Finish = { color: '#e6eae8', wear: 0.04 }
-const MULLION: Finish = { color: '#24386a' }
+const MULLION: Finish = { color: '#24386a', surface: 'metal' }
 const EDGE: Finish = { color: '#f1f3f1', wear: 0.05 }
 const SOFFIT: Finish = { color: '#b9a79c' }
 const LOBBY: Finish = { color: '#c9b4a8' }
-const FLOOR: Finish = { color: '#a8a49b', wear: 0.1 }
-const STONE: Finish = { color: '#8d877c', wear: 0.4 }
-const SASH: Finish = { color: '#5d86cf' }
-const GAP: Finish = { color: '#10161f' }
-const WHITE_ROOF: Finish = { color: '#dcdcd6', wear: 0.12 }
+const FLOOR: Finish = { color: '#a8a49b', wear: 0.1, surface: 'stone' }
+const STONE: Finish = { color: '#8d877c', wear: 0.4, surface: 'stone' }
+const SASH: Finish = { color: '#5d86cf', surface: 'metal' }
+const GAP: Finish = { color: '#10161f', surface: 'metal' }
+const WHITE_ROOF: Finish = { color: '#dcdcd6', wear: 0.12, surface: 'roof' }
 const UPPER: Finish = { color: '#e3ddc8', wear: 0.12 }
 
 export function buildBlue(polygons: MultiPolygon, style: FacadeStyle, parts: Parts, fine: boolean) {
@@ -119,7 +119,7 @@ export function buildBlue(polygons: MultiPolygon, style: FacadeStyle, parts: Par
   parapet(solid, front, 0, length, ROOF_Y, TOP_Y, CLADDING, EDGE)
 
   // Weathered strip along the front, a wide white roof behind it and a taller block at the back (34.3 s, 61.6 s).
-  solid.roof(polygons[0], ROOF_Y, { color: style.roof, wear: 0.3 })
+  solid.roof(polygons[0], ROOF_Y, { color: style.roof, wear: 0.3, surface: 'roof' })
   solid.box(front, [1.2, length - 1.2], [ROOF_Y, ROOF_Y + 0.35], [-49.5, -12.7], WHITE_ROOF)
   solid.box(front, [middle - 13.4, middle + 13.4], [ROOF_Y, 19.6], [-60.5, -50], UPPER, { back: true })
 
@@ -149,7 +149,7 @@ export function buildBlue(polygons: MultiPolygon, style: FacadeStyle, parts: Par
         solid.wall(pane, 0, pane.length, floorY + 3 * TOWER.level - 0.4, topY, CLADDING)
       }
     }
-    const sides = fine ? 32 : 18
+    const sides = fine ? 40 : 18
     // Lathes run upwards on the outside, so flat rings are given from the inner to the outer edge going down.
     solid.lathe(cx, cz, [[0, baseY], [radius, baseY]], sides, SOFFIT)
     solid.lathe(cx, cz, [[radius + 0.02, topY - 0.3], [radius + 0.14, topY - 0.28], [radius + 0.14, topY], [lantern, topY]], sides, EDGE)
@@ -158,11 +158,12 @@ export function buildBlue(polygons: MultiPolygon, style: FacadeStyle, parts: Par
       solid.wall(pane, 0, pane.length, topY, discY, CLADDING, { name: 'lantern', bay: pane.length, from: 0, floor: topY, seed: face })
     }
     solid.lathe(cx, cz, [[lantern - 0.3, discY], [disc - 0.2, discY], [disc, discY + 0.12], [disc, discY + 0.8], [disc - 0.25, discY + 0.9], [dome, discY + 0.92]], sides, EDGE)
-    const cap: [number, number][] = [0, 1, 2, 3, 4].map((step) => {
-      const angle = (step / 4) * (Math.PI / 2)
-      return [dome * Math.cos(angle), discY + 0.92 + 1.75 * Math.sin(angle)]
+    const steps = fine ? 8 : 4
+    const cap = Array.from({ length: steps + 1 }, (_, step): [number, number] => {
+      const angle = (step / steps) * (Math.PI / 2)
+      return [step === steps ? 0 : dome * Math.cos(angle), discY + 0.92 + 1.75 * Math.sin(angle)]
     })
-    solid.lathe(cx, cz, cap, sides, EDGE)
+    solid.lathe(cx, cz, cap, sides, EDGE, true)
     for (const degrees of [0, 120, 240]) {
       const [x, z] = rim(degrees, 3)
       solid.column(x, z, 0.5, 0, baseY, fine ? 16 : 9, EDGE)

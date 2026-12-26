@@ -22,13 +22,14 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 
 | Part | What it does |
 | --- | --- |
-| Facades | Buildings seen in the owner's video have their own builders in `src/world/buildings/` (see [Buildings](#buildings)); `facade.ts` keeps a generic look for any footprint without one. Data: `data/appearance.json` ([`APPEARANCE.md`](APPEARANCE.md)). |
+| Facades | Every footprint has its own builder in `src/world/buildings/` (see [Buildings](#buildings)). Data: `data/appearance.json` ([`APPEARANCE.md`](APPEARANCE.md)). |
+| Materials | `src/world/materials/`: one shared set of surfaces (plaster, concrete, roof, metal, stone, tile, paint, steel, soil, leaf, water, wood), all drawn by code. See [Materials](#materials). |
 | Scenery | Lamps, gates and wetland from `data/generated/site-details.json`, built by `scripts/generate-site-details.mjs`. |
 | Planting | `src/world/Vegetation.tsx`: site trees and shrubs, further trees from a fixed seed (`foliage.ts`), woods outside. Each has a cheap distant form; those near the walker or a close orbit view are swapped for trunks with limbs and leaf-card crowns, with flowering bushes and grass tufts. |
-| Streets | `src/world/Streets.tsx`: dashed centre line, raised yellow and black kerbs, a compound wall along the boundary with closed grille gates where roads meet it, benches and bins (`furniture.ts`, solid in walk mode). |
+| Streets | `src/world/Streets.tsx`: dashed centre line, raised yellow and black kerbs, a compound wall along the boundary with closed grille gates where roads meet it, benches and bins (`furniture.ts`, solid in walk mode). Their shapes and those of the lamps and wall are in `streetGeometry.ts`, with a lighter set for low detail. |
 | People | `src/world/people.ts`: one original rounded character with colour, hair and clothing variants (`personLook(index)`), posed in the vertex shader (walking, standing, sitting, riding, pedalling), so each level of detail is one draw call: about 1,700 triangles for the player, 300 for people nearby, 44 for distant ones. |
 | Surroundings | Unlabelled, non-selectable OpenStreetMap buildings, roads, water, wetland (painted as reeds, weed and pools), green areas and railway from `data/generated/surroundings.json`, fading into the sky at the edge of the extract. |
-| Ground and roofs | A procedural patchwork texture, grain, and canvas-drawn grass and asphalt detail (`src/world/ground.ts`, `textures.ts`), rooftop units and water tanks. |
+| Ground | A procedural patchwork texture, grain, and canvas-drawn grass and asphalt detail (`src/world/ground.ts`, `textures.ts`). |
 | Lighting | Neutral daylight, sunset and night (`day`, `dusk`, `night` in code), all set in `src/world/skyPresets.ts`. `Sky.tsx` draws haze, blue, drifting clouds, stars and a faint line of far towers in one call (the towers are illustrative: the campus video shows some on the horizon, their number and places are invented); the surroundings fade into its horizon colour. Neutral tone mapping keeps paint colours as given. Lit windows and lamp glow at night, without a light per lamp. On high detail the sun shadow covers the whole campus from afar and narrows to 80 m around the viewer up close; low detail uses soft contact shade. |
 | Walk mode | Original rounded student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. Walking starts in front of the selected building, otherwise near the viewed spot. Trees that would block the camera are hidden. Benches, bins and trunks are solid; bushes, kerbs and grass are not. The boundary stops the walker at the wall and its gates. |
 | Driving | `src/world/life/`: original car, college bus, auto-rickshaw, motorbike and bicycle. The bus and auto follow the campus video; the name on the bus is painted by the app. Physics from `src/sim/vehicle.ts`, keyboard and touch input, chase camera that avoids walls, brake lamps and a headlight patch after dark. The brake stops and holds; reverse needs a new press. A vehicle stays where it is left, is solid to the walker and brakes rather than drive into a person. |
@@ -38,11 +39,11 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 
 ## Buildings
 
-`facadeFor(building, fine)` in `src/world/facade.ts` returns one mesh per building plus its finials, signs and walk-mode obstacles. `fine` is on for high detail and only adds roundness.
+`facadeFor(building, detail)` in `src/world/facade.ts` returns one mesh per building plus its finials, signs and walk-mode obstacles. `detail` is `coarse` (low detail), `fine` (high detail) or `near` (high detail, for the buildings around the viewer): it adds roundness, frames and trim, never different openings. `BuildingMassing.tsx` swaps a building to its near form within 95 m (45 m on low detail) and back 15 m further out.
 
 - **Walls** are plain panels. `buildings/facadeMaterial.ts` draws the openings in the fragment shader from the library in `buildings/openings.ts`: it follows the view line through the wall, so arches and windows are real recesses with jambs, ledges, a corridor with doors behind, their own sun patches and lamp light after dark. An opening costs no triangles, and the pattern is filtered by pixel size, so distant walls do not flicker.
-- **`buildings/solid.ts`** collects panels, boxes, gables and columns. Each vertex carries its place on the wall, the bay width and the opening's number, plus how weathered the surface is.
-- **`buildings/plain.ts`** builds the hostel (1), the arched hall (18), the block behind the University Building (19) and the small house with the domed kiosk (21). `facade.ts` keeps its generic look only for a footprint without a look of its own.
+- **`buildings/solid.ts`** collects panels, boxes, gables and columns. Each vertex carries its place on the wall, the bay width and the opening's number, plus its material and how weathered it is. **`buildings/finial.ts`** is the roof turret, in three levels of detail.
+- **`buildings/plain.ts`** builds the hostel (1), the arched hall (18), the block behind the University Building (19) and the small house with the domed kiosk (21). A footprint without a look of its own would become a plain box.
 - **`buildings/arcade.ts`** builds the teaching blocks from `arcade` in the data: runs of bays listed left to right as seen from outside, towers one level taller and as deep as the block, gables, porch, end walls. The backs are drawn like the one back that the video shows (building 15, east side). `stepAfter` splits a front with a step in it into two blocks (building 6), `sheds` are the white rooms on the roofs of 12 and 16, `porch.board` colours a sign board, and `stripes` paints an end wall in upright bands.
 - **`buildings/blue.ts`** builds the Blue Building (8), measured in the frame at 69.5 s: glass wall, arched end frames, round tower, open ground floor. Its other three sides are not seen in the video and are a guess. `model` in the data picks such a builder.
 - **`buildings/university.ts`** builds the University Building (20): the east front measured at 24.6 s, the courtyard as seen at 26.6 s. Its outer south and west sides are not seen and repeat the north side.
@@ -50,6 +51,18 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 - `topM` in the data is the top of the highest part. It places the label and frames the camera.
 
 To compare with a frame of the video, render the model from the same place and look at both side by side.
+
+## Materials
+
+Buildings, landmarks, the compound wall, benches, bins, lamps and finials share one set of surfaces, so concrete looks like the same concrete everywhere.
+
+- `kinds.ts` lists the surfaces: size of the pattern in metres, relief, sheen, how far the colour varies, and how it weathers. A part's `Finish` is its colour, its surface and its wear.
+- `surfaceMaps.ts` draws the patterns and the broad noise for stains on the graphics card once at start (one texture array). No image is downloaded.
+- `patch.ts` adds our code to three's own materials at named places, with the uniforms they all share.
+- `surfaceShader.ts` turns the patterns into relief, sheen, soft bevelled edges, drips below ledges and dirt near the ground. The pattern is placed in world metres and taken at two scales, so it neither slides nor visibly repeats.
+- `surfaceMesh.ts` is the base of all shape builders (`Solid`, `Mesher`). A vertex takes 32 bytes: place, direction, colour with its material code, and its place on the panel, which is what the bevel and the weathering are measured from.
+
+Wear is a visual estimate: grey drips, stained parapets and dirt near the ground are what the owner's photos show in general; no single stain is surveyed.
 
 ## Coordinates and layers
 
@@ -66,7 +79,7 @@ Full list: [`DATA-PROVENANCE.md`](DATA-PROVENANCE.md).
 - **Mapped**: boundary, footprints and courtyards, roads, footways, park, grass and track outlines, two gates, wetland, and the surrounding footprints, roads, water, green areas and railway.
 - **Owner-supplied**: building numbers, available names, supplied floor counts.
 - **Photo-guided**: the look of buildings 13 and 20 (building 20 is an assumption about which block the photos show).
-- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, flowers, grass tufts, lamps, kerbs, road markings, the compound wall and gate grilles, benches, bins, doors, sunshades, stair heads, paving, field patchwork, rooftop units and tanks, vehicles, parking spots, traffic and people, heights of surrounding buildings (a uniform 5 m), floor heights, widths and colours.
+- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, flowers, grass tufts, lamps, kerbs, road markings, the compound wall and gate grilles, benches, bins, doors, sunshades, stair heads, paving, field patchwork, surface patterns and weathering, vehicles, parking spots, traffic and people, heights of surrounding buildings (a uniform 5 m), floor heights, widths and colours.
 
 ## Current limits
 

@@ -9,15 +9,17 @@ import { landmarks } from '../../data/landmarks'
 import * as THREE from 'three'
 import { clump } from '../foliage'
 import { blendedGround, plot, type Plot } from './ground-frame'
+import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
 
 const LINE = '#f1f2ec'
-const STEEL = '#55595e'
-const WHITE_STEEL = '#eef0ee'
-const ROOF = '#d5d9da'
-const ROOF_EDGE = '#a9aeb1'
-const PANEL = '#e9eae4'
-const NET_FRAME = '#2f7fd6'
+const TAPE: Finish = { color: LINE, surface: 'paint' }
+const STEEL: Finish = { color: '#55595e', surface: 'paint', wear: 0.4 }
+const WHITE_STEEL: Finish = { color: '#eef0ee', surface: 'paint', wear: 0.2 }
+const ROOF: Finish = { color: '#cdd2d4', surface: 'metal', wear: 0.6 }
+const ROOF_EDGE: Finish = { color: '#a9aeb1', surface: 'metal', wear: 0.4 }
+const PANEL: Finish = { color: '#e9eae4', surface: 'metal', wear: 0.6 }
+const NET_FRAME: Finish = { color: '#2f7fd6', surface: 'paint', wear: 0.3 }
 /** The floors under the practice nets: a pinkish mat in the western cage, blue-green in the eastern. */
 const NET_FLOORS: Record<string, string> = { 'net-floor-1': '#c4958a', 'net-floor-2': '#2d7f7a' }
 const RUST = new THREE.Color('#8e5a34')
@@ -96,9 +98,9 @@ function courts(solid: Mesher, ground: Mesher, net: Mesher) {
   if (!south) return
   outline(ground, south, 4.5, 9)
   const [from, to] = [south.at(-4.9, 0), south.at(4.9, 0)]
-  for (const [x, z] of [from, to]) solid.cylinder(x, z, 0, 2.55, 0.07, 0.06, 6, STEEL)
+  for (const [x, z] of [from, to]) solid.cylinder(x, z, 0, 2.55, 0.07, 0.06, 8, STEEL)
   netting(net, from, to, 1.45, 2.4, 0.16, '#e8e8e2')
-  solid.bar([from[0], 2.43, from[1]], [to[0], 2.43, to[1]], 0.07, LINE)
+  solid.bar([from[0], 2.43, from[1]], [to[0], 2.43, to[1]], 0.07, TAPE)
 }
 
 /** One upright net panel from a to b; `cell` is the mesh size the texture repeats at. */
@@ -159,7 +161,7 @@ function shelter(item: LandmarkStructure, solid: Mesher) {
       [half + 0.2, high - 0.34, -end - 0.2],
       [-half - 0.2, high - 0.34, -end - 0.2],
     ]
-    solid.face(roof[0], roof[1], roof[2], roof[3], [0, 1, 0], ROOF)
+    solid.face(roof[0], roof[1], roof[2], roof[3], [0, 1, 0], ROOF, [1, 1, 1, 1])
     const under = roof.map(([x, y, z]): Point => [x, y - 0.1, z])
     solid.face(under[0], under[1], under[2], under[3], [0, -1, 0], ROOF_EDGE)
     roof.forEach((corner, i) => {

@@ -16,6 +16,8 @@ The suite always starts its own preview server and fails if the port is taken. S
 
 `pnpm test` runs the data check, data tests, build and Playwright suite together.
 
+Pictures for the realism programme come from ten fixed viewpoints: `pnpm qa:audit` (see [`REALISM.md`](REALISM.md)). `pnpm qa:bench` measures frame time and memory.
+
 ## Full suite, 2026-12-25 (name labels, dock and walk start)
 
 Specs `tests/e2e/phase1..5.spec.ts`, captures in `reports/visual-qa/phase-1..5/`. 30 of 37 tests pass. The 7 failures are open interface defects:

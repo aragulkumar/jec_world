@@ -1,6 +1,6 @@
 /** Extruded block capitals for the two name signs. Only the letters of JEPPIAAR are drawn. */
 import * as THREE from 'three'
-import type { Flat, Mesher } from './mesher'
+import type { Flat, Look, Mesher } from './mesher'
 
 interface Glyph {
   width: number
@@ -56,18 +56,29 @@ const points = (ring: Flat[], width: number, height: number) => ring.map(([x, y]
 export function addLettering(
   mesher: Mesher,
   text: string,
-  { widthM, heightM, depthM, foot, back, color }: { widthM: number; heightM: number; depthM: number; foot: number; back: number; color: string },
+  { widthM, heightM, depthM, foot, back, look, bevel }: { widthM: number; heightM: number; depthM: number; foot: number; back: number; look: Look; bevel: boolean },
 ) {
   const glyphs = [...text].flatMap((character) => (GLYPHS[character] ? [GLYPHS[character]] : []))
   if (!glyphs.length) return
   const ink = glyphs.reduce((sum, glyph) => sum + glyph.width, 0) * heightM
   const gap = glyphs.length > 1 ? Math.max(0.08 * heightM, (widthM - ink) / (glyphs.length - 1)) : 0
   let left = -(ink + gap * (glyphs.length - 1)) / 2
+  // A narrow chamfer round the front catches the light, as on folded sheet metal.
+  const edge = bevel ? Math.min(0.03, heightM * 0.02) : 0
   for (const glyph of glyphs) {
     const shape = new THREE.Shape(points(glyph.outline, heightM, heightM))
     if (glyph.hole) shape.holes.push(new THREE.Path(points(glyph.hole, heightM, heightM)))
-    const geometry = new THREE.ExtrudeGeometry(shape, { depth: depthM, bevelEnabled: false, steps: 1, curveSegments: 1 })
-    mesher.add(geometry, left, foot, back, color)
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth: depthM - edge * 2,
+      bevelEnabled: bevel,
+      bevelThickness: edge,
+      bevelSize: edge,
+      bevelOffset: -edge,
+      bevelSegments: 1,
+      steps: 1,
+      curveSegments: 1,
+    })
+    mesher.add(geometry, left, foot, back + edge, look)
     geometry.dispose()
     left += glyph.width * heightM + gap
   }

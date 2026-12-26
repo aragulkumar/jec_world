@@ -11,7 +11,9 @@ import { flatGeometry } from './geometry'
 import { Instances } from './Instances'
 import { onLandmark } from './landmarks/keepout'
 import { isPlazaLamp } from './landmarks/plaza'
+import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
+import { lampHeadGeometry, lampPostGeometry } from './streetGeometry'
 import { Streets } from './Streets'
 import { Vegetation } from './Vegetation'
 
@@ -31,7 +33,7 @@ function glowTexture(): THREE.CanvasTexture {
 }
 
 /** Lamps glow with sprites and ground pools after dark; there are no per-lamp lights. */
-function Lamps({ campus, lighting }: { campus: CampusData; lighting: Lighting }) {
+function Lamps({ campus, lighting, quality }: { campus: CampusData; lighting: Lighting; quality: Quality }) {
   const resources = useDisposable(
     useMemo(() => {
       const map = glowTexture()
@@ -47,15 +49,15 @@ function Lamps({ campus, lighting }: { campus: CampusData; lighting: Lighting })
       return {
         map,
         points,
-        post: new THREE.CylinderGeometry(0.09, 0.13, LAMP_HEIGHT_M, 5, 1, true).translate(0, LAMP_HEIGHT_M / 2, 0),
-        head: new THREE.BoxGeometry(0.55, 0.35, 0.55).translate(0, LAMP_HEIGHT_M, 0),
+        post: lampPostGeometry(LAMP_HEIGHT_M, quality === 'high'),
+        head: lampHeadGeometry(LAMP_HEIGHT_M, quality === 'high'),
         pool: new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2),
-        metal: new THREE.MeshStandardMaterial({ color: '#3d4a4f', roughness: 0.7 }),
-        lens: new THREE.MeshStandardMaterial({ color: '#e8e4d4', roughness: 0.6 }),
+        metal: surfaceMaterial({ vertexColors: true }, { panel: true }),
+        lens: surfaceMaterial({ vertexColors: true, emissive: '#000000' }, { panel: true, glows: true }),
         halo: new THREE.PointsMaterial({ ...additive, size: 9, sizeAttenuation: true }),
         light: new THREE.MeshBasicMaterial({ ...additive, opacity: 0.55 }),
       }
-    }, []),
+    }, [quality]),
   )
   const items = useMemo(
     () => ({
@@ -183,7 +185,7 @@ export function Scenery({ campus, buildings, lighting, quality }: SceneryProps) 
       <Forecourt campus={campus} buildings={buildings} />
       <Vegetation campus={campus} buildings={buildings} quality={quality} />
       <Streets campus={campus} buildings={buildings} quality={quality} />
-      <Lamps campus={campus} lighting={lighting} />
+      <Lamps campus={campus} lighting={lighting} quality={quality} />
     </>
   )
 }

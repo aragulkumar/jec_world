@@ -1,6 +1,22 @@
 # Status
 
-Updated: 2026-12-25
+Updated: 2026-12-26
+
+## Realism programme (local, branch `feature/next-update`, not pushed)
+
+The owner's directive of 2026-12-26: make the campus as close to a real place as a browser allows, in phases without a stop between them. What each phase changed, measured and left open is in [`REALISM.md`](REALISM.md).
+
+| Phase | State |
+| --- | --- |
+| 1 Buildings, landmarks, street furniture | Done. 90 of 90 data tests and 73 of 73 browser tests passed; the walking test timed out once while three test lanes shared the machine and passed alone. |
+| 2 Light and shadows | In progress |
+| 3 Vegetation | Not started |
+| 4 People | Not started |
+| 5 Vehicles | Not started |
+| 6 Ground and roads | Not started |
+| 7 Sky and atmosphere | Not started |
+| 8 Performance | Not started |
+| 9 Visual QA, 10 final pass, 11 profiling | Not started |
 
 ## Current state, 2026-12-25
 

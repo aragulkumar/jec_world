@@ -16,11 +16,11 @@ import { buildSports } from './sports'
 export function buildLandmarks(campus: CampusData, detail: boolean) {
   const solid = new Mesher()
   const glow = new Mesher()
-  const ground = new Mesher()
-  const water = new Mesher({ motion: true })
-  const cloth = new Mesher({ motion: true })
-  const net = new Mesher({ uv: true })
   const kerbs = new Mesher({ uv: true })
+  const ground = new Mesher({ bare: true })
+  const water = new Mesher({ motion: true, bare: true })
+  const cloth = new Mesher({ motion: true, bare: true })
+  const net = new Mesher({ uv: true, bare: true })
   buildPlaza(campus, solid, ground, glow)
   buildSports(solid, ground, net, detail)
   buildCourtyard(solid, ground, net, glow)
@@ -31,7 +31,7 @@ export function buildLandmarks(campus: CampusData, detail: boolean) {
     else if (item.kind === 'channel') buildChannel(item, solid, water, detail)
     else if (item.kind === 'obelisk') buildObelisk(item, solid, detail)
     else if (item.kind === 'platform') buildPlatform(item, solid)
-    else if (item.kind === 'letters') buildLetterSign(item, glow, floorUnder(landmarks.structures, item.x, item.z))
+    else if (item.kind === 'letters') buildLetterSign(item, glow, floorUnder(landmarks.structures, item.x, item.z), detail)
     else if (item.kind === 'flagpole') buildFlag(item, solid, cloth, floorUnder(landmarks.structures, item.x, item.z), detail)
   }
   return {

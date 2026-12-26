@@ -52,12 +52,7 @@ export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality:
       <color attach="background" args={[preset.horizon]} />
       <Sky lighting={lighting} />
       <hemisphereLight args={[preset.hemiSky, preset.hemiGround, preset.hemi]} />
-      {/* Soft fill from the opposite side so shaded white facades still read as white. */}
-      <directionalLight
-        position={[-preset.sunPosition[0], preset.sunPosition[1] * 0.6, -preset.sunPosition[2]]}
-        intensity={preset.sunIntensity * preset.fill}
-        color={preset.hemiSky}
-      />
+      {/* The sun comes first: the walls read it at index 0. */}
       <directionalLight
         ref={sun}
         castShadow={quality === 'high'}
@@ -69,6 +64,12 @@ export function Atmosphere({ lighting, quality }: { lighting: Lighting; quality:
         shadow-camera-near={20}
         shadow-camera-far={2400}
         shadow-bias={-0.0004}
+      />
+      {/* Soft fill from the opposite side so shaded white facades still read as white. */}
+      <directionalLight
+        position={[-preset.sunPosition[0], preset.sunPosition[1] * 0.6, -preset.sunPosition[2]]}
+        intensity={preset.sunIntensity * preset.fill}
+        color={preset.hemiSky}
       />
     </>
   )

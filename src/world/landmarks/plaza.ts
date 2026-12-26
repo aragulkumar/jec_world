@@ -6,16 +6,21 @@
 import type { CampusData, Vec2 } from '../../data/campus'
 import { landmarks, planters } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
-import type { Mesher } from './mesher'
+import type { Finish } from '../materials/kinds'
+import type { Mesher, Point } from './mesher'
 import { grown, ringDistance } from './replaced'
 
-const KERB = '#3c3a40'
-const KERB_CAP = '#605c63'
-const PLANTER = '#4a474d'
-const WALK_KERB = '#b4b1a9'
-const SOIL = '#6b5037'
-const LAMP_METAL = '#3d4a4f'
-const LENS = '#e9e2c8'
+/** Grey, rain-stained walls with a paler coping (k_011.5, k_063.5). */
+const KERB: Finish = { color: '#75726d', surface: 'concrete', wear: 0.6 }
+const KERB_CAP: Finish = { color: '#a09d96', surface: 'concrete', wear: 0.5 }
+/** Pale boxes with a broad rim, the soil a hand below it (k_011.5). */
+const PLANTER: Finish = { color: '#aeaba4', surface: 'concrete', wear: 0.5 }
+const WALK_KERB: Finish = { color: '#b4b1a9', surface: 'concrete', wear: 0.4 }
+const SOIL: Finish = { color: '#5f4833', surface: 'soil' }
+const LAMP_METAL: Finish = { color: '#3d4a4f', surface: 'paint', wear: 0.2 }
+const LENS: Finish = { color: '#e9e2c8', surface: 'tile' }
+
+const PLANTER_M = { half: 0.75, rim: 0.13, height: 0.44, drop: 0.09 }
 
 const KERB_HEIGHT_M = 0.55
 const KERB_WIDTH_M = 0.36
@@ -75,6 +80,21 @@ function kerb(solid: Mesher, [a, b]: [Vec2, Vec2]) {
   solid.prism(corners(KERB_WIDTH_M / 2 + 0.05, 0.17), KERB_HEIGHT_M - 0.1, KERB_HEIGHT_M, KERB_CAP)
 }
 
+/** A square box with a rim round its soil, in the current frame. */
+function planter(solid: Mesher) {
+  const { half, rim, height, drop } = PLANTER_M
+  const inner = half - rim
+  const soil = height - drop
+  for (const [nx, nz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+    /** Corner of the side facing (nx, nz): `side` -1 or 1 along it. */
+    const at = (reach: number, y: number, side: number): Point => [nx * reach + nz * reach * side, y, nz * reach - nx * reach * side]
+    solid.face(at(half, 0, -1), at(half, 0, 1), at(half, height, 1), at(half, height, -1), [nx, 0, nz], PLANTER, [-1, 1, 1, 1])
+    solid.face(at(half, height, -1), at(half, height, 1), at(inner, height, 1), at(inner, height, -1), [0, 1, 0], PLANTER, [1, 0, 1, 0])
+    solid.face(at(inner, soil, -1), at(inner, soil, 1), at(inner, height, 1), at(inner, height, -1), [-nx, 0, -nz], PLANTER, [-1, -1, 1, -1])
+  }
+  solid.quad([-inner, soil, inner], [inner, soil, inner], [inner, soil, -inner], [-inner, soil, -inner], SOIL, undefined, [-1, -1, -1, -1])
+}
+
 /** Lamps standing beside the plaza, which get two arms instead of the plain head. */
 export function isPlazaLamp(campus: CampusData, lamp: { x: number; z: number }): boolean {
   return plazaRings(campus).some((ring) => ringDistance([lamp.x, lamp.z], ring) < 9)
@@ -107,8 +127,7 @@ export function buildPlaza(campus: CampusData, solid: Mesher, ground: Mesher, gl
   const heading = plazaHeading()
   for (const [x, z] of planters) {
     solid.at(x, z, heading, () => {
-      solid.box(-0.75, 0.75, 0, 0.42, -0.75, 0.75, PLANTER)
-      solid.quad([-0.6, 0.43, 0.6], [0.6, 0.43, 0.6], [0.6, 0.43, -0.6], [-0.6, 0.43, -0.6], SOIL)
+      planter(solid)
     })
   }
   for (const lamp of siteDetails.lamps) {
