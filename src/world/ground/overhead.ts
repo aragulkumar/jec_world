@@ -10,6 +10,8 @@ import { groundUniforms } from './groundShader'
 export const GROUND_LAYER = 3
 /** The picture takes in what lies between the lowest and the highest ground. */
 const [LOW_M, HIGH_M] = [-0.5, 1.5]
+/** Height of the lids that keep grass out of buildings and water; no ground lies as high. */
+export const LID_M = 1.2
 
 export const overheadUniforms = {
   groundSeen: { value: null as THREE.Texture | null },

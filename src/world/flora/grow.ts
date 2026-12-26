@@ -49,13 +49,15 @@ export class Sprout {
   }
 
   /** A round limb along points with their radii; `root` is how far roots swell out of the round, as a share. */
-  tube(line: { p: V; r: number; sway?: number; root?: number }[], sides: number, look: Vertex) {
+  tube(line: { p: V; r: number; sway?: number; root?: number; open?: number }[], sides: number, look: Vertex) {
     const ring: number[][] = []
     let far = 0
     const around = line[0].r * Math.PI * 2
+    // Bark runs half way round and back again, so that it meets itself on the far side.
+    const barkAt = (k: number) => (sides % 2 ? k : Math.min(k, sides - k))
     // One frame carried along the limb keeps it from twisting.
     let side = v(1, 0, 0)
-    line.forEach(({ p, r, sway, root = 0 }, row) => {
+    line.forEach(({ p, r, sway, root = 0, open = look.open }, row) => {
       const along = line[Math.min(line.length - 1, row + 1)].p.clone().sub(line[Math.max(0, row - 1)].p).normalize()
       side = side.clone().addScaledVector(along, -side.dot(along))
       if (side.lengthSq() < 1e-6) side = v(0, 0, 1).addScaledVector(along, -along.z)
@@ -67,7 +69,7 @@ export class Sprout {
           const a = (k / sides) * Math.PI * 2
           const out = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(other, Math.sin(a))
           const swell = root ? 1 + root * (Math.cos(a * 3 + 1) * 0.6 + Math.cos(a * 5 + 4) * 0.4) : 1
-          return this.vertex(p.clone().addScaledVector(out, r * swell), out, ((k / sides) * around) / BARK_RANGE_M, far / BARK_RANGE_M, { ...look, sway: sway ?? look.sway })
+          return this.vertex(p.clone().addScaledVector(out, r * swell), out, ((barkAt(k) / sides) * around) / BARK_RANGE_M, far / BARK_RANGE_M, { ...look, open, sway: sway ?? look.sway })
         }),
       )
       if (!row) return
@@ -150,7 +152,7 @@ function growTree(kind: TreeKind, random: () => number, fine: boolean): Sprout {
     const bark = { part: PART.bark, open: 0.8, sway: 0, phase: 0 }
     const lean = v((random() - 0.5) * trunk.lean, 0, (random() - 0.5) * trunk.lean)
     const fork = v(lean.x, trunk.fork, lean.z)
-    const sides = fine ? 11 : 8
+    const sides = fine ? 12 : 8
     const mid = v(lean.x * 0.25 + (random() - 0.5) * 0.08, trunk.fork * 0.5, lean.z * 0.25 + (random() - 0.5) * 0.08)
     sprout.tube(
       [
@@ -158,9 +160,10 @@ function growTree(kind: TreeKind, random: () => number, fine: boolean): Sprout {
         { p: v(lean.x * 0.02, trunk.r * 0.7, lean.z * 0.02), r: trunk.r * 1.45, root: 0.24 },
         { p: v(lean.x * 0.05, trunk.r * 2.4, lean.z * 0.05), r: trunk.r * 1.12, root: 0.09 },
         { p: mid, r: trunk.r, sway: 0.03 },
-        { p: fork, r: trunk.r * 0.92, sway: swayAt(fork) },
-        // Drawn in above the fork, so that no rim shows between the limbs.
-        { p: fork.clone().addScaledVector(UP, trunk.r * 2.2), r: trunk.r * 0.3, sway: swayAt(fork) },
+        { p: fork.clone().addScaledVector(UP, -trunk.r * 0.9), r: trunk.r * 0.97, sway: swayAt(fork) },
+        // Rounded off above the fork, so that no rim shows between the limbs.
+        { p: fork.clone().addScaledVector(UP, trunk.r * 0.5), r: trunk.r * 0.84, sway: swayAt(fork) },
+        { p: fork.clone().addScaledVector(UP, trunk.r * 1.9), r: trunk.r * 0.3, sway: swayAt(fork) },
       ],
       sides,
       bark,
@@ -175,7 +178,8 @@ function growTree(kind: TreeKind, random: () => number, fine: boolean): Sprout {
       const start = mean.clone().sub(fork).setY(Math.max(0.5, mean.y - fork.y) * 1.5).normalize()
       const r = trunk.r * mix(0.5, 0.64, random())
       const line = bow(fork.clone().addScaledVector(UP, -trunk.r * 0.6), end, start, 3)
-      sprout.tube(line.map((p, k) => ({ p, r: r * mix(1, 0.62, k / 3), sway: swayAt(p) })), fine ? 6 : 5, { ...bark, open: 0.62 })
+      // Thick where it leaves the trunk: one grows out of the other.
+      sprout.tube(line.map((p, k) => ({ p, r: r * [1.38, 0.96, 0.78, 0.62][k], sway: swayAt(p), open: mix(0.76, 0.52, k / 3) })), fine ? 6 : 5, bark)
       group.forEach((mass) => {
         const out = mass.centre.clone().sub(end)
         const path = bow(end, mass.centre, out.clone().normalize().add(UP.clone().multiplyScalar(0.35)).normalize(), 2)

@@ -47,19 +47,22 @@ async function shoot(page, { position, target, fov = 50, light = 'day', quality 
 }
 
 /** Puts both pictures beside each other under one line of text and measures how far they are apart. */
-async function join2(page, pictures, captions, phone) {
+async function join2(page, pictures, captions, phone, crop) {
   return page.evaluate(
-    async ({ sources, captions, half }) => {
+    async ({ sources, captions, half, crop }) => {
       const images = await Promise.all(sources.map(async (data) => createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())))
-      const [width, height] = [half, Math.round((half * images[0].height) / images[0].width)]
+      const [left, top, wide, tall] = crop ?? [0, 0, images[0].width, images[0].height]
+      const [width, height] = [half, Math.round((half * tall) / wide)]
       const [bar, gap] = [30, 4]
       const sheet = new OffscreenCanvas(width * 2 + gap, height + bar)
       const context = sheet.getContext('2d')
       context.fillStyle = '#fff'
       context.fillRect(0, 0, sheet.width, sheet.height)
+      // What is enlarged shows its pixels as they are.
+      context.imageSmoothingEnabled = wide >= half
       context.imageSmoothingQuality = 'high'
       const pixels = images.map((image, index) => {
-        context.drawImage(image, index * (width + gap), bar, width, height)
+        context.drawImage(image, left, top, wide, tall, index * (width + gap), bar, width, height)
         context.fillStyle = '#111'
         context.font = `600 ${half < 700 ? 13 : 16}px sans-serif`
         context.fillText(captions[index], index * (width + gap) + 8, 21, width - 16)
@@ -90,7 +93,7 @@ async function join2(page, pictures, captions, phone) {
       for (let at = 0; at < bytes.length; at += 32768) text += String.fromCharCode(...bytes.subarray(at, at + 32768))
       return { data: btoa(text), mean: (sum / count / 765) * 100, changed: (changed / count) * 100, specks }
     },
-    { sources: pictures.map((picture) => picture.toString('base64')), captions, half: phone ? 390 : 960 },
+    { sources: pictures.map((picture) => picture.toString('base64')), captions, half: phone ? 390 : 960, crop },
   )
 }
 
@@ -109,8 +112,9 @@ async function run(gpu, folder) {
     const both = await Promise.all(servers.map(({ url }) => open(browser, url, phone)))
     for (const view of list) {
       const shots = await Promise.all(both.map((page) => shoot(page, view)))
-      const how = [phone ? 'phone' : 'desktop', view.light ?? 'day', view.quality ?? (phone ? 'low' : 'high')].join(', ')
-      const { data, mean, changed, specks } = await join2(both[1], shots.map(({ picture }) => picture), [`Before: ${was}`, `After: ${now}  (${how})`], phone)
+      const enlarged = view.crop && (phone ? 390 : 960) / view.crop[2]
+      const how = [phone ? 'phone' : 'desktop', view.light ?? 'day', view.quality ?? (phone ? 'low' : 'high'), ...(enlarged > 1 ? [`enlarged ${enlarged.toFixed(1)}x`] : [])].join(', ')
+      const { data, mean, changed, specks } = await join2(both[1], shots.map(({ picture }) => picture), [`Before: ${was}`, `After: ${now}  (${how})`], phone, view.crop)
       const file = `${view.name}.jpg`
       writeFileSync(join(folder, file), Buffer.from(data, 'base64'))
       const [a, b] = shots

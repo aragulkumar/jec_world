@@ -14,7 +14,9 @@ const GROUT: Finish = { color: '#a6a299', surface: 'concrete', wear: 0.5 }
 const SIDE: Finish = { color: '#c9c5bb', surface: 'concrete', wear: 0.4 }
 const SOIL: Finish = { color: '#5f4833', surface: 'soil' }
 const WATER: Finish = { color: '#3f6d7e', surface: 'water' }
-const SPRAY = '#e4f4fa'
+const SPRAY = '#f2f8fa'
+/** How far the foam reaches round the foot of a jet. */
+const FOAM_M = 0.46
 
 const LOW_END_M = 0.34
 const TROUGH_HALF_M = 0.7
@@ -82,12 +84,11 @@ export function buildChannel(item: LandmarkStructure, solid: Mesher, water: Mesh
     const spacing = detail ? 1.5 : 2.6
     let jet = 0
     for (let z = -end + 1; z < end - 0.6; z += spacing) {
-      const foot = top(z) - 0.22
-      // Phase along the channel, so the jets rise and fall one after another.
-      water.motion = [jet * 0.7, foot, 0]
-      water.lathe(0, z, [[0.09, foot], [0.035, foot + 0.45], [0, foot + 0.72]], 4, SPRAY)
+      // Phase along the channel, so the jets rise and fall one after another. The shader spreads the jet out from its foot.
+      const corner = (which: number, x: number, along: number, over: number) => ({ at: [x, top(along) - 0.22 + over, along] as Point, look: SPRAY, motion: [jet * 0.7, which, 0] as Point })
+      water.blended([0, 1, 2, 3].map((which) => corner(which, 0, z, 0)), up)
+      water.blended([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, along], which) => corner(which + 4, x * FOAM_M, z + along * FOAM_M, 0.012)), up)
       jet += 1
     }
-    water.motion = [0, 0, 0]
   })
 }

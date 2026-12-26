@@ -7,8 +7,8 @@ import { contactShade } from '../textures'
 import type { Plant } from './plants'
 import { SHAPES } from './species'
 
-/** Nothing darkens the marsh under reeds any further. */
-const SHADED = (plant: Plant) => SHAPES[plant.shape].name !== 'reed'
+/** Nothing darkens the marsh under reeds any further. On the campus they stand at open water, which their foot darkens. */
+const SHADED = (plant: Plant) => SHAPES[plant.shape].name !== 'reed' || plant.base === 0
 /** Above the ground, clear of the layers that lie on it. */
 const LIFT_M = 0.03
 

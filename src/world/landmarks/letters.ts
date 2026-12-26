@@ -84,12 +84,12 @@ const points = (ring: Flat[], width: number, height: number) => ring.map(([x, y]
 /**
  * Spreads `text` over `widthM`, centred on local x = 0, with the back of the letters at z = `back`
  * and their feet at y = `foot`. The front faces +Z, so the word reads left to right from the front.
- * Letters without depth are only their front.
+ * Letters without depth are only their front. `flank` is the look of their sides, where it differs.
  */
 export function addLettering(
   mesher: Mesher,
   text: string,
-  { widthM, heightM, depthM, foot, back, look, bevel }: { widthM: number; heightM: number; depthM: number; foot: number; back: number; look: Look; bevel: boolean },
+  { widthM, heightM, depthM, foot, back, look, flank, bevel }: { widthM: number; heightM: number; depthM: number; foot: number; back: number; look: Look; flank?: Look; bevel: boolean },
 ) {
   const glyphs = [...text].flatMap((character) => (GLYPHS[character] ? [GLYPHS[character]] : []))
   if (!glyphs.length) return
@@ -117,7 +117,7 @@ export function addLettering(
             curveSegments: 1,
           })
         : new THREE.ShapeGeometry(shape, 1)
-    mesher.add(geometry, from, foot, back + edge, look)
+    mesher.add(geometry, from, foot, back + edge, look, flank)
     geometry.dispose()
   }
 }

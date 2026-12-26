@@ -14,6 +14,9 @@ import type { Finish } from '../materials/kinds'
 import type { Laying, Mesher, Point } from './mesher'
 import { SURFACE_Y as PLAZA_Y } from './plaza'
 
+/** Width of a thread of netting, as a share of one square. */
+export const THREAD = 3 / 32
+
 const LINE = '#f1f2ec'
 const TAPE: Finish = { color: LINE, surface: 'paint' }
 const STEEL: Finish = { color: '#55595e', surface: 'paint', wear: 0.4 }
@@ -110,14 +113,16 @@ function courts(solid: Mesher, ground: Mesher, net: Mesher) {
   solid.bar([from[0], 2.43, from[1]], [to[0], 2.43, to[1]], 0.07, TAPE)
 }
 
-/** One upright net panel from a to b; `cell` is the mesh size the texture repeats at. */
+/** One upright net panel from a to b, of squares about `cell` metres wide. It ends in a thread on all four sides. */
 export function netting(net: Mesher, a: Vec2, b: Vec2, low: number, high: number, cell: number, color: string) {
-  const u = Math.hypot(b[0] - a[0], b[1] - a[1]) / cell
+  const squares = (metres: number) => Math.max(1, Math.round(metres / cell))
+  const u = squares(Math.hypot(b[0] - a[0], b[1] - a[1])) + THREAD
+  const v = squares(high - low)
   net.quad([a[0], low, a[1]], [b[0], low, b[1]], [b[0], high, b[1]], [a[0], high, a[1]], color, [
-    [0, low / cell],
-    [u, low / cell],
-    [u, high / cell],
-    [0, high / cell],
+    [0, -THREAD],
+    [u, -THREAD],
+    [u, v],
+    [0, v],
   ])
 }
 

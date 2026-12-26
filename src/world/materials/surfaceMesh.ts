@@ -25,7 +25,9 @@ function fromLine(p: Point, a: Point, b: Point): number {
   return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / (Math.hypot(ux, uy, uz) || 1)
 }
 
-const awayFrom = (kind: number, metres: number) => (kind === 0 ? NO_EDGE_M : kind * metres)
+/** Even at an inner corner itself the distance is not quite 0, so that every point tells what kind of edge it is. */
+const INNER_M = 0.002
+const awayFrom = (kind: number, metres: number) => (kind === 0 ? NO_EDGE_M : kind > 0 ? metres : -metres - INNER_M)
 
 const tints = new Map<string, THREE.Color>()
 function tintOf(hex: string): THREE.Color {
@@ -142,14 +144,16 @@ export class SurfaceMesh {
     }
   }
 
-  /** Takes over a ready geometry with its own normals, moved by (dx, dy, dz). */
-  protected copy(source: THREE.BufferGeometry, dx: number, dy: number, dz: number, finish: Finish) {
+  /** Takes over a ready geometry with its own normals, moved by (dx, dy, dz). `flank` is for the sides of an extruded shape, its second group. */
+  protected copy(source: THREE.BufferGeometry, dx: number, dy: number, dz: number, finish: Finish, flank = finish) {
+    const sides = source.groups.find(({ materialIndex }) => materialIndex === 1)
     const position = source.getAttribute('position')
     const normal = source.getAttribute('normal')
     const first = this.vertices
     for (let index = 0; index < position.count; index += 1) {
       const at: Point = [position.getX(index) + dx, position.getY(index) + dy, position.getZ(index) + dz]
-      this.vertex(at, [normal.getX(index), normal.getY(index), normal.getZ(index)], finish, NO_EDGES)
+      const aside = sides && index >= sides.start && index < sides.start + sides.count
+      this.vertex(at, [normal.getX(index), normal.getY(index), normal.getZ(index)], aside ? flank : finish, NO_EDGES)
     }
     const order = source.index
     for (let index = 0; index < (order?.count ?? position.count); index += 1) this.indices.push(first + (order?.getX(index) ?? index))

@@ -9,6 +9,8 @@ import type { Mesher } from './mesher'
 const STONE: Finish = { color: '#4d5154', surface: 'stone', wear: 0.5 }
 const TREAD: Finish = { color: '#74797b', surface: 'stone', wear: 0.45 }
 const RED: Finish = { color: '#c4291c', surface: 'paint', wear: 0.2 }
+/** The sides of lit letters. They shine less than the front, or the word would be one red block seen from beside. */
+const RED_SIDE: Finish = { color: '#5a1410', surface: 'paint', wear: 0.2 }
 const PLINTH: Finish = { color: '#6a6b68', surface: 'stone', wear: 0.6 }
 
 /** Height of the platform under a point, or the ground. */
@@ -49,6 +51,7 @@ export function buildLetterSign(item: LandmarkStructure, solid: Mesher, glow: Me
       foot: floor + plinth,
       back: -item.depthM / 2,
       look: item.color ? { ...RED, color: item.color } : RED,
+      flank: item.color ? undefined : RED_SIDE,
       bevel: detail && !item.color,
     })
   })

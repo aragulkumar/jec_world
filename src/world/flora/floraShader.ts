@@ -156,6 +156,7 @@ const nearShape = (moving: boolean) => /* glsl */ `
 /** Bark needs no picture of its own: it takes the grain of plaster, drawn out along the limb. */
 const NEAR_COLOR = /* glsl */ `
 vec4 sprayed = texture(leaves, vSpray);
+float barkPixel = fwidth(vSpray.y) * ${BARK_RANGE_M.toFixed(1)};
 vec3 told = sprayed.rgb / max(sprayed.a, 0.02);
 Detail grain = detailAt(vSpray * ${BARK_RANGE_M.toFixed(1)} * vec2(2.4, 0.42), ${SURFACE.concrete.toFixed(1)}, 0.5);
 bool leafy = vPart.x > 0.5 && vPart.x < 2.5;
@@ -167,11 +168,27 @@ if (leafy) {
 }
 if (diffuseColor.a <= 0.0) discard;
 if (vPart.x < 0.5) {
-  diffuseColor.rgb = shapeBark[int(vShape.x + 0.5)] * clamp(0.35 + 0.65 * grain.tone, 0.2, 1.7);
+  // Fissures run along the limb, between blotches of dry and of mossy bark.
+  vec2 bark_ = vSpray * ${BARK_RANGE_M.toFixed(1)};
+  vec4 blotch = macroAt(bark_ / vec2(2.3, 2.9) + vShape.x * 0.31);
+  // Two sets, each broken off by the other: one alone would look like the grain of a board.
+  float cracks = 0.5 * (macroAt(bark_ / vec2(0.55, 0.9) + blotch.yx * 0.1).z + macroAt(bark_ / vec2(0.37, 0.52) + 0.43).y);
+  diffuseColor.rgb = shapeBark[int(vShape.x + 0.5)] * clamp(0.3 + 0.7 * grain.tone, 0.2, 1.7) * mix(0.66, 1.08, smoothstep(0.32, 0.56, cracks)) * (0.68 + 0.64 * blotch.x);
+  diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1)) * vec3(1.08, 1.1, 0.92), 0.5 * smoothstep(0.45, 0.8, blotch.y));
+  if (vPart.y > 0.87) {
+    // Palms have no such bark: every frond that fell has left a ring.
+    float ring = abs(fract(bark_.y * 6.5 + (blotch.x - 0.5) * 0.5) - 0.5) * 2.0;
+    float scar = mix(smoothstep(0.98, 0.72, ring), 0.82, smoothstep(0.03, 0.08, barkPixel));
+    diffuseColor.rgb = shapeBark[int(vShape.x + 0.5)] * clamp(0.4 + 0.6 * grain.tone, 0.2, 1.6) * mix(0.58, 1.06, scar) * (0.7 + 0.6 * blotch.y);
+  }
+  // The foot of the trunk lies in shade, and rain throws soil against it.
+  if (vPart.y > 0.77) diffuseColor.rgb *= mix(0.42, 1.0, smoothstep(0.0, 0.38, bark_.y));
 } else if (vPart.x > 2.5) {
   diffuseColor.rgb = vTint * 1.15 * (0.6 + 0.4 * grain.tone);
 } else {
-  diffuseColor.rgb = vPart.x > 1.5 && told.b > 0.88 && vShape.y < ${(BLOOMS.length - 0.5).toFixed(1)} ? bloomColor[int(vShape.y + 0.5)] * told.r * 2.0 : leafColor(vTint, told);
+  diffuseColor.rgb = leafColor(vTint, told);
+  // Where a petal ends on a leaf the picture holds a mean of both.
+  if (vPart.x > 1.5 && vShape.y < ${(BLOOMS.length - 0.5).toFixed(1)}) diffuseColor.rgb = mix(diffuseColor.rgb, bloomColor[int(vShape.y + 0.5)] * told.r * 2.0, smoothstep(0.8, 0.96, told.b));
 }`
 
 const NEAR_NORMAL = /* glsl */ `
@@ -337,7 +354,7 @@ if (seen.a <= 0.0) discard;
 bool leafy = seen.b > 0.26;
 bool petal = seen.b > 0.74;
 // Between two kinds of surface the picture holds values that mean neither.
-float shade_ = leafy ? max(0.3, (petal ? (seen.b - 0.76) / 0.24 : (seen.b - 0.3) / 0.42) * 1.6) : min(1.1, seen.b / 0.22 * 1.6);
+float shade_ = petal ? max(0.55, (seen.b - 0.76) / 0.24 * 1.6) : leafy ? max(0.3, (seen.b - 0.3) / 0.42 * 1.6) : min(1.0, seen.b / 0.22 * 1.45);
 int bloom_ = int(vTint.a * 255.0 + 0.5);
 diffuseColor = vec4((leafy ? (petal && bloom_ < ${BLOOMS.length} ? bloomColor[bloom_] : vTint.rgb) : shapeBark[int(vSize.z + 0.5)]) * shade_, seen.a);`,
     rough: 'roughnessFactor = leafy ? 0.7 : 0.95;',

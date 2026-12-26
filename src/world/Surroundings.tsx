@@ -5,7 +5,7 @@
  */
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import type { Quality } from '../contracts'
 import type { Vec2 } from '../data/campus'
 import { surroundings, type SurroundingRoadClass } from '../data/surroundings'
@@ -18,6 +18,7 @@ import { openEdges, pointInRing } from './ground/outline'
 import { roadPieces } from './ground/roads'
 import { buildShore } from './ground/shore'
 import { GROUND_ORDER } from './GroundLayers'
+import { Highway } from './Highway'
 import { Instances } from './Instances'
 import { Mesher, type Flat } from './landmarks/mesher'
 import { ringDistance } from './landmarks/replaced'
@@ -70,7 +71,7 @@ function outsideGround(boundary: Vec2[]) {
       }
     })
   }
-  for (const { kind, rings } of water) buildShore(mesh, rings[0], Y.water, kind === 'water' ? 'water' : 'marsh')
+  for (const { kind, rings } of water) buildShore(mesh, rings[0], Y.water, Y.green, kind === 'water' ? 'water' : 'marsh')
   for (const { rings } of green) mesh.flat(rings[0], Y.green, FIELD)
   // The campus lies a little higher than the land around it.
   buildBanks(mesh, openEdges([{ ring: boundary, y: 0 }]), () => [[0, 0], [0.9, -0.05], [3.6, OUTSIDE_LEVEL_M - 0.03]])
@@ -177,8 +178,8 @@ const setupOf = ({ x, z, yaw, wide, deep, high }: House): InstanceSetup => ({
 
 /** In this many directions round the campus; those behind the viewer are not drawn. */
 const SECTORS = 6
-/** On phones the far houses are only drawn from higher up than this: from the ground the campus hides them. */
-const SEEN_FROM_M = 24
+/** On phones the far houses rise as the camera does between these heights: from the ground the campus hides them. */
+const SEEN_FROM_M = [16, 34]
 
 /** The houses beyond the map, by the direction they lie in. */
 function countryside(quality: Quality) {
@@ -206,13 +207,17 @@ export function Surroundings({ boundary, quality }: { boundary: Vec2[]; quality:
   const { sectors, blocks } = useMemo(() => countryside(quality), [quality])
   const far = useRef<THREE.Group>(null)
   useFrame(({ camera }) => {
-    if (far.current) far.current.visible = fine || camera.position.y > SEEN_FROM_M
+    if (fine || !far.current) return
+    const up = THREE.MathUtils.smoothstep(camera.position.y, SEEN_FROM_M[0], SEEN_FROM_M[1])
+    far.current.visible = up > 0
+    far.current.scale.y = Math.max(up, 0.01)
   })
 
   return (
     <group name="surroundings">
       <mesh name="context-ground" geometry={resources.ground} material={resources.groundMaterial} receiveShadow renderOrder={GROUND_ORDER + 100} dispose={null} />
       <Instances name="context-buildings" geometry={resources.massing} material={resources.massingMaterial} />
+      <Highway quality={quality} />
       <group name="country" ref={far}>
         {sectors.map((items, index) => (
           <Instances key={index} name={`country-houses-${index}`} items={items} geometry={resources.house} material={resources.massingMaterial} />

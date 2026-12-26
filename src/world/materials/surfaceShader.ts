@@ -18,10 +18,12 @@ export const surfaceUniforms = { surfaceKinds: { value: kindTable() }, uTime: mo
 export const SURFACE_VERTEX_PARS = /* glsl */ `
 attribute vec4 panel;
 varying vec4 vPanel;
+varying float vInner;
 varying vec3 vFacing;`
 
 export const SURFACE_VERTEX_MAIN = /* glsl */ `
 vPanel = panel;
+vInner = dot(vec4(lessThan(panel, vec4(-0.001))), vec4(1.0, 2.0, 4.0, 8.0));
 vFacing = objectNormal;
 #ifdef USE_INSTANCING
   vFacing = mat3(instanceMatrix) * (vFacing / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)));
@@ -34,6 +36,8 @@ export const SURFACE_SUN = { facing: 'vFacing', edges: 'any(lessThan(abs(vPanel)
 export const SURFACE_PARS = /* glsl */ `
 /** distance to the bottom, right, top and left edge: positive to a free edge, negative to an inner corner */
 varying vec4 vPanel;
+/** 1, 2, 4 and 8 for those that are inner corners. A pixel that a face covers only in part may lie just outside of it, where the sign is wrong. */
+varying float vInner;
 varying vec3 vFacing;
 uniform vec4 surfaceKinds[${KIND_COUNT * 2}];
 uniform float uTime;
@@ -66,8 +70,10 @@ float wallSky = 1.0;
 float wallSun = 1.0;
 float wallGloss = 0.0;
 vec2 wallFoot = max(fwidth(wallAt), vec2(0.0002));
-/** metres to the nearest free edge */
-float wallFree = min(min(vPanel.x > 0.0 ? vPanel.x : 9.0, vPanel.y > 0.0 ? vPanel.y : 9.0), min(vPanel.z > 0.0 ? vPanel.z : 9.0, vPanel.w > 0.0 ? vPanel.w : 9.0));
+bvec4 wallInner = notEqual(ivec4(int(vInner + 0.5)) & ivec4(1, 2, 4, 8), ivec4(0));
+/** metres to the free edges, and to the nearest of them */
+vec4 wallRims = mix(abs(vPanel), vec4(9.0), wallInner);
+float wallFree = min(min(wallRims.x, wallRims.y), min(wallRims.z, wallRims.w));
 
 {
   // Free edges are rounded, never knife-sharp; in inner corners less of the sky is seen. This comes
@@ -79,12 +85,12 @@ float wallFree = min(min(vPanel.x > 0.0 ? vPanel.x : 9.0, vPanel.y > 0.0 ? vPane
   vec2 py = dFdy(wallAt);
   if (wallFree < radius) {
     vec4 pixel = abs(dx) + abs(dy);
-    if (vPanel.x > 0.0 && vPanel.x < radius) wallSlope += growth(px, py, dx.x, dy.x) * edgeRound(vPanel.x, radius, pixel.x);
-    if (vPanel.y > 0.0 && vPanel.y < radius) wallSlope += growth(px, py, dx.y, dy.y) * edgeRound(vPanel.y, radius, pixel.y);
-    if (vPanel.z > 0.0 && vPanel.z < radius) wallSlope += growth(px, py, dx.z, dy.z) * edgeRound(vPanel.z, radius, pixel.z);
-    if (vPanel.w > 0.0 && vPanel.w < radius) wallSlope += growth(px, py, dx.w, dy.w) * edgeRound(vPanel.w, radius, pixel.w);
+    if (wallRims.x < radius) wallSlope += growth(px, py, dx.x, dy.x) * edgeRound(wallRims.x, radius, pixel.x);
+    if (wallRims.y < radius) wallSlope += growth(px, py, dx.y, dy.y) * edgeRound(wallRims.y, radius, pixel.y);
+    if (wallRims.z < radius) wallSlope += growth(px, py, dx.z, dy.z) * edgeRound(wallRims.z, radius, pixel.z);
+    if (wallRims.w < radius) wallSlope += growth(px, py, dx.w, dy.w) * edgeRound(wallRims.w, radius, pixel.w);
   }
-  vec4 near = vec4(lessThan(vPanel, vec4(0.0))) * exp(min(vPanel, 0.0) / 0.2);
+  vec4 near = vec4(wallInner) * exp(min(vPanel, 0.0) / 0.2);
   wallSky *= 1.0 - 0.4 * max(max(near.x, near.y), max(near.z, near.w)) - 0.12 * min(1.0, dot(near, vec4(0.5)));
 }
 
@@ -115,7 +121,7 @@ if (wallTable.z > 0.0 && !wallUpright && wallOut.y > 0.0) {
   float strength = (0.35 + wallWear * 1.6) * wallTable.z;
   diffuseColor.rgb *= 1.0 + (wallBroad.x - 0.5) * 0.16 * strength + (wallClose.y - 0.5) * 0.1 * strength;
   // Rain washes dirt down from the coping. How far a drip runs differs from streak to streak.
-  float under = vPanel.z < 0.0 ? -vPanel.z : 1000.0;
+  float under = wallInner.z ? -vPanel.z : 1000.0;
   vec4 run = macroAt(vec2(wallAt.x / 9.0, wallAt.y / 34.0) + wallOut.xz);
   float streak = smoothstep(0.5, 0.82, run.z);
   float drip = streak * exp(-under / (0.5 + 3.2 * run.y * run.y));

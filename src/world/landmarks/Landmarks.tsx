@@ -18,6 +18,7 @@ import { boardFaces, boardPrint } from './boards'
 import { buildLandmarks } from './build'
 import { Motion } from './Motion'
 import { clothMaterial, clothShade, sprayMaterial } from './motionShaders'
+import { THREAD } from './sports'
 
 /** One square of netting, used as an alpha map: white threads on black. */
 function netTexture() {
@@ -25,8 +26,8 @@ function netTexture() {
   context.fillStyle = '#000000'
   context.fillRect(0, 0, 32, 32)
   context.fillStyle = '#ffffff'
-  context.fillRect(0, 0, 32, 3)
-  context.fillRect(0, 0, 3, 32)
+  context.fillRect(0, 0, 32, 32 * THREAD)
+  context.fillRect(0, 0, 32 * THREAD, 32)
   const texture = new THREE.CanvasTexture(context.canvas)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
   texture.anisotropy = 4

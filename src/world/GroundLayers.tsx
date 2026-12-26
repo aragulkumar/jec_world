@@ -16,7 +16,7 @@ import { usePainted } from './usePainted'
 /** Drawn after everything that stands on it, so that hidden ground costs nothing. */
 export const GROUND_ORDER = 800
 const LAND: Finish = { color: '#ffffff', surface: 'open' }
-const POND_Y = 0.03
+const POND_Y = 0.02
 
 function groundGeometry(campus: CampusData, buildings: Structure[]) {
   const mesh = new Mesher({ laid: true })
@@ -24,7 +24,7 @@ function groundGeometry(campus: CampusData, buildings: Structure[]) {
   const { pads, edges } = groundOf(campus, buildings)
   for (const { ring, y, look, slabs, laid, elsewhere } of pads) if (!elsewhere) mesh.lay(slabs, () => mesh.flat(ring, y, look, false, laid))
   buildEdges(mesh, edges)
-  for (const { polygons } of siteDetails.wetlands) for (const [ring] of polygons) buildShore(mesh, ring, POND_Y, 'water')
+  for (const { polygons } of siteDetails.wetlands) for (const [ring] of polygons) buildShore(mesh, ring, POND_Y, 0, 'water')
   return mesh.geometry()
 }
 

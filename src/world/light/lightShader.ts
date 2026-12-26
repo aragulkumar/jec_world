@@ -124,7 +124,7 @@ vec3 mirrored(vec3 way, float rough, Around a) {
   return mix(low, skyMirrored(way, rough), smoothstep(rim - soft, rim + soft, way.y));
 }
 
-/** Shade read over five by five texels in nine reads (after the filter by Castano), or in five where they lie all in the sun or all in shade. */
+/** Shade read over five by five texels in nine reads (after the filter by Castano). Fewer where the first agree would lose flecks of light a texel wide. */
 float shadeSoft(sampler2DShadow map, vec3 at, float size) {
   vec2 uv = at.xy * size;
   vec2 base = floor(uv + 0.5);
@@ -135,10 +135,7 @@ float shadeSoft(sampler2DShadow map, vec3 at, float size) {
   vec3 vw = vec3(4.0 - 3.0 * st.y, 7.0, 1.0 + 3.0 * st.y);
   vec3 v = vec3((3.0 - 2.0 * st.y) / vw.x - 2.0, (3.0 + st.y) / vw.y, st.y / vw.z + 2.0) / size;
   #define SHADE(i, j) uw[i] * vw[j] * textureLod(map, vec3(base + vec2(u[i], v[j]), at.z), 0.0)
-  float sum = SHADE(0, 0) + SHADE(2, 0) + SHADE(0, 2) + SHADE(2, 2) + SHADE(1, 1);
-  float most = (uw.x + uw.z) * (vw.x + vw.z) + 49.0;
-  if (sum < 0.01 || sum > most - 0.01) return sum / most;
-  return (sum + SHADE(1, 0) + SHADE(0, 1) + SHADE(2, 1) + SHADE(1, 2)) / 144.0;
+  return (SHADE(0, 0) + SHADE(1, 0) + SHADE(2, 0) + SHADE(0, 1) + SHADE(1, 1) + SHADE(2, 1) + SHADE(0, 2) + SHADE(1, 2) + SHADE(2, 2)) / 144.0;
 }
 
 /** Shade read over three by three texels in four reads. */
