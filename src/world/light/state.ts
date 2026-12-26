@@ -22,9 +22,17 @@ export const lightUniforms = {
   airLoss: { value: new THREE.Vector3() },
   /** the clear sky, see scattering.ts */
   skyMap: { value: null as THREE.Texture | null },
-  /** share of the sky under cloud, and how clearly stars show */
-  clouds: { value: 0 },
+  /** how clearly stars show */
   stars: { value: 0 },
+
+  /** sunlight, light of the sky and light from the ground as they reach the clouds */
+  cloudLight: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+  /** a small picture of the clouds in the whole sky, for whatever mirrors them */
+  cloudMirror: { value: null as THREE.Texture | null },
+  /** share of the sun that comes through the clouds, by place on the ground */
+  cloudShade: { value: null as THREE.Texture | null },
+  /** where that picture lies now, copies of it to a metre, and how deep the shade goes */
+  cloudShadeAt: { value: new THREE.Vector4(0, 0, 0, 0) },
 
   /** depth seen from the sun: around the viewer, over the whole campus, and of what moves */
   shadeNear: { value: null as THREE.Texture | null },

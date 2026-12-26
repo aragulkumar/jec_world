@@ -18,6 +18,8 @@ export const runtimeState = {
   target: new THREE.Vector3(0, 0, 0),
   /** false while one time of day glides into the next */
   lightSettled: true,
+  /** false until the clouds of the chosen time of day are painted in full */
+  skySettled: true,
   /** optical-centre shift in CSS pixels, so QA can wait for it to settle */
   offset: [0, 0] as [number, number],
   mode: 'orbit' as ViewMode,

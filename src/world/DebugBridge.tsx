@@ -17,6 +17,7 @@ export interface WorldSnapshot {
   dpr: number
   /** false while one time of day glides into the next */
   lightSettled: boolean
+  skySettled: boolean
   shadow: { enabled: boolean; type: number }
   lights: Array<{
     type: string
@@ -124,6 +125,7 @@ export function DebugBridge() {
           memory: { ...state.gl.info.memory },
           dpr: state.gl.getPixelRatio(),
           lightSettled: runtimeState.lightSettled,
+          skySettled: runtimeState.skySettled,
           shadow: {
             enabled: state.gl.shadowMap.enabled,
             type: state.gl.shadowMap.type,

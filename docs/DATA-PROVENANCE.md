@@ -75,6 +75,7 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Colours, labels and layer offsets | Display styling | Set to how much light such surfaces usually reflect; not claims about real paint, roofing or materials. |
 | Position of the sun | Worked out | Latitude of Chennai (12.87° N), early February, local solar time. The date is a choice; the hour of each time of day is in `src/world/light/moments.ts`. |
 | Haze, brightness of the sky, moonlight, lamp light, share of lit rooms | Visual estimate | No measurement; which rooms are lit is random. |
+| Clouds, wind, ripples, dust in the light, towers on the far skyline | Invented | Fair weather as in the video; no weather is measured. The video shows towers on the horizon, their number, size and places are made up. |
 | Gate, plaza, courts, turf, fences, walls, palm medians | Measured from the owner's video | By hand, about 3 m; see the section above. |
 | Fence entrances | Assumed | A gap in each fence so that it can be entered. |
 | Two gates, wetland outline | Mapped | OSM `barrier=gate` nodes and `way/1131919642`, clipped to the boundary. |

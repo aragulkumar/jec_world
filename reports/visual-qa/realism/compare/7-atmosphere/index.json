@@ -1,0 +1,218 @@
+{
+  "set": "atmosphere",
+  "before": "6/11 ground",
+  "after": "7/11 atmosphere",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "01-plaza-day.jpg",
+      "title": "Sky over the plaza",
+      "conditions": "desktop, day, high",
+      "changePercent": 1.08,
+      "changedPixelsPercent": 7.1,
+      "calls": [
+        70,
+        70
+      ],
+      "triangles": [
+        342729,
+        342729
+      ]
+    },
+    {
+      "file": "02-overview-day.jpg",
+      "title": "Clouds and far land",
+      "conditions": "desktop, day, high",
+      "changePercent": 1.75,
+      "changedPixelsPercent": 12.4,
+      "calls": [
+        70,
+        70
+      ],
+      "triangles": [
+        241018,
+        241018
+      ]
+    },
+    {
+      "file": "03-noon.jpg",
+      "title": "Noon",
+      "conditions": "desktop, noon, high",
+      "changePercent": 1.14,
+      "changedPixelsPercent": 5.4,
+      "calls": [
+        71,
+        71
+      ],
+      "triangles": [
+        409612,
+        409612
+      ]
+    },
+    {
+      "file": "04-overview-golden.jpg",
+      "title": "Clouds at golden hour",
+      "conditions": "desktop, golden, high",
+      "changePercent": 3.4,
+      "changedPixelsPercent": 27.2,
+      "calls": [
+        71,
+        71
+      ],
+      "triangles": [
+        242510,
+        242510
+      ]
+    },
+    {
+      "file": "05-dust-golden.jpg",
+      "title": "Dust in the low sun",
+      "conditions": "desktop, golden, high",
+      "changePercent": 2.36,
+      "changedPixelsPercent": 10.9,
+      "calls": [
+        67,
+        67
+      ],
+      "triangles": [
+        381615,
+        381615
+      ]
+    },
+    {
+      "file": "06-plaza-dusk.jpg",
+      "title": "Dusk",
+      "conditions": "desktop, dusk, high",
+      "changePercent": 2.61,
+      "changedPixelsPercent": 11.9,
+      "calls": [
+        75,
+        75
+      ],
+      "triangles": [
+        347757,
+        347757
+      ]
+    },
+    {
+      "file": "07-dust-dusk.jpg",
+      "title": "Dust behind the pavilion",
+      "conditions": "desktop, dusk, high",
+      "changePercent": 2.4,
+      "changedPixelsPercent": 8,
+      "calls": [
+        50,
+        50
+      ],
+      "triangles": [
+        258407,
+        258407
+      ]
+    },
+    {
+      "file": "08-overview-night.jpg",
+      "title": "Clouds by moonlight",
+      "conditions": "desktop, night, high",
+      "changePercent": 2.3,
+      "changedPixelsPercent": 12.3,
+      "calls": [
+        51,
+        49
+      ],
+      "triangles": [
+        140849,
+        140249
+      ]
+    },
+    {
+      "file": "09-glass.jpg",
+      "title": "Clouds and trees in the glass front",
+      "conditions": "desktop, day, high",
+      "changePercent": 1.01,
+      "changedPixelsPercent": 6.5,
+      "calls": [
+        49,
+        49
+      ],
+      "triangles": [
+        273626,
+        273626
+      ]
+    },
+    {
+      "file": "10-lake.jpg",
+      "title": "Ripples and mirrored clouds",
+      "conditions": "desktop, day, high",
+      "changePercent": 4.84,
+      "changedPixelsPercent": 32.1,
+      "calls": [
+        34,
+        34
+      ],
+      "triangles": [
+        257076,
+        257076
+      ]
+    },
+    {
+      "file": "11-lake-golden.jpg",
+      "title": "The same at golden hour",
+      "conditions": "desktop, golden, high",
+      "changePercent": 7.04,
+      "changedPixelsPercent": 49.8,
+      "calls": [
+        38,
+        38
+      ],
+      "triangles": [
+        280006,
+        280006
+      ]
+    },
+    {
+      "file": "12-lake-above.jpg",
+      "title": "Pond from above",
+      "conditions": "desktop, day, high",
+      "changePercent": 1.14,
+      "changedPixelsPercent": 8.8,
+      "calls": [
+        19,
+        19
+      ],
+      "triangles": [
+        88852,
+        88852
+      ]
+    },
+    {
+      "file": "13-phone-day.jpg",
+      "title": "Phone, day",
+      "conditions": "phone, day, low",
+      "changePercent": 0.65,
+      "changedPixelsPercent": 3,
+      "calls": [
+        52,
+        52
+      ],
+      "triangles": [
+        150731,
+        150731
+      ]
+    },
+    {
+      "file": "14-phone-golden.jpg",
+      "title": "Phone, golden hour",
+      "conditions": "phone, golden, low",
+      "changePercent": 3.01,
+      "changedPixelsPercent": 24.3,
+      "calls": [
+        55,
+        55
+      ],
+      "triangles": [
+        129185,
+        129185
+      ]
+    }
+  ]
+}

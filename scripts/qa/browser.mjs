@@ -91,11 +91,14 @@ export const frames = (page, count) =>
 /** Builds from before the light had five times of day show the nearest one they have. */
 const NEAREST = { noon: 'day', golden: 'dusk' }
 
-/** A time of day through the interface, as a visitor would choose it; waits until the light has settled. */
+/** A time of day through the interface, as a visitor would choose it; waits until the light and the clouds have settled. */
 export async function setLight(page, light) {
   let button = page.locator(`[data-testid="lighting-${light}"]`)
   if ((await button.count()) === 0) button = page.locator(`[data-testid="lighting-${NEAREST[light]}"]`)
   if ((await button.getAttribute('aria-pressed')) !== 'true') await button.evaluate((element) => element.click())
   await page.waitForTimeout(300)
-  await page.waitForFunction(() => window.__JEC_WORLD__.snapshot().lightSettled !== false)
+  await page.waitForFunction(() => {
+    const { lightSettled, skySettled } = window.__JEC_WORLD__.snapshot()
+    return lightSettled !== false && skySettled !== false
+  })
 }

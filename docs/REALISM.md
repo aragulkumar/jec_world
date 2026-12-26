@@ -7,6 +7,7 @@ Started 2026-12-26 on the owner's directive to make JEC World as close to a real
 A build that compiles proves nothing about realism, so every phase is judged on pictures and numbers from the same places.
 
 - **Pictures:** `pnpm qa:audit` captures ten fixed viewpoints (`scripts/qa/views.mjs`) from the production build. The state before the programme is kept in [`reports/visual-qa/realism/before`](../reports/visual-qa/realism/before).
+- **Before and after:** `pnpm qa:compare --set <part> --before <older build>` puts two builds side by side from the same camera, light, size and quality (`scripts/qa/compare-views.mjs`) and measures how far they differ. With `--max-change` it fails when a picture changes that should not.
 - **Numbers:** `pnpm qa:bench` measures processor time, GPU time, draw calls, triangles and memory at six viewpoints, for a desktop and for a phone profile (390 × 844 touch screen at 2×, processor slowed four times). The state before is [`reports/performance/realism-before.json`](../reports/performance/realism-before.json).
 - **Reference:** the owner's private photos and campus video. They are looked at, never copied into textures or published.
 
@@ -287,3 +288,42 @@ All ground of the campus is now one draw call and all land outside another, so t
 - On phones the cracks and the marks of the broom are left out.
 - There is no wet ground after rain, and the land has no slopes.
 - Buildings outside the campus are still large plain blocks: phase 9.
+
+## Phase 7: sky, wind and water
+
+Before/after from identical cameras: [`compare/7-atmosphere`](../reports/visual-qa/realism/compare/7-atmosphere). Numbers: [`realism-phase-7.json`](../reports/performance/realism-phase-7.json), [`realism-phase-7-load.json`](../reports/performance/realism-phase-7-load.json).
+
+**What limited it.** Clouds were a faint smear of noise on the sky; they did not shade the ground and nothing mirrored them. The air was clear between the viewer and the trees. Ponds were flat mirrors, and far towers hung in the haze without a foot.
+
+**What changed**
+
+- Clouds are marched through 3D noise and lit by the sun of the hour, the sky and the ground. They drift and change, shade the ground, and are mirrored by glass and water.
+- With a low sun, dust shines where the light comes through between trees and buildings.
+- Ponds have ripples at their true speed, gusts that pass over, and rougher or smoother patches. Water in the plaza channel runs downhill.
+- The far skyline stands on the horizon with real heights.
+- Pigeons roost at night.
+
+**What it costs**, measured in turn with phase 6 on an Intel Iris Xe. A frame counts once the graphics card has finished it:
+
+| Profile | View | Frame ms | FPS | CPU ms | GPU ms | Draw calls | Triangles |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop | Aerial | 13.1 → 13.3 | 76 → 75 | 0.7 → 0.5 | 7.8 → 8.4 | 50 → 50 | 136,937 → 136,937 |
+| Desktop | Campus | 12.7 → 12.9 | 79 → 78 | 1.3 → 1.2 | 7.1 → 7.7 | 45 → 45 | 136,894 → 136,894 |
+| Desktop | Street | 11.6 → 13.0 | 86 → 77 | 1.3 → 1.2 | 7.0 → 7.4 | 51 → 51 | 272,573 → 272,573 |
+| Desktop | Avenue | 12.7 → 13.5 | 79 → 74 | 0.6 → 0.6 | 7.6 → 8.3 | 31 → 31 | 171,198 → 171,198 |
+| Desktop | Gate | 12.3 → 13.1 | 81 → 76 | 1.6 → 1.5 | 6.9 → 7.4 | 56 → 56 | 181,799 → 181,799 |
+| Desktop | Sports ground | 11.8 → 11.6 | 85 → 86 | 1.4 → 1.5 | 6.3 → 6.8 | 50 → 50 | 163,527 → 163,527 |
+| Phone | Aerial | 7.5 → 7.3 | 133 → 137 | 2.4 → 2.0 | 2.5 → 2.5 | 40 → 40 | 78,114 → 78,114 |
+| Phone | Campus | 8.3 → 8.0 | 120 → 125 | 2.5 → 2.5 | 3.2 → 2.9 | 36 → 36 | 76,232 → 76,232 |
+| Phone | Street | 10.4 → 9.8 | 96 → 102 | 3.0 → 3.2 | 3.4 → 2.8 | 33 → 33 | 83,928 → 83,928 |
+| Phone | Avenue | 6.8 → 7.0 | 147 → 143 | 2.1 → 2.4 | 1.8 → 1.9 | 22 → 22 | 73,296 → 73,296 |
+| Phone | Gate | 8.9 → 9.2 | 112 → 109 | 3.0 → 2.8 | 3.0 → 2.3 | 42 → 42 | 87,812 → 87,812 |
+| Phone | Sports ground | 8.5 → 8.7 | 118 → 115 | 2.5 → 2.8 | 2.9 → 2.7 | 36 → 36 | 73,319 → 73,319 |
+
+GPU memory: 153 → 167 MB on the desktop profile, 53 → 56 MB on the phone profile. JavaScript heap: 22.7 → 22.9 MB. First picture on a cold start: 4.1 → 4.4 s on the desktop profile, 6.9 s on both phone builds; the fine clouds are complete 1.7 s after it. At rest a computer now draws six pictures a second so that clouds drift; phones, slow devices and reduced motion draw none.
+
+**Still open**
+
+- Phones: no dust in the light, and glass and water mirror the clear sky without clouds.
+- The far shore is not mirrored in ponds.
+- It never rains, and the cloud cover is the same at every time of day.

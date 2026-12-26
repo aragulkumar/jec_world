@@ -20,7 +20,8 @@ import { SurfaceMaps } from './materials/SurfaceMaps'
 import { Pigeons } from './motion/Pigeons'
 import { Picker } from './Picker'
 import { Scenery } from './Scenery'
-import { Sky } from './Sky'
+import { Sky } from './sky/Sky'
+import { Weather } from './sky/Weather'
 import { Surroundings } from './Surroundings'
 import { Walker } from './Walker'
 
@@ -77,13 +78,14 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
       {/* May hold the camera in place of its owners; all below look at where it is then. */}
       <DebugBridge />
       <Life store={life} lighting={lighting} quality={quality} mode={mode} />
-      <Pigeons quality={quality} />
+      <Pigeons lighting={lighting} quality={quality} />
       {/* After the camera owners: which plants and blades are grown depends on where the viewer is. */}
       <Flora campus={campus} buildings={structures} quality={quality} />
       <Grass buildings={structures} quality={quality} />
       {(walking || driving) && selected && <Beacon building={selected} />}
       {/* After the camera owners and everything that moves, whose shadows it draws. */}
       <Daylight campus={campus} buildings={structures} lighting={lighting} quality={quality} />
+      <Weather lighting={lighting} quality={quality} />
       {/* After the camera owners, so badges are projected from this frame's camera. */}
       <LabelProjector buildings={buildings} only={walking || driving ? selectedId : undefined} labelElements={labelElements} />
       <Picture quality={quality} />

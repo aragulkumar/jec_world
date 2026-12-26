@@ -6,7 +6,7 @@
 import type { LandmarkStructure } from '../../contracts'
 import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
-import { WIND } from './motionShaders'
+import { WIND } from '../wind'
 
 const POLE: Finish = { color: '#e6e7e4', surface: 'paint', wear: 0.2 }
 const COLLAR: Finish = { color: '#3a3d42', surface: 'paint', wear: 0.3 }

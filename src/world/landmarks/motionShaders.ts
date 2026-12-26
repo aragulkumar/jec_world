@@ -1,15 +1,7 @@
 /** Vertex-shader motion for the flags and jets, all driven by one clock. */
 import * as THREE from 'three'
 import { patchMaterial, type MaterialPatch } from '../materials/patch'
-
-/** Where the wind blows the flags: a little east of north, in the heading convention. */
-export const WIND = 0.35
-
-/** Seconds of movement shown so far. Holding it still holds every flag and jet still. */
-export const motionClock = { value: 0 }
-
-/** Whether plants stand near enough to the viewer to be seen moving; told by flora/Flora.tsx. */
-export const breeze = { near: false }
+import { motionClock, WIND } from '../wind'
 
 const MOTION_PARS = 'attribute vec3 motion;\nuniform float uTime;'
 

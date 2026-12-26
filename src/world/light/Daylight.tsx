@@ -27,7 +27,7 @@ function show(light: Light, sky: SkyMap) {
   u.airLoss.value.fromArray(light.loss)
   u.lampLevel.value = light.lamps
   u.roomLamps.value.fromArray(light.rooms)
-  u.clouds.value = light.clouds
+  u.cloudLight.value.forEach((value, index) => value.fromArray(light.cloudLight, index * 3))
   u.stars.value = light.stars
   sky.write(light.sky)
   u.skyMap.value = sky.texture
