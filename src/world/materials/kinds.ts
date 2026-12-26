@@ -47,7 +47,12 @@ const KIND = {
   wood: { layer: SURFACE.plaster, tileM: 0.4, relief: 0.25, tone: 0.9, rough: 0.66, metal: 0, ageing: 0.5 },
 
   // What only lies level; see ground/groundShader.ts.
-  /** open ground: soil and whatever grows on it, as green as its colour says */
+  /** open ground of no colour of its own: soil, sand, scrub and grass as they come at each place */
+  open: { layer: SURFACE.soil, tileM: 2.1, relief: 0.8, tone: 1, rough: 1, metal: 0, ageing: 0, grass: 0.34 },
+  /** reeds and mud with pools between them, and the strip in which land turns into water */
+  marsh: { layer: SURFACE.soil, tileM: 2.1, relief: 0.8, tone: 1, rough: 1, metal: 0, ageing: 0, grass: 0.34 },
+  shore: { layer: SURFACE.soil, tileM: 2.1, relief: 0.8, tone: 1, rough: 1, metal: 0, ageing: 0, grass: 0.34 },
+  /** soil and whatever grows on it, as green as its colour says */
   land: { layer: SURFACE.soil, tileM: 2.1, relief: 0.8, tone: 1, rough: 1, metal: 0, ageing: 0, grass: 0.34 },
   /** grass that is looked after */
   lawn: { layer: SURFACE.soil, tileM: 2.1, relief: 0.8, tone: 1, rough: 1, metal: 0, ageing: 0, grass: 0.1 },
@@ -59,6 +64,8 @@ const KIND = {
   sand: { layer: SURFACE.soil, tileM: 2.3, relief: 0.75, tone: 0.9, rough: 1, metal: 0, ageing: 0 },
   gravel: { layer: SURFACE.asphalt, tileM: 0.9, relief: 1, tone: 1.1, rough: 0.96, metal: 0, ageing: 0 },
   asphalt: { layer: SURFACE.asphalt, tileM: 1.5, relief: 0.8, tone: 1, rough: 0.9, metal: 0, ageing: 0 },
+  /** concrete covers over a drain, with wide gaps and holes to lift them by */
+  drain: { layer: SURFACE.concrete, tileM: 1.7, relief: 0.6, tone: 0.8, rough: 0.92, metal: 0, ageing: 0 },
   /** slabs of stone or cast stone */
   paving: { layer: SURFACE.concrete, tileM: 1.7, relief: 0.4, tone: 0.75, rough: 0.8, metal: 0, ageing: 0 },
 } satisfies Record<string, Kind>

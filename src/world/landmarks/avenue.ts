@@ -5,7 +5,7 @@
  * south side are planted by flora/plants.ts. Lines come from data/landmarks.json.
  */
 import type { LandmarkLine } from '../../contracts'
-import type { Vec2 } from '../../data/campus'
+import type { CampusData, Vec2 } from '../../data/campus'
 import { landmarks } from '../../data/landmarks'
 import { noise } from '../foliage'
 import type { Finish } from '../materials/kinds'
@@ -42,17 +42,34 @@ function fenceLine(): Vec2[] {
   return (hedges[0] ?? []).map(([x, z]): Vec2 => [x - aside[0] * 0.95, z - aside[1] * 0.95])
 }
 
+/** The outline round some points, as a rubber band would lie. */
+function hull(points: Vec2[]): Vec2[] {
+  const sorted = [...points].sort((p, q) => p[0] - q[0] || p[1] - q[1])
+  const half = (list: Vec2[]) =>
+    list.reduce<Vec2[]>((line, point) => {
+      while (line.length > 1) {
+        const [[ax, az], [bx, bz]] = line.slice(-2)
+        if ((bx - ax) * (point[1] - az) - (bz - az) * (point[0] - ax) > 0) break
+        line.pop()
+      }
+      return [...line, point]
+    }, [])
+  return [...half(sorted).slice(0, -1), ...half(sorted.reverse()).slice(0, -1)]
+}
+
+/** The point on the outer edge of a median's kerb level with `point`, on the side given by `sign`. */
+function besideMedian({ points, widthM = 0 }: LandmarkLine, [x, z]: Vec2, sign: number): Vec2 {
+  const { along, aside } = axes(points)
+  const [ax, az] = points[0]
+  const t = (x - ax) * along[0] + (z - az) * along[1]
+  const out = sign * (widthM / 2 + KERB_M)
+  return [ax + along[0] * t + aside[0] * out, az + along[1] * t + aside[1] * out]
+}
+
 /** The paved strips either side of the main median, out to the wall and to the fence. */
 export function carriageways(): Vec2[][] {
   if (!main) return []
-  const { along, aside } = axes(main.points)
-  const [ax, az] = main.points[0]
-  /** The point on the median's edge level with `point`, on the side given by `sign`. */
-  const edge = ([x, z]: Vec2, sign: number): Vec2 => {
-    const t = (x - ax) * along[0] + (z - az) * along[1]
-    const out = sign * ((main.widthM ?? 0) / 2 + KERB_M)
-    return [ax + along[0] * t + aside[0] * out, az + along[1] * t + aside[1] * out]
-  }
+  const edge = (point: Vec2, sign: number) => besideMedian(main, point, sign)
   const strips: Vec2[][] = []
   if (northWalls.length) {
     const points = northWalls.flatMap((line) => line.points)
@@ -62,6 +79,36 @@ export function carriageways(): Vec2[][] {
   const fence = fenceLine()
   if (fence.length > 1) strips.push([...fence, edge(fence[fence.length - 1], 1), edge(fence[0], 1)])
   return strips
+}
+
+/** Paving between the west end of the avenue and the road that crosses there, round the nose of the median. */
+export function avenueMouth(campus: CampusData): Vec2[][] {
+  if (!main) return []
+  const [x, z] = main.points[0]
+  const ends = carriageways().flatMap((ring): Vec2[] => [ring[0], ring[ring.length - 1]])
+  const nodes = campus.roads.filter((road) => road.kind === 'service').flatMap((road) => road.points.filter((point) => Math.hypot(point[0] - x, point[1] - z) < 14))
+  // The median begins a little before the wall beside it does.
+  const nose = [-1, 1].map((side) => besideMedian(main, main.points[0], side))
+  return nodes.length ? [hull([...ends, ...nose, ...nodes])] : []
+}
+
+/** The covers of the drain along the south side: how far from the kerb's line they reach, and their place in the row. */
+const DRAIN_M = { from: 0.11, to: 0.73 }
+export function avenueDrain(): { ring: Vec2[]; laid: Vec2[] }[] {
+  const edge = fenceLine()
+  let run = 0
+  return edge.slice(1).map((b, i) => {
+    const a = edge[i]
+    const { length, aside } = axes([a, b])
+    const start = run
+    run += length
+    const at = ([x, z]: Vec2, out: number): Vec2 => [x - aside[0] * out, z - aside[1] * out]
+    const wide = DRAIN_M.to - DRAIN_M.from
+    return {
+      ring: [at(a, DRAIN_M.from), at(b, DRAIN_M.from), at(b, DRAIN_M.to), at(a, DRAIN_M.to)],
+      laid: [[start, 0], [start + length, 0], [start + length, wide], [start, wide]],
+    }
+  })
 }
 
 /** A kerb along a to b, its stripes set by the distance travelled. */

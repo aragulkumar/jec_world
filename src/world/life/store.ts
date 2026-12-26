@@ -14,7 +14,7 @@ import { facadeFor } from '../facade'
 import type { Wall } from '../walkCamera'
 import { campusTrees } from '../foliage'
 import { furnitureObstacles, roadFurniture } from '../furniture'
-import { groundLevel, ROAD_Y } from '../ground/level'
+import { onRoad } from '../ground/level'
 
 /** The student the visitor walks as. */
 export interface Walking {
@@ -200,8 +200,8 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
       if (store.quiet) return
       const player = store.player?.position
       // Traffic heeds the player's vehicle, any vehicle left on a road, and people.
-      const onRoad = fleet.filter((vehicle) => vehicle === store.driving || groundLevel(vehicle.x, vehicle.z) >= ROAD_Y)
-      sim.step(dt, { player, vehicles: onRoad, people: crowd.people })
+      const heeded = fleet.filter((vehicle) => vehicle === store.driving || onRoad(vehicle.x, vehicle.z))
+      sim.step(dt, { player, vehicles: heeded, people: crowd.people })
       sim.vehicles.forEach((body, index) => follow(traffic[index], body, sim.share))
       crowd.step(dt, { player, vehicles: [...fleet, ...traffic] })
     },

@@ -28,8 +28,8 @@ const KERB_WIDTH_M = 0.36
 /** The two halves face each other across the cross walk; their near ends stay open. */
 const CROSS_WALK_M = 13
 
-export const SURFACE_Y = 0.125
-
+/** The turf stands a pile's height above the paving round it. */
+export const SURFACE_Y = 0.118
 
 export const plazaRings = (campus: CampusData): Vec2[][] =>
   campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))

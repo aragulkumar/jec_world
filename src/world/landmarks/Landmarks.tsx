@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import type { CampusData } from '../../data/campus'
 import { groundMaterial } from '../ground/groundShader'
+import { GROUND_ORDER } from '../GroundLayers'
 import { patchMaterial } from '../materials/patch'
 import { surfaceMaterial } from '../materials/surfaceShader'
 import { useDisposable } from '../resources'
@@ -60,7 +61,7 @@ export function Landmarks({ campus, quality }: { campus: CampusData; quality: Qu
       () => ({
         solid: surfaceMaterial({ vertexColors: true }, { panel: true }),
         glow: surfaceMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.8 }, { panel: true, glows: true }),
-        ground: groundMaterial({ vertexColors: true }),
+        ground: groundMaterial(),
         water: sprayMaterial(),
         cloth: clothMaterial(),
         clothShade: clothShade(),
@@ -74,7 +75,7 @@ export function Landmarks({ campus, quality }: { campus: CampusData; quality: Qu
 
   return (
     <group name="landmarks">
-      <mesh name="landmarks-ground" geometry={geometry.ground} material={materials.ground} receiveShadow dispose={null} />
+      <mesh name="landmarks-ground" geometry={geometry.ground} material={materials.ground} receiveShadow renderOrder={GROUND_ORDER - 1} dispose={null} />
       <mesh name="landmarks-solid" geometry={geometry.solid} material={materials.solid} castShadow receiveShadow dispose={null} />
       <mesh name="landmarks-glow" geometry={geometry.glow} material={materials.glow} castShadow dispose={null} />
       <mesh name="landmarks-water" geometry={geometry.water} material={materials.water} dispose={null} />

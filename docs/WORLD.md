@@ -26,10 +26,10 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 | Materials | `src/world/materials/`: one shared set of surfaces (plaster, concrete, roof, metal, stone, tile, paint, steel, soil, water, wood and the kinds of ground), all drawn by code. See [Materials](#materials). |
 | Scenery | Lamps, gates and wetland from `data/generated/site-details.json`, built by `scripts/generate-site-details.mjs`. |
 | Planting | `src/world/flora/`: site trees and shrubs, further trees from a fixed seed (`foliage.ts`), woods outside, wild grass, and single blades on lawns and turf round the viewer. See [Plants](#plants). |
-| Streets | `src/world/Streets.tsx`: dashed centre line, raised yellow and black kerbs, a compound wall along the boundary with closed grille gates where roads meet it, benches and bins (`furniture.ts`, solid in walk mode). Their shapes and those of the lamps and wall are in `streetGeometry.ts`, with a lighter set for low detail. |
+| Streets | `src/world/Streets.tsx`: a compound wall along the boundary with closed grille gates where roads meet it, benches and bins (`furniture.ts`, solid in walk mode). Their shapes and those of the lamps and wall are in `streetGeometry.ts`, with a lighter set for low detail. |
 | People | `src/world/people/` draws them, `src/sim/gait.ts` works out their steps, `src/sim/crowd.ts` decides where they go. One draw call for everybody, in four levels of detail. See [People](#people). |
-| Surroundings | Unlabelled, non-selectable OpenStreetMap buildings, roads, water, wetland (painted as reeds, weed and pools), green areas and railway from `data/generated/surroundings.json`, fading into the sky at the edge of the extract. |
-| Ground | `src/world/ground/`: one painted patchwork for the land (`land.ts`), and one material for all level surfaces with its own pattern for soil and grass, turf, clay, sand, gravel, asphalt and paving (`groundShader.ts`). |
+| Surroundings | Unlabelled, non-selectable OpenStreetMap buildings, roads, water, wetland, green areas and railway from `data/generated/surroundings.json`. Beyond the edge of the extract the land goes on, made up, and melts into the sky at the horizon. |
+| Ground | `src/world/ground/`: open land, roads, paving, sports grounds and shores, with their edges and wear. See [Ground and roads](#ground-and-roads). |
 | Light and sky | `src/world/light/`: five times of day with the sun where it stands over Chennai, shadows over the whole campus, light sent back by ground and walls, street lamps and lit rooms. `Sky.tsx` draws the worked-out sky, drifting clouds, stars and a faint line of far towers in one call (the towers are illustrative: the campus video shows some on the horizon, their number and places are invented). See [Light](#light). |
 | Walk mode | Original rounded student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. Walking starts in front of the selected building, otherwise near the viewed spot. A crown makes way while the line from the camera to the student runs through it. Benches, bins and trunks are solid; bushes, kerbs and grass are not. The boundary stops the walker at the wall and its gates. |
 | Driving | `src/world/life/` for the visitor, `src/world/vehicles/` for the shapes: car, college bus, auto-rickshaw, motorbike and bicycle. The bus and auto follow the campus video; the name on the bus is painted by the app. Physics from `src/sim/vehicle.ts`, springs from `src/sim/ride.ts`, keyboard and touch input, chase camera that avoids walls, indicators, brake lamps and headlamps. See [Vehicles](#vehicles). The brake stops and holds; reverse needs a new press. A vehicle stays where it is left, is solid to the walker and brakes rather than drive into a person. |
@@ -87,6 +87,22 @@ All light comes from one worked-out state, `Light` in `light/light.ts`, for each
 - **Wind** (`WIND_PARS` in `floraShader.ts`): gusts that travel over the campus bend whole plants, branches swing, leaves tremble. Shadows stay still, because they are kept from picture to picture. Reduced motion stops the wind.
 - **Grass:** `Grass.tsx` lays pieces of 1.6 m with single blades round the viewer, only for what is in view: 430 bent blades in each piece up to 9 m and 150 plain ones up to 26 m, on phones 110 up to 12 m. The blades take their colour, their height and the level they stand on from a picture of the ground from above (`ground/overhead.ts`), so they fit whatever lies there, and they bend round the student's feet. `flora/wild.ts` places the taller tufts at walls and trunks and the reeds.
 
+## Ground and roads
+
+Everything level on the campus is one mesh with one material, everything outside another with the same material. No picture file is used.
+
+- **One list** (`ground/pads.ts`): every flat piece of made ground with its outline, height, make and slabs. The drawing, the height under feet and wheels (`level.ts`), the edges and the wear all read it, so they cannot disagree. Bare yards and cricket grounds are not in it: they are open ground.
+- **Roads** (`roads.ts`): the lines are the map's. A road that runs on through a junction stays one strip with its bays running on, side roads end at its edge, and their corners are rounded with a radius of 3.2 m.
+- **Edges** (`outline.ts`, `edges.ts`): wherever a piece ends above something lower it gets a side, and against open ground a bank of soil 1.15 m wide.
+- **The plan picture** (`groundMap.ts`): four distances for every place of the campus: to the edge of made ground, to sandy ground, to the next wall or kerb, and to the middle of the lane that traffic drives. The graphics card paints it at start and again after a lost context. Distances change evenly, so 0.6 m to a pixel is enough for sharp edges.
+- **The material** (`groundShader.ts`) works out what lies at each place from the kind of the piece, noise of three sizes at different angles, and those four distances:
+  - *Concrete* is cast in bays of 4.5 m, paving in slabs of 1.2 m. No two have the same tone, a few were cast anew, some have a crack. Tyres leave two darker, smoother bands, oil drips between them, dust drifts where no wheel goes. Walls and kerbs keep dirt and moss at their foot.
+  - *Open ground* is soil, sand and grass in patches, bare and littered with leaves under trees, worn beside roads and where cars are parked. Sandy tracks have two ruts.
+  - *Soil* washes in over every edge, more in one place than in the next.
+  - *Clay, turf, gravel, asphalt, marsh and water* have their own branch. On turf and grass `ground/overhead.ts` tells the single blades how tall they are.
+  - Patterns fade out before they get finer than a pixel, and a side too thin to see takes the colour of its top.
+- **Shores** (`shore.ts`): along the outline of ponds and marsh lies a strip 9 m wide in which the waterline wanders.
+
 ## People
 
 Nobody is modelled after a real person: bodies, clothes and the one plain face are our own shapes, built from rings around the joints in `people/body.ts`.
@@ -119,7 +135,7 @@ All shapes are our own and follow no make; sizes are estimates.
 
 World units are metres with `+X` east, `+Y` up and `-Z` grid north. Shape outlines are built in shape-space `(x, -z)` and rotated into the XZ plane. Extrusions rise from `Y = 0`.
 
-Flat layers use small display offsets to avoid z-fighting: grass 0.05 m, parks 0.10 m, track area 0.15 m, service roads 0.20 m, track line 0.22 m, footways 0.25 m. Buildings sit on the campus slab at `Y = 0`.
+Open ground lies at `Y = 0`, the land outside the boundary at -0.6 m. Made ground lies a little above it: lawns 0.03 m, the running track 0.04 m, courts and artificial grass 0.045 to 0.06 m, roads and paving 0.10 m, the avenue 0.114 m, footways and the drain 0.12 m. Steps of a few millimetres keep pieces that overlap from flickering.
 
 The camera is demand-driven (`frameloop="demand"`), so in overview frames render only while the view changes; walking and driving render every frame because people and traffic keep moving. Looked at closely in overview they move at about 12 frames a second. A hidden tab or a reduced-motion preference stops them. Orbit damping and reset invalidate the demand loop. The near plane follows the orbit distance (2% of distance, clamped 0.5–120 m) so layered ground polygons remain depth-accurate when zoomed far out on a phone.
 
@@ -130,7 +146,7 @@ Full list: [`DATA-PROVENANCE.md`](DATA-PROVENANCE.md).
 - **Mapped**: boundary, footprints and courtyards, roads, footways, park, grass and track outlines, two gates, wetland, and the surrounding footprints, roads, water, green areas and railway.
 - **Owner-supplied**: building numbers, available names, supplied floor counts.
 - **Photo-guided**: the look of buildings 13 and 20 (building 20 is an assumption about which block the photos show).
-- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, flowers, grass tufts, lamps, kerbs, road markings, the compound wall and gate grilles, benches, bins, doors, sunshades, stair heads, paving, field patchwork, surface patterns and weathering, vehicles, parking spots, traffic, people and what they do, heights of surrounding buildings (a uniform 5 m), floor heights, widths and colours.
+- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, flowers, grass tufts, lamps, kerbs, the compound wall and gate grilles, benches, bins, doors, sunshades, stair heads, bays and slabs, height and wear of all ground, the drain by the avenue, land beyond the edge of the extract, surface patterns and weathering, vehicles, parking spots, traffic, people and what they do, heights of surrounding buildings (a uniform 5 m), floor heights, widths and colours.
 
 ## Current limits
 

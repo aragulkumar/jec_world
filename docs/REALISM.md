@@ -1,6 +1,6 @@
 # Realism programme
 
-Started 2026-12-26 on the owner's directive to make JEC World as close to a real place as a browser allows. The work runs in phases on `feature/next-update`; every phase states what was limiting, what was changed, what was measured and what is still open. Geography, building numbers, names, exclusions and the vehicle rules of `AGENTS.md` do not change.
+Started 2026-12-26 on the owner's directive to make JEC World as close to a real place as a browser allows. The work runs in phases, each on a branch of its own (`realism/1-buildings`, `realism/2-light` and so on) with its own pull request into the one before; every phase states what was limiting, what was changed, what was measured and what is still open. Geography, building numbers, names, exclusions and the vehicle rules of `AGENTS.md` do not change.
 
 ## How it is judged
 
@@ -237,3 +237,53 @@ GPU memory is unchanged (157 MB and 53 MB). The JavaScript heap grew by 2.2 MB, 
 - Doors do not open and buses carry no passengers.
 - Headlamps shine through walls, because they cast no shadows of their own.
 - On phones a car right beside the viewer is in full detail, but one a few metres further is angular.
+
+## Phase 6: ground and roads
+
+Pictures: [`phase-6`](../reports/visual-qa/realism/phase-6), with [the ground before and after](../reports/visual-qa/realism/phase-6/11-ground-before-after.jpg). Numbers: [`realism-phase-6.json`](../reports/performance/realism-phase-6.json), with phase 5 measured beside it.
+
+**What limited it.** Roads and paving were flat sheets that lay up to 25 cm above the soil, with straight edges and no side to them. A road was a ribbon that crossed the next one at every junction. One even pattern covered all concrete, so nothing told a road from a court or a lane from its verge, and clean turf met clean concrete in a ruled line. The land outside was one painted picture. Drawing, height under feet and wheels, and traffic each had a list of their own of what lies where.
+
+**What changed**
+
+- Every flat piece of made ground is in one list, which everything else reads: what is drawn, how high feet and wheels stand, which edges are open, and where wear shows.
+- Roads are cast in bays with joints, run on through junctions, and have rounded corners where they meet. Their lines are still those of the map.
+- Roads and paving lie a hand's breadth above the soil, with a side to them. Soil is banked against that side and washes in over the edge, more in one place than in the next.
+- Each place knows how far it is from the edge of the paving, from sandy ground, from the next wall and from the middle of the lane. From that come tyre bands, oil in the middle of the lane, drifts of dust where no wheel goes, dirt and moss at the foot of walls and kerbs, weeds along edges, and ruts in sandy tracks.
+- No two bays have the same tone, some have a crack, and a few were cast anew.
+- Soil, sand and grass grow into each other. Under trees lies litter and little grows; beside roads and where cars are parked the ground is worn bare.
+- A covered drain runs along the south side of the avenue, with lifting holes and a grating here and there.
+- Clay is trodden and its lime lines are scuffed. The turf of the plaza is even and olive green, as artificial grass is.
+- Ponds and marsh have a shore that wanders, and pools between the reeds.
+- Outside the wall roads have dusty verges, buildings have a parapet and a roof, and the land goes on to the horizon.
+
+**Corrected on the way**
+
+- Parked cars stood in tall grass.
+- The avenue's paving left a gap at the end of the median.
+
+**What it costs**, measured in turn with phase 5:
+
+| Profile | View | Draw calls | Triangles | Processor ms | GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Desktop | Aerial | 63 → 50 | 129,467 → 136,937 | 0.7 → 0.6 | 7.1 → 8.0 |
+| Desktop | Campus | 55 → 45 | 129,290 → 136,894 | 1.1 → 1.3 | 8.2 → 7.2 |
+| Desktop | Street | 60 → 51 | 263,929 → 271,554 | 1.2 → 1.3 | 7.5 → 7.0 |
+| Desktop | Avenue | 37 → 31 | 163,535 → 171,198 | 0.6 → 0.6 | 8.5 → 7.8 |
+| Desktop | Gate | 67 → 56 | 174,219 → 181,799 | 1.7 → 1.6 | 8.0 → 7.2 |
+| Desktop | Sports ground | 61 → 50 | 156,031 → 163,527 | 1.3 → 1.4 | 8.4 → 6.3 |
+| Phone | Aerial | 49 → 40 | 72,865 → 78,114 | 2.8 → 2.2 | 3.0 → 2.9 |
+| Phone | Campus | 45 → 36 | 70,983 → 76,232 | 2.9 → 2.9 | 2.3 → 2.2 |
+| Phone | Street | 41 → 33 | 78,671 → 83,924 | 3.3 → 2.9 | 2.7 → 2.5 |
+| Phone | Avenue | 27 → 22 | 66,837 → 73,296 | 2.5 → 2.5 | 1.9 → 1.8 |
+| Phone | Gate | 51 → 42 | 82,563 → 87,812 | 3.5 → 2.9 | 2.2 → 1.9 |
+| Phone | Sports ground | 45 → 36 | 68,178 → 73,319 | 2.8 → 3.2 | 2.6 → 1.9 |
+
+All ground of the campus is now one draw call and all land outside another, so there are fewer calls than before although the shapes are finer. GPU memory went from 157 to 153 MB on the desktop profile and stayed at 53 MB on the phone profile; the JavaScript heap grew by 0.3 MB. Script time at the start went from 4.2 to 3.9 s and from 7.0 to 6.3 s.
+
+**Still open**
+
+- The campus roads have no markings, because the video shows none.
+- On phones the cracks and the marks of the broom are left out.
+- There is no wet ground after rain, and the land has no slopes.
+- Buildings outside the campus are still large plain blocks: phase 9.

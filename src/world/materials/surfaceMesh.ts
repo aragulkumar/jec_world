@@ -155,8 +155,8 @@ export class SurfaceMesh {
     for (let index = 0; index < (order?.count ?? position.count); index += 1) this.indices.push(first + (order?.getX(index) ?? index))
   }
 
-  /** The vertices in small number formats, 32 bytes each. `bare` leaves out the material and the edges. */
-  protected pack(bare = false): THREE.BufferGeometry {
+  /** The vertices in small number formats, 32 bytes each. `bare` leaves out the material and the edges, `edgeless` only these. */
+  protected pack(bare = false, edgeless = bare): THREE.BufferGeometry {
     const geometry = new THREE.BufferGeometry()
     const count = this.vertices
     const normals = new Int8Array(count * 4)
@@ -168,7 +168,7 @@ export class SurfaceMesh {
     // The fourth colour value names the material and its wear.
     const colors = Uint16Array.from(this.colors, (value, index) => (bare && index % 4 === 3 ? 65535 : Math.round(value * 65535)))
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4, true))
-    if (!bare) geometry.setAttribute('panel', new THREE.Float16BufferAttribute(Uint16Array.from(this.panels, THREE.DataUtils.toHalfFloat), 4))
+    if (!edgeless) geometry.setAttribute('panel', new THREE.Float16BufferAttribute(Uint16Array.from(this.panels, THREE.DataUtils.toHalfFloat), 4))
     geometry.setIndex(this.indices)
     geometry.computeBoundingSphere()
     return geometry

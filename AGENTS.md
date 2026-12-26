@@ -43,6 +43,12 @@ Owner decisions, 2026-12-26 (vehicles inside the campus):
 - The Drive menu keeps all five vehicles for the visitor to the site: car, bicycle, motorbike, auto-rickshaw and college bus. Everyone else walks.
 - These rules go before what the video shows. Commit locally; **no push until the owner says so**.
 
+Owner decision, 2026-12-26 (pull requests of the realism work):
+
+- Every finished category of the realism work (`docs/REALISM.md`) is pushed as a pull request of its own, for GitHub user `kushvinth` to review. This replaces "no push" for these branches only.
+- The branches are `realism/1-buildings`, `realism/2-light` and so on. Each builds on the one before, and the first merges into `feature/next-update`, whose draft pull request into `main` collects them.
+- `main` and the live site stay as they are until the owner says so.
+
 ## Data truth
 
 - The supplied OSM extract is the only geographic source, except for features measured from the owner's video (`data/landmarks.json`). The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.

@@ -2,9 +2,9 @@
 
 Updated: 2026-12-26
 
-## Realism programme (local, branch `feature/next-update`, not pushed)
+## Realism programme (one pull request per phase, not merged, not deployed)
 
-The owner's directive of 2026-12-26: make the campus as close to a real place as a browser allows, in phases without a stop between them. What each phase changed, measured and left open is in [`REALISM.md`](REALISM.md).
+The owner's directive of 2026-12-26: make the campus as close to a real place as a browser allows, in phases without a stop between them. What each phase changed, measured and left open is in [`REALISM.md`](REALISM.md). Each finished phase is pushed on its own branch, `realism/1-buildings` onwards, as a pull request into the one before; the first goes into `feature/next-update`, whose draft pull request into `main` collects them. `main` and the live site are unchanged.
 
 | Phase | State |
 | --- | --- |
@@ -13,7 +13,7 @@ The owner's directive of 2026-12-26: make the campus as close to a real place as
 | 3 Plants | Done. 102 of 102 data tests and 73 of 73 browser tests on the graphics card passed; after the last changes to palms and reeds the 13 nearest browser tests ran again and passed. |
 | 4 People | Done. 113 of 113 data tests and 73 of 73 browser tests on the graphics card passed. |
 | 5 Vehicles | Done. 124 of 124 data tests and 73 of 73 browser tests on the graphics card passed. Two traffic tests counted frames and failed on a fast, idle machine; they now wait for simulated time. |
-| 6 Ground and roads | Not started |
+| 6 Ground and roads | Done. 131 of 131 data tests, ten of them new for the ground, and 73 of 73 browser tests on the graphics card passed. |
 | 7 Sky and atmosphere | Not started |
 | 8 Performance | Not started |
 | 9 Visual QA, 10 final pass, 11 profiling | Not started |

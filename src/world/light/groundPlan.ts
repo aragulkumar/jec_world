@@ -8,7 +8,6 @@ import { landmarks } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { surroundings } from '../../data/surroundings'
 import { COLORS, ROAD_WIDTH_M, TRACK_LINE_WIDTH_M } from '../config'
-import { FIELDS, LAWNS } from '../ground/land'
 import { forecourtRing, PAVED, plazaApron, roadStretches } from '../landmarks/replaced'
 import type { Plant } from '../flora/plants'
 import { SURROUND_M } from './state'
@@ -86,7 +85,7 @@ export function heightPicture(buildings: Structure[], plants: Plant[], size: num
 
 /** Colour of the ground, buildings and trees left out. */
 export function groundPicture(campus: CampusData, size: number): HTMLCanvasElement {
-  const context = canvas(size, FIELDS[1])
+  const context = canvas(size, COLORS.scrub)
   const fill = (rings: Vec2[][], color: string) => {
     trace(context, rings)
     context.fillStyle = color
@@ -97,7 +96,7 @@ export function groundPicture(campus: CampusData, size: number): HTMLCanvasEleme
     context.strokeStyle = kind === 'footway' ? '#a2957e' : '#61615e'
     line(context, points, kind === 'primary' ? 11 : 6)
   }
-  fill([campus.boundary], LAWNS[1])
+  fill([campus.boundary], COLORS.openGround)
   for (const { kind, polygons } of campus.areas) if (kind === 'grass') for (const polygon of polygons) fill(polygon, COLORS.grass)
   for (const { polygons } of siteDetails.wetlands) for (const polygon of polygons) fill(polygon, '#46585a')
   for (const ring of plazaApron(campus)) fill([ring], COLORS.concrete)

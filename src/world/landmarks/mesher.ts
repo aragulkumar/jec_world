@@ -22,6 +22,8 @@ export interface Corner {
 interface Data {
   /** takes texture coordinates */
   uv?: boolean
+  /** level ground: carries where it lies in the pattern of its slabs instead of the edges of its faces */
+  laid?: boolean
   /** takes `motion`, for the animated materials */
   motion?: boolean
   /** drawn by a material that knows nothing of kinds and edges */
@@ -39,8 +41,18 @@ const unit = (v: Point): Point => {
 const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const UP: Point = [0, 1, 0]
 
+/** How slabs lie on the faces added next: the way their rows run, a corner where four meet, and their length and width; 0 for none. */
+export interface Laying {
+  along: Readonly<Flat>
+  from: Readonly<Flat>
+  bay: Readonly<Flat>
+}
+const NO_SLABS: Laying = { along: [1, 0], from: [0, 0], bay: [0, 0] }
+
 export class Mesher extends SurfaceMesh {
   private readonly uvs: number[] = []
+  private readonly slabs: number[] = []
+  laying: Laying = NO_SLABS
   private readonly extra: number[] = []
   private x = 0
   private z = 0
@@ -72,6 +84,11 @@ export class Mesher extends SurfaceMesh {
   protected override vertex([x, y, z]: Point, [nx, ny, nz]: Point, finish: Finish, edges: Edges, coords?: readonly number[]) {
     const { cos, sin } = this
     super.vertex([this.x + x * cos + z * sin, y, this.z - x * sin + z * cos], [nx * cos + nz * sin, ny, nz * cos - nx * sin], finish, edges)
+    if (this.data.laid) {
+      const { along, from, bay } = this.laying
+      const [east, south] = [this.x + x * cos + z * sin - from[0], this.z - x * sin + z * cos - from[1]]
+      this.slabs.push(coords?.[0] ?? east * along[0] + south * along[1], coords?.[1] ?? south * along[0] - east * along[1], bay[0], bay[1])
+    }
     if (this.data.uv) this.uvs.push(coords?.[0] ?? 0, coords?.[1] ?? 0)
     if (this.data.motion) this.extra.push(...this.motion)
   }
@@ -117,11 +134,19 @@ export class Mesher extends SurfaceMesh {
     return this
   }
 
-  /** A flat polygon at height y, facing up. `rim` rounds its edges, for four corners. */
-  flat(ring: Flat[], y: number, look: Look, rim = false): this {
+  /** Runs `parts` with slabs laid in this way. */
+  lay(laying: Laying | undefined, parts: () => void): this {
+    this.laying = laying ?? NO_SLABS
+    parts()
+    this.laying = NO_SLABS
+    return this
+  }
+
+  /** A flat polygon at height y, facing up. `rim` rounds its edges, for four corners; `coords` places each corner in the pattern. */
+  flat(ring: Flat[], y: number, look: Look, rim = false, coords?: readonly Flat[]): this {
     const finish = finishOf(look)
     const place = ([x, z]: Flat): Point => [x, y, z]
-    if (ring.length === 4) this.polygon(ring.map(place), UP, finish, rim ? [1, 1, 1, 1] : undefined)
+    if (ring.length === 4 || coords) this.polygon(ring.map(place), UP, finish, rim ? [1, 1, 1, 1] : undefined, coords)
     else {
       const contour = ring.map(([x, z]) => new THREE.Vector2(x, z))
       for (const corners of THREE.ShapeUtils.triangulateShape(contour, [])) this.polygon(corners.map((index) => place(ring[index])), UP, finish)
@@ -143,8 +168,15 @@ export class Mesher extends SurfaceMesh {
     return this
   }
 
-  /** An extruded polygon: sides and top. */
-  prism(ring: Flat[], y0: number, y1: number, look: Look, top: Look = look): this {
+  /** A convex face facing up whose corners need not lie at one height; `coords` places each in the pattern of the slabs. */
+  sheet(corners: Point[], look: Look, coords?: readonly Flat[]): this {
+    const normal = unit(cross(minus(corners[1], corners[0]), minus(corners[2], corners[0])))
+    this.polygon(corners, normal[1] < 0 ? [-normal[0], -normal[1], -normal[2]] : normal, finishOf(look), undefined, coords)
+    return this
+  }
+
+  /** The upright sides of an extruded polygon. */
+  walls(ring: Flat[], y0: number, y1: number, look: Look): this {
     const turn = ring.reduce((sum, [x, z], index) => {
       const [nx, nz] = ring[(index + 1) % ring.length]
       return sum + x * nz - nx * z
@@ -156,7 +188,12 @@ export class Mesher extends SurfaceMesh {
       const normal = unit([sign * (bz - az), 0, -sign * (bx - ax)])
       this.polygon([[ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az]], normal, finish, [-1, 1, 1, 1])
     })
-    return this.flat(ring, y1, top, true)
+    return this
+  }
+
+  /** An extruded polygon: sides and top. */
+  prism(ring: Flat[], y0: number, y1: number, look: Look, top: Look = look): this {
+    return this.walls(ring, y0, y1, look).flat(ring, y1, top, true)
   }
 
   /** A square-section bar between two points, without end caps. */
@@ -237,7 +274,8 @@ export class Mesher extends SurfaceMesh {
   }
 
   geometry(): THREE.BufferGeometry {
-    const geometry = this.pack(this.data.bare)
+    const geometry = this.pack(this.data.bare, this.data.laid)
+    if (this.data.laid) geometry.setAttribute('laid', new THREE.Float32BufferAttribute(this.slabs, 4))
     if (this.data.uv) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
     if (this.data.motion) geometry.setAttribute('motion', new THREE.Float32BufferAttribute(this.extra, 3))
     return geometry

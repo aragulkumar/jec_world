@@ -6,7 +6,7 @@ function ringToVector2(ring: Ring): THREE.Vector2[] {
   return ring.map(([x, z]) => new THREE.Vector2(x, -z))
 }
 
-export function toShapes(polygons: MultiPolygon): THREE.Shape[] {
+function toShapes(polygons: MultiPolygon): THREE.Shape[] {
   return polygons.map((polygon: Polygon) => {
     const shape = new THREE.Shape(ringToVector2(polygon[0]))
     shape.closePath()
@@ -19,9 +19,9 @@ export function toShapes(polygons: MultiPolygon): THREE.Shape[] {
   })
 }
 
-function mergeOrThrow(geometries: THREE.BufferGeometry[], useGroups: boolean, label: string): THREE.BufferGeometry {
+function mergeOrThrow(geometries: THREE.BufferGeometry[], label: string): THREE.BufferGeometry {
   if (geometries.length === 1) return geometries[0]
-  const merged = mergeGeometries(geometries, useGroups)
+  const merged = mergeGeometries(geometries)
   if (!merged) throw new Error(`Could not merge ${label} geometry`)
   for (const geometry of geometries) geometry.dispose()
   return merged
@@ -30,26 +30,9 @@ function mergeOrThrow(geometries: THREE.BufferGeometry[], useGroups: boolean, la
 /** Flat XZ geometry at height y, with holes supported. */
 export function flatGeometry(polygons: MultiPolygon, y: number): THREE.BufferGeometry {
   const geometries = toShapes(polygons).map((shape) => new THREE.ShapeGeometry(shape, 1))
-  const geometry = mergeOrThrow(geometries, false, 'flat polygon')
+  const geometry = mergeOrThrow(geometries, 'flat polygon')
   geometry.rotateX(-Math.PI / 2)
   geometry.translate(0, y, 0)
-  geometry.computeBoundingSphere()
-  return geometry
-}
-
-/** Extruded massing geometry sitting on y = 0 with upward-facing caps. */
-export function extrudedGeometry(polygons: MultiPolygon, height: number): THREE.BufferGeometry {
-  const geometries = toShapes(polygons).map(
-    (shape) =>
-      new THREE.ExtrudeGeometry(shape, {
-        depth: height,
-        bevelEnabled: false,
-        curveSegments: 1,
-        steps: 1,
-      }),
-  )
-  const geometry = mergeOrThrow(geometries, true, 'building')
-  geometry.rotateX(-Math.PI / 2)
   geometry.computeBoundingSphere()
   return geometry
 }

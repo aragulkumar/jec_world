@@ -48,13 +48,13 @@ export function buildCourtyard(solid: Mesher, ground: Mesher, net: Mesher, glow:
   if (!area) return
   const half = area.wide / 2
   const side = area.tall / 2
-  blendedGround(ground, area, CELLS, 0.12, (east, north) => soilAt(east, north, half, side))
+  blendedGround(ground, area, CELLS, 0.02, (east, north) => soilAt(east, north, half, side))
 
   // The pitch runs north to south.
   const strip = (w: number, t: number, y: number, look: Finish) =>
     ground.flat([area.at(-w, -t), area.at(w, -t), area.at(w, t), area.at(-w, t)], y, look)
-  strip(4.5, 14, 0.13, PITCH_WORN)
-  strip(1.6, 11, 0.133, PITCH)
+  strip(4.5, 14, 0.03, PITCH_WORN)
+  strip(1.6, 11, 0.034, PITCH)
   for (const end of [-1, 1]) {
     paint(ground, area.at(-1.6, end * 8.8), area.at(1.6, end * 8.8), 'clay')
     paint(ground, area.at(-1.6, end * 10), area.at(1.6, end * 10), 'clay')
@@ -74,7 +74,7 @@ export function buildCourtyard(solid: Mesher, ground: Mesher, net: Mesher, glow:
     solid.bar([a[0], 3, a[1]], [b[0], 3, b[1]], 0.05, STEEL)
     if (lane === 4) break
     const mat = [area.at(east + 0.5, south + 0.6), area.at(east + width - 0.5, south + 0.6), area.at(east + width - 0.5, south + length), area.at(east + 0.5, south + length)]
-    ground.flat(mat, 0.135, MAT)
+    ground.flat(mat, 0.036, MAT)
   }
   netting(net, area.at(west, south), area.at(west + width * 4, south), 0, 3, 0.28, '#36564a')
 

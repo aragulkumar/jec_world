@@ -89,6 +89,13 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Walk collision | Gameplay approximation | Solid footprints, boundary and obstacle circles. Obstacle radii are not measured; courtyards with no mapped passage cannot be walked into. |
 | People: clothes, build, company, walks, conversations | Invented | General character as in the video (light shirts and kurtas, dark trousers, twos and threes on plaza and avenue). No real person is shown; everybody has the same plain face. |
 | Shapes, sizes, colours and handling of vehicles | Estimated | Own shapes after no make. The bus (colour, window band, lettering, mirrors) and the auto-rickshaw (yellow under a black hood) have the general look seen in the video; number plates are blank. |
+| Heights of roads, paving and sports grounds above the soil, banks of soil beside them | Display estimate | Roads and paving about 0.1 m, others 0.03 to 0.06 m. No levels are mapped. |
+| Bays and joints of the roads, slabs of the plaza, rounded corners at junctions | Estimated | 4.5 m bays, 1.2 m slabs, 3.2 m radius. The lines of the roads are the map's. |
+| Tyre bands, stains, cracks, bays cast anew, dust, moss, weeds, soil on the edges | Visual estimate | Character as in the video (pale, dusty concrete with broken edges); no single mark is surveyed. |
+| Covered drain along the south side of the avenue | Estimated | The video shows slabs along the verge; their size, the gratings and that a drain lies under them are guesses. |
+| Road markings | Left out | The video shows none on the campus roads. |
+| Bare ground under parked cars and buses | Estimated | Goes with the estimated parking spots. |
+| Shores and pools of the wetlands, land beyond the edge of the extract | Invented detail | The mapped outline is the middle of the shore; how the waterline wanders is made up. |
 | Terrain elevation | Not present | Ground is flat. |
 
 Everything positioned by `scripts/generate-site-details.mjs` is estimated, even where it sits beside a mapped road or lawn. Only the two gates and the wetland outline in `site-details.json` come from OSM.
@@ -106,6 +113,6 @@ OSM source and derived geometry are provided under the [Open Database License 1.
 
 ## Street and building detail (estimated)
 
-Nothing is planted on anything listed in `data/landmarks.json` (turf, courts, structures, fences, medians, the gate and its apron). Planter trees cross the portico forecourts as they do in the video, but never within 9 m of a door's centre line. All of this is illustrative, placed by code and approved by the owner as scenery: compound wall and gate frames (the wall follows the mapped boundary; its height, look and openings are guesses), kerbs and road markings, benches, bins, roadside bushes, grass tufts, and estimated doors, sunshades and plinths.
+Nothing is planted on anything listed in `data/landmarks.json` (turf, courts, structures, fences, medians, the gate and its apron). Planter trees cross the portico forecourts as they do in the video, but never within 9 m of a door's centre line. All of this is illustrative, placed by code and approved by the owner as scenery: compound wall and gate frames (the wall follows the mapped boundary; its height, look and openings are guesses), kerbs, benches, bins, roadside bushes, grass tufts, and estimated doors, sunshades and plinths.
 
 The finer shapes added on 2026-12-26 are estimates of the same kind: the capping and piers of the compound wall, the slats and legs of benches, the bins, the lamp posts and their heads, rims and steps of planters, and the grain, stains, drips and worn edges of every surface. The roof turrets follow a private photo (flared neck, four posts round a dark opening, broad eave, bulging cap, knob and spire); their sizes are read by eye. The photos show weathering in general; no single stain is surveyed.
