@@ -9,7 +9,7 @@ import { siteDetails } from '../data/siteDetails'
 import { inForecourt, porchAreas } from '../../scripts/site-geometry.mjs'
 import { appearance } from '../data/appearance'
 import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTH_M } from './config'
-import { noise } from './foliage'
+import { noise } from './noise'
 import { inClearing, onLandmark } from './landmarks/keepout'
 
 export interface Placement {

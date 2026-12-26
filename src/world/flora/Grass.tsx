@@ -1,5 +1,5 @@
 /** Blades of grass round the viewer, wherever the ground below is grown over. Seen from higher up the ground's own pattern does. */
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../../contracts'
@@ -8,6 +8,8 @@ import { siteDetails } from '../../data/siteDetails'
 import { flatGeometry } from '../geometry'
 import { groundMaterial } from '../ground/groundShader'
 import { GROUND_LAYER, Overhead } from '../ground/overhead'
+import { kindCode } from '../materials/kinds'
+import { usePainted } from '../usePainted'
 import { bladeGeometry, grassMaterial, PIECE_M } from './grassShader'
 
 interface Sward {
@@ -79,10 +81,10 @@ function plant(buildings: Structure[], quality: Quality) {
   const width = 2 * (reach + SLACK_M)
   const overhead = new Overhead(quality === 'high' ? 512 : 256, width, SLACK_M)
   // Nothing grows under roofs and in water; seen only from above.
-  const bare = new THREE.Mesh(
-    flatGeometry([...buildings.flatMap((building) => building.geometry.polygons), ...siteDetails.wetlands.flatMap((wetland) => wetland.polygons)], 1.2),
-    groundMaterial({ color: '#000000' }, { kind: 'concrete' }),
-  )
+  const covers = flatGeometry([...buildings.flatMap((building) => building.geometry.polygons), ...siteDetails.wetlands.flatMap((wetland) => wetland.polygons)], 1.2)
+  const concrete = Array.from({ length: covers.getAttribute('position').count }, () => [0, 0, 0, kindCode('concrete')]).flat()
+  covers.setAttribute('color', new THREE.Float32BufferAttribute(concrete, 4))
+  const bare = new THREE.Mesh(covers, groundMaterial())
   bare.name = 'grass-keeps-out'
   bare.layers.set(GROUND_LAYER)
   return {
@@ -98,17 +100,9 @@ function plant(buildings: Structure[], quality: Quality) {
 
 export function Grass({ buildings, quality }: { buildings: Structure[]; quality: Quality }) {
   const gl = useThree((state) => state.gl)
-  const invalidate = useThree((state) => state.invalidate)
   const lawn = useMemo(() => plant(buildings, quality), [buildings, quality])
   useEffect(() => () => lawn.dispose(), [lawn])
-  useEffect(() => {
-    const again = () => {
-      lawn.overhead.forget()
-      invalidate()
-    }
-    gl.domElement.addEventListener('webglcontextrestored', again)
-    return () => gl.domElement.removeEventListener('webglcontextrestored', again)
-  }, [gl, invalidate, lawn])
+  usePainted(useCallback(() => lawn.overhead.forget(), [lawn]))
 
   useFrame(({ camera, scene }) => {
     const near = camera.position.y < lawn.reach

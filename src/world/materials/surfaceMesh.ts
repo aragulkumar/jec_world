@@ -155,6 +155,33 @@ export class SurfaceMesh {
     for (let index = 0; index < (order?.count ?? position.count); index += 1) this.indices.push(first + (order?.getX(index) ?? index))
   }
 
+  /**
+   * Sorts the triangles from high to low, for layers of ground seen from above: what lies under another
+   * is then found hidden before it is shaded. Of two at one height the later one goes first, so a
+   * material that wants to be nearer (`LessDepth`) shows the same one as before.
+   */
+  protected highestFirst() {
+    const { indices, positions } = this
+    const top = (triangle: number) => Math.max(...[0, 1, 2].map((corner) => positions[indices[triangle * 3 + corner] * 3 + 1]))
+    const order = Array.from({ length: indices.length / 3 }, (_, index) => ({ index, y: top(index) }))
+    order.sort((a, b) => b.y - a.y || b.index - a.index)
+    const sorted = order.flatMap(({ index }) => indices.slice(index * 3, index * 3 + 3))
+    sorted.forEach((vertex, index) => (indices[index] = vertex))
+  }
+
+  /** Moves the triangles that stay below `height` to the end and tells how many indices come before them. */
+  protected lowLast(height: number): number {
+    const { indices, positions } = this
+    const [tall, low]: number[][] = [[], []]
+    for (let first = 0; first < indices.length; first += 3) {
+      const corners = indices.slice(first, first + 3)
+      const rises = corners.some((corner) => positions[corner * 3 + 1] > height)
+      ;(rises ? tall : low).push(...corners)
+    }
+    ;[...tall, ...low].forEach((vertex, index) => (indices[index] = vertex))
+    return tall.length
+  }
+
   /** The vertices in small number formats, 32 bytes each. `bare` leaves out the material and the edges, `edgeless` only these. */
   protected pack(bare = false, edgeless = bare): THREE.BufferGeometry {
     const geometry = new THREE.BufferGeometry()

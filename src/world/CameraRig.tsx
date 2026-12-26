@@ -31,6 +31,8 @@ interface CameraRigProps {
   /** the opening or the tour; see useFlight */
   flight?: FlightRequest | null
   onFlightEnd?: () => void
+  /** the flight waits at its beginning */
+  held: boolean
 }
 
 interface Flight {
@@ -114,7 +116,7 @@ function overviewPose(boundary: Vec2[], aspect: number): Pose & { distance: numb
   return { position: TARGET.clone().addScaledVector(preset.direction, distance).toArray(), target: TARGET.toArray(), distance }
 }
 
-export function CameraRig({ boundary, extent, resetToken, buildings, focus, selectedId, walking, flight, onFlightEnd }: CameraRigProps) {
+export function CameraRig({ boundary, extent, resetToken, buildings, focus, selectedId, walking, flight, onFlightEnd, held }: CameraRigProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const gl = useThree((state) => state.gl)
   const size = useThree((state) => state.size)
@@ -139,6 +141,7 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
   const flyStep = useFlight({
     flight,
     onFlightEnd,
+    held,
     walking,
     buildings,
     controls: controlsRef,

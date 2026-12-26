@@ -7,7 +7,7 @@
 import type { LandmarkLine } from '../../contracts'
 import type { CampusData, Vec2 } from '../../data/campus'
 import { landmarks } from '../../data/landmarks'
-import { noise } from '../foliage'
+import { noise } from '../noise'
 import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
 
@@ -15,12 +15,12 @@ const GRASS: Finish = { color: '#486332', surface: 'lawn' }
 const WALL: Finish = { color: '#e8e6de', wear: 0.55 }
 const POST: Finish = { color: '#3c3f43', wear: 0.4 }
 const VERGE_KERB: Finish = { color: '#b4b1a9', surface: 'concrete', wear: 0.5 }
-const STRIPES: Finish = { color: '#ffffff', surface: 'concrete', wear: 0.45 }
+/** The blocks of the median's kerb, painted in turn. */
+const BLOCKS: Finish[] = ['#2f5a3a', '#e4dfc4'].map((color) => ({ color, surface: 'concrete', wear: 0.45 }))
 const VERGE_KERB_M = 0.22
 
 const KERB_M = 0.26
-/** Stripe blocks in one repeat of the kerb texture are this long together. */
-export const KERB_REPEAT_M = 2.4
+const BLOCK_M = 1.2
 
 const hedges = (landmarks as unknown as { planting?: { hedges?: Vec2[][] } }).planting?.hedges ?? []
 const medians = landmarks.lines.filter((line) => line.kind === 'palm-median')
@@ -111,19 +111,24 @@ export function avenueDrain(): { ring: Vec2[]; laid: Vec2[] }[] {
   })
 }
 
-/** A kerb along a to b, its stripes set by the distance travelled. */
-function kerb(kerbs: Mesher, a: Vec2, b: Vec2, top: number) {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-  const [nx, nz] = [(-(b[1] - a[1]) / length) * (KERB_M / 2), ((b[0] - a[0]) / length) * (KERB_M / 2)]
-  const u = length / KERB_REPEAT_M
-  const uv = [[0, 0], [u, 0], [u, 1], [0, 1]] as [[number, number], [number, number], [number, number], [number, number]]
-  const at = (p: Vec2, side: number, y: number): Point => [p[0] + nx * side, y, p[1] + nz * side]
-  kerbs.quad(at(a, 1, top), at(b, 1, top), at(b, -1, top), at(a, -1, top), STRIPES, uv, [1, 1, 1, 1])
-  kerbs.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, top), at(a, 1, top), STRIPES, uv, [-1, 1, 1, 1])
-  kerbs.quad(at(b, -1, 0), at(a, -1, 0), at(a, -1, top), at(b, -1, top), STRIPES, [uv[1], uv[0], uv[3], uv[2]], [-1, 1, 1, 1])
+/** A kerb of painted blocks along a to b. */
+function kerb(solid: Mesher, a: Vec2, b: Vec2, top: number) {
+  const { length, along, aside } = axes([a, b])
+  const at = (u: number, side: number, y: number): Point => {
+    const out = (side * KERB_M) / 2
+    return [a[0] + along[0] * u + aside[0] * out, y, a[1] + along[1] * u + aside[1] * out]
+  }
+  for (let block = 0; block * BLOCK_M < length; block += 1) {
+    const [from, to] = [block * BLOCK_M, Math.min(length, (block + 1) * BLOCK_M)]
+    const [first, last] = [from === 0 ? 1 : 0, to === length ? 1 : 0]
+    const look = BLOCKS[block % 2]
+    solid.quad(at(from, 1, top), at(to, 1, top), at(to, -1, top), at(from, -1, top), look, undefined, [1, last, 1, first])
+    solid.quad(at(from, 1, 0), at(to, 1, 0), at(to, 1, top), at(from, 1, top), look, undefined, [-1, last, 1, first])
+    solid.quad(at(to, -1, 0), at(from, -1, 0), at(from, -1, top), at(to, -1, top), look, undefined, [-1, first, 1, last])
+  }
 }
 
-function median(line: LandmarkLine, ground: Mesher, kerbs: Mesher) {
+function median(line: LandmarkLine, solid: Mesher, ground: Mesher) {
   const half = (line.widthM ?? 1) / 2
   const top = line.heightM + 0.06
   const { aside } = axes(line.points)
@@ -132,8 +137,8 @@ function median(line: LandmarkLine, ground: Mesher, kerbs: Mesher) {
   const bed = [offset(a, -half), offset(b, -half), offset(b, half), offset(a, half)]
   ground.flat(bed, top, GRASS)
   const edge = half + KERB_M / 2
-  for (const side of [-1, 1]) kerb(kerbs, offset(a, side * edge), offset(b, side * edge), top + 0.08)
-  for (const end of [a, b]) kerb(kerbs, offset(end, -edge - KERB_M / 2), offset(end, edge + KERB_M / 2), top + 0.08)
+  for (const side of [-1, 1]) kerb(solid, offset(a, side * edge), offset(b, side * edge), top + 0.08)
+  for (const end of [a, b]) kerb(solid, offset(end, -edge - KERB_M / 2), offset(end, edge + KERB_M / 2), top + 0.08)
 }
 
 /** The footprint of a wall `thick` metres thick along a to b. */
@@ -155,8 +160,8 @@ function posts(points: Vec2[], spacing: number, post: (x: number, z: number) => 
   })
 }
 
-export function buildAvenue(solid: Mesher, ground: Mesher, kerbs: Mesher, detail: boolean) {
-  for (const line of medians) median(line, ground, kerbs)
+export function buildAvenue(solid: Mesher, ground: Mesher, detail: boolean) {
+  for (const line of medians) median(line, solid, ground)
 
   for (const northWall of northWalls) {
     const tall = northWall.heightM

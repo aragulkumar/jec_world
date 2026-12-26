@@ -108,19 +108,22 @@ void main() {
   #include <colorspace_fragment>
 }`
 
+export const skyMaterial = () =>
+  new THREE.ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: { ...lightUniforms, ...shownUniforms, rows: { value: 2 } },
+  })
+
 /** The sky: scattered light with the sun or the moon in it, clouds, far towers, and stars at night. One draw call. */
 export function Sky() {
   const resources = useDisposable(
     useMemo(
       () => ({
         geometry: new THREE.IcosahedronGeometry(1, 2),
-        material: new THREE.ShaderMaterial({
-          vertexShader: VERTEX,
-          fragmentShader: FRAGMENT,
-          side: THREE.BackSide,
-          depthWrite: false,
-          uniforms: { ...lightUniforms, ...shownUniforms, rows: { value: 2 } },
-        }),
+        material: skyMaterial(),
       }),
       [],
     ),

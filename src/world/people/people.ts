@@ -61,6 +61,12 @@ const scale = new THREE.Vector3()
 const turn = new THREE.Quaternion()
 const UP = new THREE.Vector3(0, 1, 0)
 
+/** The joints of everybody are in the texture `pose`. */
+export const peopleMaterials = (pose: THREE.IUniform) => ({
+  seen: patchMaterial(new THREE.MeshStandardMaterial(), peoplePatch(pose)),
+  shade: patchMaterial(new THREE.MeshDepthMaterial(), peopleShade(pose)),
+})
+
 export class People {
   readonly mesh: THREE.BatchedMesh
   /** triangles drawn since the last `reset`, shadows not counted */
@@ -81,9 +87,9 @@ export class People {
     this.data = new Float32Array(ROW * rows)
     this.pose = new THREE.DataTexture(this.data, POSE_WIDTH * PER_ROW, rows, THREE.RGBAFormat, THREE.FloatType)
     this.pose.needsUpdate = true
-    const uniform = { value: this.pose }
-    this.material = patchMaterial(new THREE.MeshStandardMaterial(), peoplePatch(uniform))
-    this.shade = patchMaterial(new THREE.MeshDepthMaterial(), peopleShade(uniform))
+    const { seen, shade } = peopleMaterials({ value: this.pose })
+    this.material = seen
+    this.shade = shade
     const all: THREE.BufferGeometry[] = []
     this.shapes = shapes((geometry) => all.push(geometry) - 1)
     const sum = (read: (geometry: THREE.BufferGeometry) => number) => all.reduce((total, geometry) => total + read(geometry), 0)

@@ -14,9 +14,9 @@ import { buildLetterSign, buildPlatform, floorUnder } from './signs'
 import { buildSports } from './sports'
 
 export function buildLandmarks(campus: CampusData, detail: boolean) {
-  const solid = new Mesher()
+  // On phones the shadow of a kerb is smaller than a pixel of the shadow map.
+  const solid = new Mesher(detail ? {} : { shadowsFrom: 0.4 })
   const glow = new Mesher()
-  const kerbs = new Mesher({ uv: true })
   const ground = new Mesher({ laid: true })
   const water = new Mesher({ motion: true, bare: true })
   const cloth = new Mesher({ motion: true, bare: true })
@@ -24,7 +24,7 @@ export function buildLandmarks(campus: CampusData, detail: boolean) {
   buildPlaza(campus, solid, ground, glow)
   buildSports(solid, ground, net, detail)
   buildCourtyard(solid, ground, net, glow)
-  buildAvenue(solid, ground, kerbs, detail)
+  buildAvenue(solid, ground, detail)
   for (const item of landmarks.structures) {
     if (item.kind === 'gate') buildGate(item, solid, glow, detail)
     else if (item.kind === 'pavilion') buildPavilion(item, solid, detail)
@@ -41,6 +41,5 @@ export function buildLandmarks(campus: CampusData, detail: boolean) {
     water: water.geometry(),
     cloth: cloth.geometry(),
     net: net.geometry(),
-    kerbs: kerbs.geometry(),
   }
 }

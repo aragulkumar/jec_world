@@ -120,6 +120,15 @@ class ShadeMap {
   }
 }
 
+/** How many lights a shadow is drawn for is part of every shader program, so there are always as many, one without a map on low detail. */
+export const SHADE_LIGHTS = 3
+function restingLight() {
+  const light = new THREE.DirectionalLight()
+  light.castShadow = true
+  light.shadow.autoUpdate = false
+  return light
+}
+
 export class Shade {
   private readonly near: ShadeMap
   private readonly campus: ShadeMap
@@ -139,7 +148,7 @@ export class Shade {
     this.near = new ShadeMap(0, size, LAYER.still)
     this.campus = new ShadeMap(1, size, LAYER.still)
     this.moving = quality === 'high' ? new ShadeMap(2, 1024, LAYER.moving) : null
-    this.lights = [this.near, this.campus, this.moving].flatMap((map) => map?.light ?? [])
+    this.lights = [this.near.light, this.campus.light, this.moving?.light ?? restingLight()]
     lightUniforms.shadeNear.value = this.near.depth
     lightUniforms.shadeFar.value = this.campus.depth
     lightUniforms.shadeLife.value = this.moving?.depth ?? null

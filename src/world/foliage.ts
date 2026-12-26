@@ -9,6 +9,7 @@ import { siteDetails } from '../data/siteDetails'
 import { surroundings } from '../data/surroundings'
 import { entranceFrame, wallPoint } from './facade'
 import { inClearing, onLandmark } from './landmarks/keepout'
+import { clump, noise } from './noise'
 
 export interface Tree {
   x: number
@@ -16,22 +17,6 @@ export interface Tree {
   scale: number
   /** 0..1, picks the leaf colour */
   tint: number
-}
-
-/** Repeatable 0..1 value for a grid cell. */
-export function noise(x: number, z: number, salt = 0): number {
-  const value = Math.sin(x * 127.1 + z * 311.7 + salt * 74.7) * 43758.5453
-  return value - Math.floor(value)
-}
-
-/** Smooth noise, for woods that clump instead of an even scatter. */
-export function clump(x: number, z: number, size: number): number {
-  const [gx, gz] = [Math.floor(x / size), Math.floor(z / size)]
-  const [fx, fz] = [x / size - gx, z / size - gz]
-  const [sx, sz] = [fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)]
-  const top = noise(gx, gz) * (1 - sx) + noise(gx + 1, gz) * sx
-  const bottom = noise(gx, gz + 1) * (1 - sx) + noise(gx + 1, gz + 1) * sx
-  return top * (1 - sz) + bottom * sz
 }
 
 interface Region {

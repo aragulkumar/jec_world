@@ -17,7 +17,7 @@ export function Streets({ campus, buildings, quality }: { campus: CampusData; bu
         wall: wallGeometry(campus, quality === 'high'),
         bench: benchGeometry(quality === 'high'),
         bin: binGeometry(quality === 'high'),
-        painted: surfaceMaterial({ vertexColors: true }, { panel: true }),
+        painted: surfaceMaterial(),
       }),
       [campus, quality],
     ),
@@ -29,7 +29,7 @@ export function Streets({ campus, buildings, quality }: { campus: CampusData; bu
 
   return (
     <group name="streets">
-      <mesh name="compound-wall" geometry={resources.wall} material={resources.painted} castShadow receiveShadow dispose={null} />
+      <Instances name="compound-wall" geometry={resources.wall} material={resources.painted} castShadow receiveShadow />
       <Instances name="benches" items={items.benches} geometry={resources.bench} material={resources.painted} castShadow />
       <Instances name="bins" items={items.bins} geometry={resources.bin} material={resources.painted} castShadow />
     </group>

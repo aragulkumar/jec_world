@@ -34,7 +34,7 @@ export function useInstances(items: InstanceSetup[]) {
       dummy.scale.set(...(item.scale ?? [1, 1, 1]))
       dummy.updateMatrix()
       mesh.setMatrixAt(index, dummy.matrix)
-      if (item.color) mesh.setColorAt(index, color.set(item.color))
+      mesh.setColorAt(index, color.set(item.color ?? '#ffffff'))
     })
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true

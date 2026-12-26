@@ -1,0 +1,88 @@
+/**
+ * Holds back the first picture until the graphics card has compiled what it needs, and a change of the
+ * detail level likewise, so that the page never stands still for it. Stands before everything else in
+ * the scene: the card compiles while the rest is being built.
+ */
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import type { Quality } from '../contracts'
+import { Shaders } from './shaders'
+
+/** How often to ask whether the card is done, and the rest after a flight before anything more is compiled. */
+const ASK_MS = 12
+const REST_MS = 400
+
+interface ShaderStartProps {
+  quality: Quality
+  /** the detail level being drawn; null while nothing can be */
+  shown: Quality | null
+  onShow: (quality: Quality | null) => void
+  onFirstPicture: () => void
+  /** false while only the plan can be drawn, without what stands on it */
+  standing: boolean
+  onStanding: () => void
+  /** nothing moves that a short stop would disturb */
+  calm: boolean
+}
+
+export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, onStanding, calm }: ShaderStartProps) {
+  const gl = useThree((state) => state.gl)
+  const scene = useThree((state) => state.scene)
+  const frameloop = useThree((state) => state.frameloop)
+  const invalidate = useThree((state) => state.invalidate)
+  const shaders = useMemo(() => new Shaders(gl, scene), [gl, scene])
+  useMemo(() => shaders.start(quality, !standing), [shaders, quality])
+
+  useEffect(() => {
+    if (shown === quality) return
+    shaders.start(quality, !standing)
+    // On a change the viewer may stand anywhere, so everything has to be there.
+    if (shown) while (shaders.next());
+    let timer = 0
+    const ask = () => {
+      if (shaders.settle()) onShow(quality)
+      else timer = window.setTimeout(ask, ASK_MS)
+    }
+    ask()
+    return () => window.clearTimeout(timer)
+  }, [onShow, quality, shaders, shown, standing])
+
+  // The campus first, then one piece after another of what is only seen from close by.
+  useEffect(() => {
+    if (shown !== quality || (standing && !calm)) return
+    let timer = 0
+    let begun = false
+    const go = () => {
+      if (shaders.settle()) {
+        if (begun && !standing) return onStanding()
+        begun = true
+        if (!shaders.next()) return
+      }
+      timer = window.setTimeout(go, ASK_MS)
+    }
+    timer = window.setTimeout(go, standing ? REST_MS : 0)
+    return () => window.clearTimeout(timer)
+  }, [calm, onStanding, quality, shaders, shown, standing])
+
+  // A graphics context that comes back has lost all programs.
+  useEffect(() => {
+    const again = () => {
+      shaders.forget()
+      onShow(null)
+    }
+    gl.domElement.addEventListener('webglcontextrestored', again)
+    return () => gl.domElement.removeEventListener('webglcontextrestored', again)
+  }, [gl, onShow, shaders])
+
+  useEffect(() => {
+    if (frameloop !== 'never') invalidate()
+  }, [frameloop, invalidate])
+
+  const told = useRef(false)
+  useFrame(() => {
+    if (told.current) return
+    told.current = true
+    onFirstPicture()
+  })
+  return null
+}

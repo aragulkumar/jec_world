@@ -14,6 +14,7 @@ import { shadeState } from './light/shade'
 import { patchMaterial, type MaterialPatch } from './materials/patch'
 import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
+import { drawingSheet } from './textures'
 
 interface BuildingMassingProps {
   buildings: Structure[]
@@ -26,10 +27,9 @@ const NEAR_M: Record<Quality, number> = { high: 95, low: 45 }
 const HYSTERESIS_M = 15
 
 function signTexture(sign: SignPlacement): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = sign.ground === null ? 2048 : 1024
-  canvas.height = Math.max(64, Math.round((canvas.width * sign.height) / sign.width))
-  const context = canvas.getContext('2d') as CanvasRenderingContext2D
+  const width = sign.ground === null ? 2048 : 1024
+  const context = drawingSheet(width, Math.max(64, Math.round((width * sign.height) / sign.width)))
+  const { canvas } = context
   if (sign.ground !== null) {
     context.fillStyle = sign.ground ?? '#fbfaf5'
     context.fillRect(0, 0, canvas.width, canvas.height)
@@ -60,19 +60,15 @@ function signTexture(sign: SignPlacement): THREE.CanvasTexture {
 /** Painted boards and letters, lit a little by their own lamp after dark. */
 const SIGN: MaterialPatch = { key: 'sign', color: 'totalEmissiveRadiance = diffuseColor.rgb * lampLevel * 0.16;' }
 
+/** Only free letters are cut out and seen from behind, but this way boards share their shader program. */
+export const signMaterial = (map: THREE.Texture) =>
+  patchMaterial(new THREE.MeshStandardMaterial({ map, color: '#e8e6e0', roughness: 0.55, alphaTest: 0.4, side: THREE.DoubleSide }), SIGN)
+
 function Sign({ sign }: { sign: SignPlacement }) {
   const parts = useDisposable(
     useMemo(() => {
       const map = signTexture(sign)
-      const free = sign.ground === null
-      const material = new THREE.MeshStandardMaterial({
-        map,
-        color: '#e8e6e0',
-        roughness: 0.55,
-        alphaTest: free ? 0.4 : 0,
-        side: free ? THREE.DoubleSide : THREE.FrontSide,
-      })
-      return { map, geometry: new THREE.PlaneGeometry(sign.width, sign.height), material: patchMaterial(material, SIGN) }
+      return { map, geometry: new THREE.PlaneGeometry(sign.width, sign.height), material: signMaterial(map) }
     }, [sign]),
   )
   return (
@@ -145,7 +141,7 @@ export function BuildingMassing({ buildings, selectedId, quality }: BuildingMass
   const shapes = useDisposable(
     useMemo(() => ({ near: finialGeometry('near'), far: finialGeometry(quality === 'high' ? 'far' : 'least') }), [quality]),
   )
-  const paint = useDisposable(useMemo(() => ({ finial: surfaceMaterial({ vertexColors: true }, { panel: true }) }), []))
+  const paint = useDisposable(useMemo(() => ({ finial: surfaceMaterial() }), []))
 
   const facades = useMemo(() => facadeMaterials(HIGHLIGHT), [])
   useEffect(

@@ -122,7 +122,7 @@ vec3 mirrored(vec3 way, float rough, Around a) {
   return mix(low, skyMirrored(way, rough), smoothstep(rim - soft, rim + soft, way.y));
 }
 
-/** Shade read over five by five texels in nine reads (after the filter by Castano). */
+/** Shade read over five by five texels in nine reads (after the filter by Castano), or in five where they lie all in the sun or all in shade. */
 float shadeSoft(sampler2DShadow map, vec3 at, float size) {
   vec2 uv = at.xy * size;
   vec2 base = floor(uv + 0.5);
@@ -133,7 +133,10 @@ float shadeSoft(sampler2DShadow map, vec3 at, float size) {
   vec3 vw = vec3(4.0 - 3.0 * st.y, 7.0, 1.0 + 3.0 * st.y);
   vec3 v = vec3((3.0 - 2.0 * st.y) / vw.x - 2.0, (3.0 + st.y) / vw.y, st.y / vw.z + 2.0) / size;
   #define SHADE(i, j) uw[i] * vw[j] * textureLod(map, vec3(base + vec2(u[i], v[j]), at.z), 0.0)
-  return (SHADE(0, 0) + SHADE(1, 0) + SHADE(2, 0) + SHADE(0, 1) + SHADE(1, 1) + SHADE(2, 1) + SHADE(0, 2) + SHADE(1, 2) + SHADE(2, 2)) / 144.0;
+  float sum = SHADE(0, 0) + SHADE(2, 0) + SHADE(0, 2) + SHADE(2, 2) + SHADE(1, 1);
+  float most = (uw.x + uw.z) * (vw.x + vw.z) + 49.0;
+  if (sum < 0.01 || sum > most - 0.01) return sum / most;
+  return (sum + SHADE(1, 0) + SHADE(0, 1) + SHADE(2, 1) + SHADE(1, 2)) / 144.0;
 }
 
 /** Shade read over three by three texels in four reads. */
@@ -185,8 +188,30 @@ float sunShade(vec3 at, vec3 facing) {
   return open * cloudOpen(at);
 }`
 
+/**
+ * Reads the shadows before anything else is worked out, for surfaces that know early which way they
+ * face. The order counts: a shadow takes many registers to read, so as little as possible may wait in
+ * others meanwhile. With a few more in use, Intel's compiler shades 8 pixels at a time instead of 16.
+ */
+export const sunFirst = ({ facing, edges }: { facing: string; edges?: string }) => /* glsl */ `
+{
+  vec3 facing = normalize(${facing});
+  // Light can only reach a side that faces away from the sun at its rounded edges.
+  sunOpen = dot(facing, sunWay) > -0.25${edges ? ` || ${edges}` : ''} ? sunShade(vPlace, facing) : 0.0;
+}`
+
 /** Works out the light of the sun and the surroundings and hands both to the material. */
 export const LIGHT_MAIN = /* glsl */ `
+vec3 placeNormal = transformNormalByInverseViewMatrix(normal, viewMatrix);
+vec3 placeFacing = transformNormalByInverseViewMatrix(nonPerturbedNormal, viewMatrix);
+#ifndef SHADE_AT
+  #define SHADE_AT vPlace
+#endif
+#if defined( SUN_FROM_BEHIND )
+  sunOpen = sunShade(SHADE_AT, placeFacing);
+#elif ! defined( SUN_KNOWN )
+  sunOpen = dot(placeNormal, sunWay) > -0.25 ? sunShade(SHADE_AT, placeFacing) : 0.0;
+#endif
 vec3 geometryPosition = -vViewPosition;
 vec3 geometryNormal = normal;
 vec3 geometryViewDir = normalize(vViewPosition);
@@ -196,22 +221,12 @@ vec3 geometryClearcoatNormal = vec3(0.0);
   material.dfg = texture2D(dfgLUT, vec2(material.roughness, dotNVms)).rg;
   material.multiScatteringCompensation = 1.0 + material.specularColorBlended * (1.0 / (material.dfg.x + material.dfg.y) - 1.0);
 #endif
-vec3 placeNormal = transformNormalByInverseViewMatrix(normal, viewMatrix);
-vec3 placeFacing = transformNormalByInverseViewMatrix(nonPerturbedNormal, viewMatrix);
-#ifndef SHADE_AT
-  #define SHADE_AT vPlace
-#endif
-around = aroundAt(vPlace, placeFacing);
 IncidentLight directLight;
 directLight.visible = true;
 directLight.direction = normalize((viewMatrix * vec4(sunWay, 0.0)).xyz);
-#ifdef SUN_FROM_BEHIND
-  sunOpen = sunShade(SHADE_AT, placeFacing);
-#else
-  sunOpen = dot(placeNormal, sunWay) > -0.25 ? sunShade(SHADE_AT, placeFacing) : 0.0;
-#endif
 directLight.color = sunLight * sunOpen;
 RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+around = aroundAt(vPlace, placeFacing);
 vec3 iblIrradiance = vec3(0.0);
 vec3 irradiance = softLight(placeNormal, around) + lampsAt(vPlace, placeNormal) + beamsAt(vPlace, placeNormal);
 #if defined( RE_IndirectSpecular )

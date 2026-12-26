@@ -25,7 +25,7 @@ import { Weather } from './sky/Weather'
 import { Surroundings } from './Surroundings'
 import { Walker } from './Walker'
 
-export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus, lighting, quality, mode, walkInput, onWalkStatus, drive, flight, onFlightEnd }: CampusSceneProps) {
+export function CampusScene({ campus, buildings, labelElements, resetToken, selectedId, onSelect, focus, lighting, quality, mode, walkInput, onWalkStatus, drive, flight, onFlightEnd, held }: CampusSceneProps & { held: boolean }) {
   const walking = mode === 'walk'
   const driving = mode === 'drive' && drive !== undefined
   /** Everything that stands in the way, the glass building without a number included. */
@@ -62,6 +62,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
         walking={walking || driving}
         flight={flight}
         onFlightEnd={onFlightEnd}
+        held={held}
       />
       {walking && (
         <Walker

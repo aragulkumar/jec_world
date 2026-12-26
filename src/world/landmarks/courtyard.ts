@@ -4,7 +4,7 @@
  * near each corner. It replaces the lawns and paths mapped there.
  */
 import * as THREE from 'three'
-import { clump } from '../foliage'
+import { clump } from '../noise'
 import { blendedGround, plot } from './ground-frame'
 import type { Finish } from '../materials/kinds'
 import type { Mesher } from './mesher'

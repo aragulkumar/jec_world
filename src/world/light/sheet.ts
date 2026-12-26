@@ -1,4 +1,4 @@
-/** One triangle that covers a whole picture, for painting textures. */
+/** One triangle that covers a whole picture, for painting textures and for the last steps of a picture. */
 import * as THREE from 'three'
 
 const FULL = /* glsl */ `
@@ -24,7 +24,8 @@ export class Sheet {
     this.scene.add(this.mesh)
   }
 
-  paint(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, painter: THREE.Material, layer = 0) {
+  /** `target`: null for the screen. */
+  paint(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget | null, painter: THREE.Material, layer = 0) {
     const before = gl.getRenderTarget()
     this.mesh.material = painter
     gl.setRenderTarget(target, layer)

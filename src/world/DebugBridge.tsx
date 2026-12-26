@@ -14,6 +14,8 @@ export interface WorldSnapshot {
   camera: { position: [number, number, number]; target: [number, number, number]; near: number; far: number; fov: number; offset: [number, number] }
   render: { calls: number; triangles: number; points: number; lines: number }
   memory: { geometries: number; textures: number }
+  /** shader programs, those that wait for their first use included */
+  programs: number
   dpr: number
   /** false while one time of day glides into the next */
   lightSettled: boolean
@@ -54,9 +56,13 @@ export function DebugBridge() {
 
   // Some of what the camera sees is chosen before this runs, so a new pose takes one more frame.
   const settled = useRef(true)
+  const install = useRef<(() => void) | null>(null)
 
   // Runs right after the camera's owners.
   useFrame(({ camera: active, invalidate }) => {
+    // Offered once there is a picture.
+    if (install.current) window.setTimeout(install.current)
+    install.current = null
     if (!settled.current) {
       settled.current = true
       invalidate()
@@ -76,7 +82,7 @@ export function DebugBridge() {
   useEffect(() => {
     if (!new URLSearchParams(window.location.search).has('debug')) return
 
-    window.__JEC_WORLD__ = {
+    const world: NonNullable<Window['__JEC_WORLD__']> = {
       snapshot: () => {
         const state = get()
         const camera = state.camera as THREE.PerspectiveCamera
@@ -123,6 +129,7 @@ export function DebugBridge() {
             lines: state.gl.info.render.lines,
           },
           memory: { ...state.gl.info.memory },
+          programs: state.gl.info.programs?.length ?? 0,
           dpr: state.gl.getPixelRatio(),
           lightSettled: runtimeState.lightSettled,
           skySettled: runtimeState.skySettled,
@@ -150,7 +157,11 @@ export function DebugBridge() {
       },
     }
 
+    install.current = () => {
+      window.__JEC_WORLD__ = world
+    }
     return () => {
+      install.current = null
       delete window.__JEC_WORLD__
     }
   }, [get])

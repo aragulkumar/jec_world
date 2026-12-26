@@ -70,7 +70,7 @@ interface Painted {
   coarse: boolean
 }
 
-const MIRROR = /* glsl */ `
+export const MIRROR = /* glsl */ `
 precision highp float;
 in vec2 spot;
 out vec4 seen;

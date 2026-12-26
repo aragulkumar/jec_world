@@ -3,12 +3,13 @@
  * the wind; all others are pictures of the same plants. The pictures of all plants are one draw call
  * that never changes, the grown ones another.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import type { CampusData, Structure } from '../../data/campus'
 import { shadeState } from '../light/shade'
+import { usePainted } from '../usePainted'
 import { breeze } from '../wind'
 import { FarPictures, farGeometry } from './distant'
 import { floraMaterials, floraUniforms, packLook } from './floraShader'
@@ -133,22 +134,19 @@ function build(plants: Plant[], quality: Quality) {
 
 export function Flora({ campus, buildings, quality }: { campus: CampusData; buildings: Structure[]; quality: Quality }) {
   const gl = useThree((state) => state.gl)
-  const invalidate = useThree((state) => state.invalidate)
   const plants = useMemo(() => plantsOf(campus, buildings), [campus, buildings])
   const flora = useMemo(() => build(plants, quality), [plants, quality])
   useEffect(() => () => flora.dispose(), [flora])
 
-  useLayoutEffect(() => {
-    const paint = () => {
-      flora.pictures.paint(gl)
-      shadeState.stale = shadeState.campus = true
-      invalidate()
-    }
-    paint()
-    // The graphics card lost the pictures along with its context.
-    gl.domElement.addEventListener('webglcontextrestored', paint)
-    return () => gl.domElement.removeEventListener('webglcontextrestored', paint)
-  }, [flora, gl, invalidate])
+  usePainted(
+    useCallback(
+      (renderer: THREE.WebGLRenderer) => {
+        flora.pictures.paint(renderer)
+        shadeState.stale = shadeState.campus = true
+      },
+      [flora],
+    ),
+  )
 
   const last = useRef<{ flora: unknown; at: THREE.Vector3; reach: number } | null>(null)
   useFrame(({ camera }) => {

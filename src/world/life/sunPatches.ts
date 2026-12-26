@@ -62,6 +62,21 @@ const SHARE = /* glsl */ `
   outgoingLight = mix(vec3(1.0), kept, share);
 }`
 
+export const sunPatchMaterial = () =>
+  patchMaterial(
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.ZeroFactor,
+      blendDst: THREE.SrcColorFactor,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+    { key: 'sun-patch', share: true, vertexPars: `uniform vec3 sunWay;${FORM}`, vertexShape: VERTEX, fragmentPars: `${LIGHT_PARS}${FORM}`, output: SHARE },
+  )
+
 export class SunPatches {
   readonly mesh: THREE.InstancedMesh
   private readonly matrix = new THREE.Matrix4()
@@ -70,21 +85,8 @@ export class SunPatches {
   private readonly size = new THREE.Vector3()
 
   constructor(capacity: number) {
-    const material = patchMaterial(
-      new THREE.MeshBasicMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.ZeroFactor,
-        blendDst: THREE.SrcColorFactor,
-        polygonOffset: true,
-        polygonOffsetFactor: -3,
-        polygonOffsetUnits: -3,
-      }),
-      { key: 'sun-patch', share: true, vertexPars: `uniform vec3 sunWay;${FORM}`, vertexShape: VERTEX, fragmentPars: `${LIGHT_PARS}${FORM}`, output: SHARE },
-    )
     const quad = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)
-    this.mesh = new THREE.InstancedMesh(quad, material, capacity)
+    this.mesh = new THREE.InstancedMesh(quad, sunPatchMaterial(), capacity)
     this.mesh.name = 'sun-patches'
     this.mesh.frustumCulled = false
     this.mesh.count = 0

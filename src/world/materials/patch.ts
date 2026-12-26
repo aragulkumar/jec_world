@@ -1,6 +1,6 @@
 /** Adds our own code to three's built-in materials at a few named places and gives all of them the same light. */
 import * as THREE from 'three'
-import { FILM, GLOW_OUT, HAZE_OUT, LIGHT_MAIN, LIGHT_OUT, LIGHT_PARS, SKY_PARS } from '../light/lightShader'
+import { FILM, GLOW_OUT, HAZE_OUT, LIGHT_MAIN, LIGHT_OUT, LIGHT_PARS, SKY_PARS, sunFirst } from '../light/lightShader'
 import { lightUniforms } from '../light/state'
 
 // Every material passes through the same film curve, ours or not.
@@ -30,6 +30,11 @@ export interface MaterialPatch {
   /** after the position is projected */
   vertexMain?: string
   fragmentPars?: string
+  /**
+   * code for the way a lit surface faces in the world, if that is known before its colour: its shadows
+   * are read first then, which is cheaper. `edges` is where light may reach a side turned away from the sun.
+   */
+  sun?: { facing: string; edges?: string }
   /** after the base colour is known; may change `diffuseColor` */
   color?: string
   /** may drop the pixel; also runs in materials that only draw shadows */
@@ -62,6 +67,12 @@ float hash21(vec2 p) {
 
 /** Broad noise for stains and wear: x broad, y middle, z upright streaks, w patches. */
 vec4 macroAt(vec2 p) { return texture(surfaceMaps, vec3(p, 0.0)); }
+
+/**
+ * The same where one pixel covers \`share\` of a repeat, the long way: read once, not several times along
+ * the slant of the surface. Broad noise looks no different for it.
+ */
+vec4 macroOnce(vec2 p, float share) { return textureLod(surfaceMaps, vec3(p, 0.0), log2(share * (128.0 + 128.0 * surfaceFine))); }
 
 struct Detail { vec2 slope; float tone; float rough; };
 
@@ -120,14 +131,26 @@ export function setFineLight(fine: boolean) {
   for (const material of known) material.needsUpdate = true
 }
 
+/** Makes or compiles materials for a detail level that is not shown yet; those in use stay as they are. */
+export function atDetail<T>(fine: boolean, work: () => T): T {
+  const now = detailDefines.fine
+  detailDefines.fine = fine
+  try {
+    return work()
+  } finally {
+    detailDefines.fine = now
+  }
+}
+
 /**
  * Installs patches, in the order given. Materials that share keys share one compiled program. Solid and
  * soft materials get the light of lightShader.ts; those that only show a colour get the haze.
  */
 export function patchMaterial<T extends THREE.Material>(material: T, ...patches: MaterialPatch[]): T {
-  const all = (part: Exclude<keyof MaterialPatch, 'key' | 'uniforms' | 'share'>) =>
+  const all = (part: Exclude<keyof MaterialPatch, 'key' | 'uniforms' | 'share' | 'sun'>) =>
     patches.map((patch) => patch[part]).filter(Boolean).join('\n')
   const lit = isLit(material)
+  const sun = lit ? patches.find((patch) => patch.sun)?.sun : undefined
   const glow = material.blending === THREE.AdditiveBlending
   const finish = patches.some((patch) => patch.share) ? '' : lit ? LIGHT_OUT : glow ? GLOW_OUT : HAZE_OUT
   material.onBeforeCompile = (shader) => {
@@ -139,14 +162,14 @@ export function patchMaterial<T extends THREE.Material>(material: T, ...patches:
     vertexShader = place(vertexShader, 'project_vertex', `${PLACE_MAIN}\n${all('vertexMain')}`)
     for (const unused of ['shadowmap_pars_vertex', 'shadowmap_vertex']) vertexShader = swap(vertexShader, unused)
 
-    fragmentShader = place(fragmentShader, 'common', `${detailDefines.fine ? '#define FINE_LIGHT\n' : ''}${SHARED_GLSL}\nvarying vec3 vPlace;${SKY_PARS}${lit ? '' : `\n${all('fragmentPars')}`}`)
+    fragmentShader = place(fragmentShader, 'common', `${detailDefines.fine ? '#define FINE_LIGHT\n' : ''}${sun ? '#define SUN_KNOWN\n' : ''}${SHARED_GLSL}\nvarying vec3 vPlace;${SKY_PARS}${lit ? '' : `\n${all('fragmentPars')}`}`)
     if (lit) {
       fragmentShader = place(fragmentShader, 'lights_pars_begin', LIGHT_PARS)
       fragmentShader = swap(fragmentShader, 'shadowmap_pars_fragment', all('fragmentPars'))
       fragmentShader = swap(fragmentShader, 'lights_fragment_begin', LIGHT_MAIN)
       fragmentShader = swap(fragmentShader, 'lights_fragment_maps')
     }
-    fragmentShader = place(fragmentShader, 'color_fragment', all('color'))
+    fragmentShader = place(fragmentShader, 'color_fragment', `${sun ? sunFirst(sun) : ''}\n${all('color')}`)
     fragmentShader = place(fragmentShader, 'alphatest_fragment', all('alpha'))
     fragmentShader = place(fragmentShader, 'roughnessmap_fragment', all('rough'))
     fragmentShader = place(fragmentShader, 'metalnessmap_fragment', all('metal'))

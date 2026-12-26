@@ -1,33 +1,49 @@
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { CustomToneMapping } from 'three'
 import type { CampusSceneProps, Quality } from '../contracts'
+import { adaptWanted, Resolution } from '../sim/resolution'
 import { CampusScene } from '../world/CampusScene'
+import { Pace } from '../world/Pace'
+import { ShaderStart } from '../world/ShaderStart'
 
-/** The 3D half of the app, split into its own chunk so the interface appears first. */
+/** The 3D half of the app, split into its own chunk so the interface appears first. `onReady` comes with the first picture. */
 export default function SceneView({
   onReady,
   onContextLost,
   ...scene
 }: CampusSceneProps & { onReady: () => void; onContextLost: (lost: boolean) => void }) {
+  /** The detail level whose shaders are ready; null while nothing can be drawn. */
+  const [shown, setShown] = useState<Quality | null>(null)
+  const quality = shown ?? scene.quality
+  /** The opening shows the plan of the campus first; it goes on once the shaders of all that rises from it are ready. */
+  const [standing, setStanding] = useState(scene.flight?.kind !== 'opening')
+  const stand = useCallback(() => setStanding(true), [])
+  useEffect(() => {
+    if (shown) onContextLost(false)
+  }, [onContextLost, shown])
+  /** Each detail level finds out for itself how many pixels the device can take. */
+  const resolution = useMemo(() => new Resolution(), [quality])
+  const [, adapt] = useReducer((count: number) => count + 1, 0)
+  const full = Math.min(Math.max(window.devicePixelRatio, 1), MOST[quality])
   return (
     <Canvas
-      frameloop="demand"
+      frameloop={shown ? 'demand' : 'never'}
       shadows="percentage"
-      dpr={DPR[scene.quality]}
+      dpr={resolution.ratio(full)}
       camera={{ fov: 38, near: 5, far: 15000, position: [530, 731, 730] }}
       // The film curve is our own, see src/world/light/lightShader.ts. On high detail the picture stage
       // smooths the edges, so the canvas need not keep four samples of its own.
       gl={{ antialias: scene.quality === 'low', alpha: true, powerPreference: 'high-performance', stencil: false, toneMapping: CustomToneMapping }}
       aria-label="3D model of the campus. Use the search button for a list of all buildings."
-      onCreated={({ gl }) => {
-        gl.domElement.addEventListener('webglcontextlost', () => onContextLost(true))
-        gl.domElement.addEventListener('webglcontextrestored', () => onContextLost(false))
-        onReady()
-      }}
+      onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', () => onContextLost(true))}
     >
-      <CampusScene {...scene} />
+      <ShaderStart quality={scene.quality} shown={shown} onShow={setShown} onFirstPicture={onReady} standing={standing} onStanding={stand} calm={!scene.flight} />
+      <CampusScene {...scene} quality={quality} held={!standing} />
+      {adaptWanted(window.location.search) && <Pace resolution={resolution} full={full} onChange={adapt} />}
     </Canvas>
   )
 }
 
-const DPR: Record<Quality, [number, number]> = { high: [1, 1.75], low: [1, 1.25] }
+/** The most pixels to a CSS pixel that are worth drawing. */
+const MOST: Record<Quality, number> = { high: 1.75, low: 1.25 }
