@@ -17,6 +17,8 @@ const FIT_PADDING_TOP_M = 16
 const TARGET = new THREE.Vector3(0, 0, 0)
 const FLIGHT_MS = 900
 const SHIFT_MS = 350
+/** The view glides on after a drag. This much of the way is still ahead of it a sixtieth of a second later. */
+const GLIDE = 0.92
 const FACING_AZIMUTH: Record<string, number> = { S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.PI / 2 }
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -158,7 +160,7 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     const controls = new OrbitControls(camera, gl.domElement)
     controls.target.copy(TARGET)
     controls.enableDamping = true
-    controls.dampingFactor = 0.08
+    controls.dampingFactor = 1 - GLIDE
     controls.rotateSpeed = 0.58
     controls.zoomSpeed = 0.9
     controls.panSpeed = 0.8
@@ -297,7 +299,7 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     invalidate()
   }, [invalidate, selectedId])
 
-  useFrame(() => {
+  useFrame((_, seconds) => {
     // Ease the optical centre by wall-clock time, so it settles promptly even at low frame rates.
     // Walk mode always uses the plain centred projection.
     const offset = shift.current
@@ -344,6 +346,8 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
       if (t >= 1) flightRef.current = null
       invalidate()
     }
+    // The controls count in pictures: with four a second instead of sixty the view would creep on for half a minute.
+    controls.dampingFactor = 1 - GLIDE ** (60 * Math.min(seconds, 0.3))
     controls.update()
     runtimeState.target.copy(controls.target)
 

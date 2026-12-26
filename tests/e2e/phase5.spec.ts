@@ -158,6 +158,27 @@ test('without a graphics card the app starts with low detail and fewer pixels', 
   })
 })
 
+test('with four pictures a second the view comes to rest after a drag as soon as with sixty', async ({ browser }) => {
+  await withContext(browser, { viewport: DESKTOP }, async (page) => {
+    await page.addInitScript(() => {
+      const next = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (callback) => window.setTimeout(() => next(callback), 240)
+      window.cancelAnimationFrame = (request) => window.clearTimeout(request)
+    })
+    await openCampus(page)
+    const { camera: before } = await snapshot(page)
+    await page.mouse.move(720, 470)
+    await page.mouse.down()
+    await page.mouse.move(900, 535, { steps: 6 })
+    await page.mouse.up()
+    await page.waitForTimeout(2500)
+    const { camera: rested } = await snapshot(page)
+    expect(distance(rested.position, before.position)).toBeGreaterThan(80)
+    await page.waitForTimeout(1000)
+    expect(distance((await snapshot(page)).camera.position, rested.position)).toBeLessThan(1)
+  })
+})
+
 test('phone defaults to low detail', async ({ browser }) => {
   await withContext(browser, PHONE, async (page) => {
     await openCampus(page, '?debug')
