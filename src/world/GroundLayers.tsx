@@ -12,12 +12,11 @@ import {
   TRACK_LINE_WIDTH_M,
 } from './config'
 import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
-import { addGrain, landTexture, landUv } from './ground'
+import { groundMaterial } from './ground/groundShader'
+import { landTexture, landUv } from './ground/land'
 import { landmarks } from '../data/landmarks'
 import { forecourtRing, isUnderCricket, outsideAvenue, PAVED, plazaApron, roadStretches, type RoadStretch } from './landmarks/replaced'
 import { patchMaterial } from './materials/patch'
-import { useDisposable } from './resources'
-import { asphaltDetail, grassDetail } from './textures'
 
 interface GroundLayersProps {
   campus: CampusData
@@ -99,10 +98,6 @@ function pavingUv(geometry: THREE.BufferGeometry) {
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
 }
 
-function standardMaterial(color: string, roughness = 0.96) {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 })
-}
-
 export function GroundLayers({ campus }: GroundLayersProps) {
   const slabGeometry = useMemo(() => {
     const geometry = extrudedGeometry([[campus.boundary]], SLAB_DEPTH_M)
@@ -111,19 +106,12 @@ export function GroundLayers({ campus }: GroundLayersProps) {
     return geometry
   }, [campus.boundary])
 
-  const detail = useDisposable(useMemo(() => [grassDetail(), asphaltDetail()], []))
-  const [grassMap, asphaltMap] = detail
-  const grass = useMemo(() => ({ map: grassMap, tileM: 4 }), [grassMap])
-  const asphalt = useMemo(() => ({ map: asphaltMap, tileM: 3.5 }), [asphaltMap])
-
   const slabMaterials = useMemo(
-    () => {
-      const map = landTexture(campus.boundary, window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048)
-      const top = addGrain(standardMaterial('#ffffff'), 0.34, grass)
-      top.map = map
-      return [top, patchMaterial(standardMaterial(COLORS.slabSide, 1))]
-    },
-    [campus.boundary, grass],
+    () => [
+      groundMaterial({ map: landTexture(campus.boundary) }, { kind: 'land' }),
+      patchMaterial(new THREE.MeshStandardMaterial({ color: COLORS.slabSide, roughness: 1 })),
+    ],
+    [campus.boundary],
   )
 
   const stretches = useMemo(() => roadStretches(campus), [campus])
@@ -162,16 +150,16 @@ export function GroundLayers({ campus }: GroundLayersProps) {
 
   const materials = useMemo(
     () => ({
-      grass: addGrain(standardMaterial(COLORS.grass), 0.45, grass),
-      park: Object.assign(addGrain(standardMaterial(COLORS.park, 0.9), 0.1), { map: slabs }),
-      track: addGrain(standardMaterial(COLORS.track, 0.9), 0.2, asphalt),
-      concrete: addGrain(standardMaterial(COLORS.concrete, 0.93), 0.2),
-      apron: addGrain(standardMaterial(COLORS.concrete, 0.93), 0.2),
-      sand: addGrain(standardMaterial(COLORS.sandTrack, 0.98), 0.34),
-      footway: addGrain(standardMaterial(COLORS.footway, 0.95), 0.2, asphalt),
-      trackLine: patchMaterial(standardMaterial(COLORS.trackLine, 0.9)),
+      grass: groundMaterial({ color: COLORS.grass }, { kind: 'lawn' }),
+      park: groundMaterial({ color: COLORS.park, map: slabs }, { kind: 'paving' }),
+      track: groundMaterial({ color: COLORS.track }, { kind: 'clay' }),
+      concrete: groundMaterial({ color: COLORS.concrete }, { kind: 'concrete', wear: 0.5 }),
+      apron: groundMaterial({ color: COLORS.concrete }, { kind: 'concrete', wear: 0.4 }),
+      sand: groundMaterial({ color: COLORS.sandTrack }, { kind: 'sand' }),
+      footway: groundMaterial({ color: COLORS.footway }, { kind: 'concrete', wear: 0.6 }),
+      trackLine: groundMaterial({ color: COLORS.trackLine }, { kind: 'clay' }),
     }),
-    [asphalt, grass, slabs],
+    [slabs],
   )
 
   useEffect(
@@ -179,7 +167,6 @@ export function GroundLayers({ campus }: GroundLayersProps) {
       slabGeometry.dispose()
       trackLineGeometry?.dispose()
       for (const { geometry } of [...areaGeometries, ...roadGroups]) geometry.dispose()
-      slabMaterials[0].map?.dispose()
       for (const material of [...slabMaterials, ...Object.values(materials)]) material.dispose()
     },
     [areaGeometries, materials, roadGroups, slabGeometry, slabMaterials, trackLineGeometry],

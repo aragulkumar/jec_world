@@ -107,3 +107,47 @@ The older desktop figures leave out about 1 ms that the browser spent on smoothi
 - Starting takes longer, because there are more programs to compile: 4.4 s of script time on the Intel driver (2.4 s for phase 1): phases 8 and 11.
 - Clouds are still faint and throw no shadow, and pigeons fly at night: phase 7.
 - Trees, people and the ground now stand out as the crudest parts: phases 3, 4 and 6.
+
+## Phase 3: plants
+
+Pictures: [`phase-3`](../reports/visual-qa/realism/phase-3). Numbers: [`realism-phase-3.json`](../reports/performance/realism-phase-3.json), with phase 2 measured beside it.
+
+**What limited it.** Every tree was one of a few half-shells of leaves near the viewer and a faceted blob further off, and the change between them popped. Palms were flat blades. Nothing moved in the wind, leaves did not let light through, lawns were flat colour, and the ground under plants was as bright as open ground.
+
+**What changed**
+
+- Ten kinds of plants in fourteen shapes, grown from a seed: open olive trees as in the plaza's planters, dense shade trees, wide umbrellas, upright trees, young royal palms as on the avenue's median, coconut palms, round bushes, bougainvillea, wild grass and reeds. Trunks swell at the foot, fork into limbs and twigs, and carry sprays of drawn leaves in clumps with sky between them.
+- Each plant differs in turn, size, habit and colour. One in four of the trees that can flower does so, most of them yellow, as near the gate in the video.
+- Near the viewer plants are grown in full; further off each is a picture of itself taken from the direction it is seen from, lit like everything else. They hand over within five metres without a pop.
+- Leaves glow against the sun, crowns are dark inside, and every plant has soft shade at its foot.
+- Wind: gusts travel over the campus, branches swing, leaves tremble. Reduced motion stops it.
+- Lawns and turf have single blades round the viewer that take the colour and height of the ground they stand on and bend round the student's feet.
+- Wild grass grows at the foot of walls and round trunks, reeds stand in the marsh by the University Building.
+- Soil, grass, turf, clay, sand, gravel, asphalt and paving have their own pattern and relief. This was needed to stand grass on; roads and wear follow in phase 6.
+
+**Corrected on the way**
+
+- The light around walls was read in blocks of three metres, which left faint square steps in the shade. It is now smooth.
+- Everything planted outside the boundary stood 0.6 m above the ground.
+- The fixed viewpoints of phases 1 and 2 had their sharp shadows centred on the wrong spot, so a few near shadows in those pictures are softer than visitors saw them.
+
+**What it costs**, measured in turn with phase 2:
+
+| Profile | View | Draw calls | Triangles | Processor ms | GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Desktop | Aerial | 65 → 62 | 194,531 → 125,229 | 0.6 → 0.5 | 6.0 → 6.8 |
+| Desktop | Street | 75 → 68 | 244,511 → 250,958 | 0.7 → 0.8 | 6.3 → 7.2 |
+| Desktop | Avenue | 57 → 48 | 244,447 → 193,169 | 0.6 → 0.6 | 5.5 → 8.4 |
+| Desktop | Gate | 87 → 79 | 290,578 → 178,191 | 0.8 → 0.8 | 7.9 → 7.8 |
+| Phone | Aerial | 50 → 48 | 68,667 → 72,137 | 1.8 → 1.5 | 1.9 → 2.2 |
+| Phone | Street | 49 → 41 | 73,386 → 77,335 | 2.2 → 2.5 | 2.1 → 2.1 |
+| Phone | Gate | 68 → 56 | 91,813 → 81,984 | 2.5 → 2.8 | 2.9 → 3.0 |
+
+GPU memory: 156 MB on the desktop profile (142 before) and 52 MB on the phone profile (44 before), most of it the pictures of distant plants. Script time at start: 4.3 s (3.3 s before) and 5.4 s (4.7 s before), again for compiling programs. Working out where everything grows takes about half as long as before, although there is more of it.
+
+**Still open**
+
+- On phones the handover between the two forms of a tree is a fine dot pattern, because those screens draw without smoothed edges.
+- A crown that makes way for the camera leaves its bare branches.
+- Shadows of plants stand still in the wind.
+- Outside the wall the land is still smooth colour, and soil meets concrete in straight lines: phase 6.

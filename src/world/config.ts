@@ -14,6 +14,8 @@ export const ROAD_LAYER_Y: Record<'service' | 'footway', number> = {
 }
 export const TRACK_LINE_LAYER_Y = 0.22
 export const SLAB_DEPTH_M = 9
+/** Level of the land outside the boundary; the campus lies at 0. */
+export const OUTSIDE_LEVEL_M = -0.6
 export const LABEL_OFFSET_M = 3.1
 
 /** Cartographic widths, not measured values. */

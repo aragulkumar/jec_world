@@ -1,29 +1,11 @@
 /**
- * In walk mode, tree crowns that would come between the follow camera and the student are folded
- * away, so the view never ends up inside foliage.
+ * In walk mode, tree crowns that would come between the follow camera and the student make way, so the
+ * view never ends up inside foliage.
  */
 import * as THREE from 'three'
-import type { MaterialPatch } from './materials/patch'
 
-/** Written by the walk controller; `active` is 0 in orbit mode, where every tree stays. */
+/** Written by the walk and drive controllers; `active` is 0 in orbit mode, where every tree stays. */
 export const canopyView = {
   active: { value: 0 },
   head: { value: new THREE.Vector3() },
 }
-
-/** `spread` scales an instance's width up to the crown it carries, so trunks fold with their leaves. */
-export const canopyPatch = (spread = 1): MaterialPatch => ({
-  key: `canopy-${spread}`,
-  uniforms: { canopyActive: canopyView.active, canopyHead: canopyView.head },
-  vertexPars: 'uniform float canopyActive;\nuniform vec3 canopyHead;',
-  vertexShape: /* glsl */ `
-#ifdef USE_INSTANCING
-  if (canopyActive > 0.5) {
-    vec3 crown = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-    vec3 sight = canopyHead - cameraPosition;
-    float along = clamp(dot(crown - cameraPosition, sight) / max(dot(sight, sight), 0.001), 0.0, 1.0);
-    // Ground distance to the sight line, against the crown's own radius.
-    if (distance(crown.xz, (cameraPosition + sight * along).xz) < length(instanceMatrix[0].xyz) * ${spread.toFixed(1)} + 0.7) transformed *= 0.0;
-  }
-#endif`,
-})

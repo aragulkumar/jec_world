@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import type { CampusData, Structure } from '../../data/campus'
-import { plantsOf } from '../plants'
+import { plantsOf } from '../flora/plants'
 import { groundPicture, heightPicture, PLAN_TOP_M } from './groundPlan'
 import { LAMP_GLSL } from './lamps'
 import { lightUniforms, RIM_LAYERS, SURROUND_M } from './state'
@@ -120,9 +120,15 @@ export class Surround {
       texture.minFilter = THREE.LinearFilter
       return texture
     }
-    this.heights = picture(heightPicture(buildings, plantsOf(campus, buildings, quality === 'low'), size.plan))
+    this.heights = picture(heightPicture(buildings, plantsOf(campus, buildings), size.plan))
     this.ground = picture(groundPicture(campus, size.plan))
-    this.rim = new THREE.WebGL3DRenderTarget(size.rim, size.rim, RIM_LAYERS, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter })
+    // Unlike flat targets, a solid one is not read smoothly unless it is told to.
+    this.rim = new THREE.WebGL3DRenderTarget(size.rim, size.rim, RIM_LAYERS, {
+      depthBuffer: false,
+      generateMipmaps: false,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+    })
     this.floor = new THREE.WebGLRenderTarget(size.floor, size.floor, {
       depthBuffer: false,
       generateMipmaps: true,

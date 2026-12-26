@@ -8,7 +8,6 @@ import { RIM_LAYERS, SURROUND_M } from './state'
 
 /** The sky in a direction and the haze in front of far things; all that a material without light of its own needs. */
 export const SKY_PARS = /* glsl */ `
-varying vec3 vPlace;
 uniform vec3 sunWay;
 uniform vec3 airLoss;
 uniform sampler2D skyMap;
@@ -175,11 +174,18 @@ vec3 geometryClearcoatNormal = vec3(0.0);
 #endif
 vec3 placeNormal = transformNormalByInverseViewMatrix(normal, viewMatrix);
 vec3 placeFacing = transformNormalByInverseViewMatrix(nonPerturbedNormal, viewMatrix);
+#ifndef SHADE_AT
+  #define SHADE_AT vPlace
+#endif
 around = aroundAt(vPlace, placeFacing);
 IncidentLight directLight;
 directLight.visible = true;
 directLight.direction = normalize((viewMatrix * vec4(sunWay, 0.0)).xyz);
-sunOpen = dot(placeNormal, sunWay) > -0.25 ? sunShade(vPlace, placeFacing) : 0.0;
+#ifdef SUN_FROM_BEHIND
+  sunOpen = sunShade(SHADE_AT, placeFacing);
+#else
+  sunOpen = dot(placeNormal, sunWay) > -0.25 ? sunShade(SHADE_AT, placeFacing) : 0.0;
+#endif
 directLight.color = sunLight * sunOpen;
 RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
 vec3 iblIrradiance = vec3(0.0);

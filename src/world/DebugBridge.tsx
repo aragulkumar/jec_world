@@ -51,10 +51,10 @@ export function DebugBridge() {
   const held = useRef<HeldView | null>(null)
   const before = useRef<{ position: THREE.Vector3; fov: number; near: number } | null>(null)
 
-  // What is culled by the camera is chosen before this runs, so a new pose takes one more frame.
+  // Some of what the camera sees is chosen before this runs, so a new pose takes one more frame.
   const settled = useRef(true)
 
-  // Mounted last, so this runs after the camera's owner.
+  // Runs right after the camera's owners.
   useFrame(({ camera: active, invalidate }) => {
     if (!settled.current) {
       settled.current = true

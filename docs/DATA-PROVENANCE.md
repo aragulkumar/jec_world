@@ -83,6 +83,8 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Facades of buildings 2 and 19 | Estimated | Same campus family; only the roof of 19 is seen. |
 | Surface patterns, sheen, stains, drips, worn edges | Visual estimate | Drawn by code; character as in the photos, places invented. |
 | Trees, palms, shrubs, lamps, walk spawn | Estimated | Seeded generator; no surveyed positions. |
+| Kinds, sizes, colours and blossom of plants | Estimated | Character as in the video (`docs/VIDEO-SURVEY.md`, Planting); which tree is of which kind is invented. No species is confirmed. |
+| Wild grass at walls and trunks, reeds at the wetland, blades on lawns | Estimated | Placed by code from a fixed seed (`src/world/flora/wild.ts`). |
 | Plaza planter rows, wild green and hedge south of the avenue, open paving | Read from the owner's video | `planting` and `clearings` in `data/landmarks.json`; individual trees are estimated. |
 | Walk collision | Gameplay approximation | Solid footprints, boundary and obstacle circles. Obstacle radii are not measured; courtyards with no mapped passage cannot be walked into. |
 | Terrain elevation | Not present | Ground is flat. |

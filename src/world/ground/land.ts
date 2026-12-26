@@ -1,11 +1,10 @@
-/** Procedural ground colour: a patchwork texture for the land and a fine grain for close views. */
+/** Colour of the land in broad strokes, painted once on a canvas: fields, marsh and the open ground of the campus. */
 import * as THREE from 'three'
-import type { Vec2 } from '../data/campus'
-import { surroundings } from '../data/surroundings'
-import { clump, noise } from './foliage'
-import { patchMaterial } from './materials/patch'
+import type { Vec2 } from '../../data/campus'
+import { surroundings } from '../../data/surroundings'
+import { clump, noise } from '../foliage'
 
-/** Muted field colours: greens, dry grass and bare earth. */
+/** Muted field colours: greens, dry grass and bare earth. The campus goes from its green to its bare end. */
 export const FIELDS = ['#4b5635', '#5b5f3f', '#6c674c', '#7e745b', '#7a6a57', '#425034', '#59593c']
 export const LAWNS = ['#59653e', '#616942', '#525f3a', '#6e6e4c', '#7e765b']
 
@@ -41,8 +40,29 @@ function drawMarsh(context: CanvasRenderingContext2D) {
   context.restore()
 }
 
-/** Draws the whole extract once: fields outside the boundary, mottled lawn and earth inside. */
-export function landTexture(boundary: Vec2[], width: number): THREE.CanvasTexture {
+/** Open ground of the campus in one point for every seven metres, for the canvas to draw out softly. */
+function lawnPicture(extent: { minX: number; maxX: number; minZ: number; maxZ: number }): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.ceil((extent.maxX - extent.minX) / LAWN_CELL_M)
+  canvas.height = Math.ceil((extent.maxZ - extent.minZ) / LAWN_CELL_M)
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D
+  for (let column = 0; column < canvas.width; column += 1) {
+    for (let row = 0; row < canvas.height; row += 1) {
+      const [x, z] = [extent.minX + (column + 0.5) * LAWN_CELL_M, extent.minZ + (row + 0.5) * LAWN_CELL_M]
+      context.fillStyle = LAWNS[Math.min(LAWNS.length - 1, Math.floor(clump(x, z, 38) * 1.25 * LAWNS.length))]
+      context.fillRect(column, row, 1, 1)
+    }
+  }
+  return canvas
+}
+const LAWN_CELL_M = 7
+
+let painted: THREE.CanvasTexture | undefined
+
+/** The whole extract: fields outside the boundary, soft patches of green and bare ground inside. Painted once and shared. */
+export function landTexture(boundary: Vec2[]): THREE.CanvasTexture {
+  if (painted) return painted
+  const width = window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048
   const { minX, maxX, minZ, maxZ } = surroundings.meta.extent
   const scale = width / (maxX - minX)
   const canvas = document.createElement('canvas')
@@ -73,15 +93,9 @@ export function landTexture(boundary: Vec2[], width: number): THREE.CanvasTextur
   boundary.forEach(([x, z], index) => (index ? context.lineTo(x, z) : context.moveTo(x, z)))
   context.closePath()
   context.clip()
-  context.fillStyle = LAWNS[0]
-  context.fillRect(minX, minZ, maxX - minX, maxZ - minZ)
-  for (let x = -450; x < 450; x += 7) {
-    for (let z = -450; z < 450; z += 7) {
-      context.globalAlpha = 0.75
-      context.fillStyle = LAWNS[Math.min(LAWNS.length - 1, Math.floor(clump(x, z, 38) * 1.25 * LAWNS.length))]
-      context.fillRect(x + noise(x, z, 10) * 5, z + noise(x, z, 11) * 5, 9, 9)
-    }
-  }
+  context.imageSmoothingQuality = 'high'
+  const lawn = lawnPicture(surroundings.meta.extent)
+  context.drawImage(lawn, minX, minZ, lawn.width * LAWN_CELL_M, lawn.height * LAWN_CELL_M)
   context.restore()
 
   // Speckle so no plot reads as a flat fill.
@@ -94,10 +108,11 @@ export function landTexture(boundary: Vec2[], width: number): THREE.CanvasTextur
     context.fillRect(x, z, size, size)
   }
 
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
+  painted = new THREE.CanvasTexture(canvas)
+  painted.name = 'land'
+  painted.colorSpace = THREE.SRGBColorSpace
+  painted.anisotropy = 4
+  return painted
 }
 
 /** Maps a horizontal geometry onto the land texture by world position. */
@@ -111,38 +126,4 @@ export function landUv(geometry: THREE.BufferGeometry) {
     uv[index * 2 + 1] = 1 - (position.getZ(index) - minZ) / (maxZ - minZ)
   }
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-}
-
-const GRAIN = `
-varying float vGrainUp;
-float grainHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float grainNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(grainHash(i), grainHash(i + vec2(1.0, 0.0)), f.x), mix(grainHash(i + vec2(0.0, 1.0)), grainHash(i + 1.0), f.x), f.y);
-}`
-
-/**
- * Mottles the upward faces of a material (ground, roofs, roads). `detail` adds a tiling multiplier
- * texture mapped by world position, which gives blades and grit up close and mips away with distance.
- */
-export function addGrain<T extends THREE.MeshStandardMaterial>(
-  material: T,
-  strength: number,
-  detail?: { map: THREE.Texture; tileM: number },
-): T {
-  return patchMaterial(material, {
-    key: `grain-${strength}-${detail ? detail.tileM : 0}`,
-    uniforms: detail && { detailMap: { value: detail.map } },
-    vertexPars: 'varying float vGrainUp;',
-    vertexMain: 'vGrainUp = objectNormal.y;',
-    fragmentPars: `${detail ? 'uniform sampler2D detailMap;\n' : ''}${GRAIN}`,
-    color: /* glsl */ `
-if (vGrainUp > 0.5) {
-  float grain = grainNoise(vPlace.xz * 0.16) * 0.6 + grainNoise(vPlace.xz * 1.3) * 0.4;
-  diffuseColor.rgb *= 1.0 + (grain - 0.5) * ${strength.toFixed(3)};
-  ${detail ? `diffuseColor.rgb *= texture2D(detailMap, vPlace.xz / ${detail.tileM.toFixed(2)}).rgb * 2.0;` : ''}
-}`,
-  })
 }

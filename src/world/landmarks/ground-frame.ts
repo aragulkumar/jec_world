@@ -36,15 +36,15 @@ export function plot(id: string): Plot | null {
 }
 
 /**
- * Paints a plot as a grid of cells with a colour at each corner, so that patches of soil and grass
- * blend into one another without hard edges or overlapping layers.
+ * Lays a plot of open ground as a grid of cells with a colour at each corner, so that patches of soil
+ * and grass blend into one another without hard edges or overlapping layers.
  */
 export function blendedGround(ground: Mesher, area: Plot, cells: number, y: number, colorAt: (east: number, north: number) => string) {
   const corner = (column: number, row: number) => {
     const east = (column / cells - 0.5) * area.wide
     const north = (row / cells - 0.5) * area.tall
     const [x, z] = area.at(east, north)
-    return { at: [x, y, z] as Point, look: colorAt(east, north) }
+    return { at: [x, y, z] as Point, look: { color: colorAt(east, north), surface: 'land' as const } }
   }
   for (let column = 0; column < cells; column += 1) {
     for (let row = 0; row < cells; row += 1) {

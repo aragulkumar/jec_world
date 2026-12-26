@@ -7,8 +7,9 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Vec2 } from '../data/campus'
 import { surroundings, type SurroundingRoadClass } from '../data/surroundings'
+import { OUTSIDE_LEVEL_M } from './config'
 import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
-import { landTexture, landUv } from './ground'
+import { landTexture, landUv } from './ground/land'
 import { patchMaterial, type MaterialPatch } from './materials/patch'
 import { useDisposable } from './resources'
 
@@ -30,7 +31,7 @@ vec3 openLand(vec2 at) {
 }`
 
 /** Layers sit just under the campus slab, lowest first. */
-const Y = { ground: -0.6, green: -0.45, water: -0.35, road: -0.2, rail: -0.12, rim: -0.04 }
+const Y = { ground: OUTSIDE_LEVEL_M, green: -0.45, water: -0.35, road: -0.2, rail: -0.12, rim: -0.04 }
 
 const ROAD_WIDTH_M: Record<SurroundingRoadClass, number> = {
   primary: 11,
@@ -150,7 +151,6 @@ export function Surroundings({ boundary }: { boundary: Vec2[] }) {
       }
       const faded = (parameters: THREE.MeshStandardMaterialParameters) =>
         patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...parameters }), fade)
-      const landMap = landTexture(boundary, window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048)
       return {
         flat: flatContext(),
         massing: massing(),
@@ -165,8 +165,7 @@ export function Surroundings({ boundary }: { boundary: Vec2[] }) {
 outgoingLight = mix(outgoingLight, skyAt(vec3(vPlace.x - cameraPosition.x, 0.0, vPlace.z - cameraPosition.z), 1.5), smoothstep(${MELT_M.toFixed(1)}, ${(HORIZON_M * 0.93).toFixed(1)}, length(vPlace.xz)));`,
         }),
         land: landGeometry(),
-        landMap,
-        landMaterial: faded({ map: landMap }),
+        landMaterial: faded({ map: landTexture(boundary) }),
       }
     }, [boundary]),
   )

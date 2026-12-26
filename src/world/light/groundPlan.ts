@@ -8,9 +8,9 @@ import { landmarks } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { surroundings } from '../../data/surroundings'
 import { COLORS, ROAD_WIDTH_M, TRACK_LINE_WIDTH_M } from '../config'
-import { FIELDS, LAWNS } from '../ground'
+import { FIELDS, LAWNS } from '../ground/land'
 import { forecourtRing, PAVED, plazaApron, roadStretches } from '../landmarks/replaced'
-import type { Plants } from '../plants'
+import type { Plant } from '../flora/plants'
 import { SURROUND_M } from './state'
 
 /** Heights are stored as a share of this; nothing stands taller. */
@@ -56,7 +56,7 @@ function line(context: CanvasRenderingContext2D, points: Vec2[], width: number) 
 }
 
 /** Red: top of the buildings, green: top of the trees, blue: how closely their crowns cover the sky. */
-export function heightPicture(buildings: Structure[], plants: Plants, size: number): HTMLCanvasElement {
+export function heightPicture(buildings: Structure[], plants: Plant[], size: number): HTMLCanvasElement {
   const context = canvas(size, '#000000')
   const level = (metres: number) => Math.round((Math.min(metres, PLAN_TOP_M) / PLAN_TOP_M) * 255)
   // Where things overlap the taller one counts, for each of the three on its own.
@@ -80,8 +80,7 @@ export function heightPicture(buildings: Structure[], plants: Plants, size: numb
     context.fillStyle = shade
     context.fillRect(x - reach, z - reach, reach * 2, reach * 2)
   }
-  for (const tree of [...plants.broad, ...plants.woods]) crown(tree.x, tree.z, tree.rx, tree.y + tree.ry, 0.9)
-  for (const palm of plants.palms) crown(palm.x, palm.z, 2.4 * palm.rx, palm.y + 0.6, 0.4)
+  for (const { x, z, y, rx, ry, cover } of plants) if (cover > 0) crown(x, z, rx, y + ry, cover)
   return context.canvas
 }
 
