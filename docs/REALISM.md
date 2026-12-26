@@ -291,7 +291,7 @@ All ground of the campus is now one draw call and all land outside another, so t
 
 ## Phase 7: sky, wind and water
 
-Before/after from identical cameras: [`compare/7-atmosphere`](../reports/visual-qa/realism/compare/7-atmosphere). Numbers: [`realism-phase-7.json`](../reports/performance/realism-phase-7.json).
+Before/after from identical cameras: [`compare/7-atmosphere`](../reports/visual-qa/realism/compare/7-atmosphere). Numbers: [`realism-phase-7.json`](../reports/performance/realism-phase-7.json), [`realism-phase-7-load.json`](../reports/performance/realism-phase-7-load.json).
 
 **What limited it.** Clouds were a faint smear of noise on the sky; they did not shade the ground and nothing mirrored them. The air was clear between the viewer and the trees. Ponds were flat mirrors, and far towers hung in the haze without a foot.
 
@@ -303,24 +303,24 @@ Before/after from identical cameras: [`compare/7-atmosphere`](../reports/visual-
 - The far skyline stands on the horizon with real heights.
 - Pigeons roost at night.
 
-**What it costs**, measured in turn with phase 6:
+**What it costs**, measured in turn with phase 6 on an Intel Iris Xe. A frame counts once the graphics card has finished it:
 
-| Profile | View | Draw calls | Triangles | Processor ms | GPU ms |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Desktop | Aerial | 50 → 50 | 136,937 → 136,937 | 0.5 → 0.5 | 7.9 → 8.1 |
-| Desktop | Campus | 45 → 45 | 136,894 → 136,894 | 1.2 → 1.1 | 7.1 → 7.3 |
-| Desktop | Street | 51 → 51 | 271,554 → 271,870 | 1.2 → 1.2 | 7.0 → 7.2 |
-| Desktop | Avenue | 31 → 31 | 171,198 → 171,198 | 0.5 → 0.6 | 7.8 → 8.2 |
-| Desktop | Gate | 56 → 56 | 182,579 → 182,579 | 1.5 → 1.5 | 7.1 → 7.4 |
-| Desktop | Sports ground | 50 → 50 | 163,527 → 163,527 | 1.4 → 1.5 | 6.5 → 6.8 |
-| Phone | Aerial | 40 → 40 | 78,114 → 78,114 | 2.1 → 1.8 | 2.5 → 2.6 |
-| Phone | Campus | 36 → 36 | 76,232 → 76,232 | 2.7 → 2.5 | 2.3 → 2.4 |
-| Phone | Street | 33 → 33 | 83,920 → 83,928 | 3.3 → 3.1 | 2.7 → 2.8 |
-| Phone | Avenue | 22 → 22 | 72,148 → 72,148 | 1.9 → 2.1 | 2.1 → 2.0 |
-| Phone | Gate | 42 → 42 | 87,812 → 87,812 | 2.9 → 3.1 | 2.8 → 2.7 |
-| Phone | Sports ground | 36 → 36 | 73,323 → 73,319 | 2.5 → 2.6 | 2.7 → 2.6 |
+| Profile | View | Frame ms | FPS | CPU ms | GPU ms | Draw calls | Triangles |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop | Aerial | 13.1 → 13.3 | 76 → 75 | 0.7 → 0.5 | 7.8 → 8.4 | 50 → 50 | 136,937 → 136,937 |
+| Desktop | Campus | 12.7 → 12.9 | 79 → 78 | 1.3 → 1.2 | 7.1 → 7.7 | 45 → 45 | 136,894 → 136,894 |
+| Desktop | Street | 11.6 → 13.0 | 86 → 77 | 1.3 → 1.2 | 7.0 → 7.4 | 51 → 51 | 272,573 → 272,573 |
+| Desktop | Avenue | 12.7 → 13.5 | 79 → 74 | 0.6 → 0.6 | 7.6 → 8.3 | 31 → 31 | 171,198 → 171,198 |
+| Desktop | Gate | 12.3 → 13.1 | 81 → 76 | 1.6 → 1.5 | 6.9 → 7.4 | 56 → 56 | 181,799 → 181,799 |
+| Desktop | Sports ground | 11.8 → 11.6 | 85 → 86 | 1.4 → 1.5 | 6.3 → 6.8 | 50 → 50 | 163,527 → 163,527 |
+| Phone | Aerial | 7.5 → 7.3 | 133 → 137 | 2.4 → 2.0 | 2.5 → 2.5 | 40 → 40 | 78,114 → 78,114 |
+| Phone | Campus | 8.3 → 8.0 | 120 → 125 | 2.5 → 2.5 | 3.2 → 2.9 | 36 → 36 | 76,232 → 76,232 |
+| Phone | Street | 10.4 → 9.8 | 96 → 102 | 3.0 → 3.2 | 3.4 → 2.8 | 33 → 33 | 83,928 → 83,928 |
+| Phone | Avenue | 6.8 → 7.0 | 147 → 143 | 2.1 → 2.4 | 1.8 → 1.9 | 22 → 22 | 73,296 → 73,296 |
+| Phone | Gate | 8.9 → 9.2 | 112 → 109 | 3.0 → 2.8 | 3.0 → 2.3 | 42 → 42 | 87,812 → 87,812 |
+| Phone | Sports ground | 8.5 → 8.7 | 118 → 115 | 2.5 → 2.8 | 2.9 → 2.7 | 36 → 36 | 73,319 → 73,319 |
 
-GPU memory: 153 → 167 MB on the desktop profile, 53 → 56 MB on the phone profile. JavaScript heap: 22.7 → 22.9 MB. At rest a computer now draws six pictures a second so that clouds drift; phones, slow devices and reduced motion draw none.
+GPU memory: 153 → 167 MB on the desktop profile, 53 → 56 MB on the phone profile. JavaScript heap: 22.7 → 22.9 MB. First picture on a cold start: 4.1 → 4.4 s on the desktop profile, 6.9 s on both phone builds; the fine clouds are complete 1.7 s after it. At rest a computer now draws six pictures a second so that clouds drift; phones, slow devices and reduced motion draw none.
 
 **Still open**
 

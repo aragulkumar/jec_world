@@ -21,6 +21,7 @@
     "qa:audit": "node scripts/qa/audit.mjs",
     "qa:bench": "node scripts/qa/bench.mjs",
     "qa:compare": "node scripts/qa/compare.mjs",
+    "qa:load": "node scripts/qa/load.mjs",
     "qa:phase1": "pnpm build && playwright test tests/e2e/phase1.spec.ts",
     "qa:phase2": "pnpm build && playwright test tests/e2e/phase2.spec.ts"
   },
