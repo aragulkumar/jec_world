@@ -8,7 +8,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../contracts'
 import type { Vec2 } from '../data/campus'
-import { inRing, ringDistance } from '../data/plane'
+import { inRing, inset, ringDistance } from '../data/plane'
 import { surroundings, type SurroundingRoadClass } from '../data/surroundings'
 import { OUTSIDE_LEVEL_M, ROAD_LAYER_Y } from './config'
 import { noise } from './noise'
@@ -89,21 +89,6 @@ const SHEETS = ['#8d989c', '#a9aca8', '#7b8d92', '#98897a']
 
 const areaOf = (ring: Vec2[]) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)) / 2
 const pickOf = <T,>(list: readonly T[], value: number) => list[Math.floor(value * list.length)]
-
-/** Each corner moved inwards by the same distance from both of its walls. */
-function inset(ring: Vec2[], by: number): Vec2[] {
-  const turning = ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)
-  const sign = turning >= 0 ? 1 : -1
-  const inward = (a: Vec2, b: Vec2): Vec2 => {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-    return [(-(b[1] - a[1]) / length) * sign, ((b[0] - a[0]) / length) * sign]
-  }
-  return ring.map((corner, i) => {
-    const [p, q] = [inward(ring[(i + ring.length - 1) % ring.length], corner), inward(corner, ring[(i + 1) % ring.length])]
-    const reach = by / Math.max(0.35, 1 + p[0] * q[0] + p[1] * q[1])
-    return [corner[0] + (p[0] + q[0]) * reach, corner[1] + (p[1] + q[1]) * reach]
-  })
-}
 
 const middleOf = (ring: Vec2[]) => ring.reduce<Vec2>(([sx, sz], [x, z]) => [sx + x / ring.length, sz + z / ring.length], [0, 0])
 

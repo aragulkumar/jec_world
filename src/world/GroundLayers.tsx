@@ -7,7 +7,7 @@ import { buildEdges } from './ground/edges'
 import { groundMap } from './ground/groundMap'
 import { groundMaterial } from './ground/groundShader'
 import { groundOf } from './ground/pads'
-import { buildShore } from './ground/shore'
+import { bed, buildShore } from './ground/shore'
 import { Mesher } from './landmarks/mesher'
 import type { Finish } from './materials/kinds'
 import { useDisposable } from './resources'
@@ -20,11 +20,12 @@ const POND_Y = 0.02
 
 function groundGeometry(campus: CampusData, buildings: Structure[]) {
   const mesh = new Mesher({ laid: true })
-  mesh.flat(campus.boundary, 0, LAND)
+  const ponds = siteDetails.wetlands.flatMap(({ polygons }) => polygons.map(([ring]) => ring))
+  mesh.opened(campus.boundary, ponds.map(bed), 0, LAND)
   const { pads, edges } = groundOf(campus, buildings)
   for (const { ring, y, look, slabs, laid, elsewhere } of pads) if (!elsewhere) mesh.lay(slabs, () => mesh.flat(ring, y, look, false, laid))
   buildEdges(mesh, edges)
-  for (const { polygons } of siteDetails.wetlands) for (const [ring] of polygons) buildShore(mesh, ring, POND_Y, 0, 'water')
+  for (const ring of ponds) buildShore(mesh, ring, POND_Y, 0, 'water')
   return mesh.geometry()
 }
 

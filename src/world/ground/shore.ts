@@ -1,5 +1,6 @@
 /** Ponds, lakes and marsh with a shore that wanders, instead of the straight lines of the map. */
 import type { Vec2 } from '../../data/campus'
+import { inset } from '../../data/plane'
 import type { Mesher } from '../landmarks/mesher'
 import type { KindName } from '../materials/kinds'
 import { roadPieces } from './roads'
@@ -7,6 +8,11 @@ import { roadPieces } from './roads'
 /** Width of the strip along the outline in which land turns into water. */
 export const SHORE_M = 9
 const RISE_M = 0.005
+/** Land reaches this far under the water. */
+const UNDER_M = 1.5
+
+/** What is left out of the land round a pond: lying under all of it, a few centimetres lower, it would show through from afar. */
+export const bed = (ring: Vec2[]) => inset(ring, UNDER_M)
 
 /** `ring` filled with water or marsh at height y, and the shore along its outline, which runs out on land at height `land`. */
 export function buildShore(ground: Mesher, ring: Vec2[], y: number, land: number, surface: KindName) {

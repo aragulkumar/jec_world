@@ -172,13 +172,17 @@ export class Mesher extends SurfaceMesh {
 
   /** A flat polygon at height y, facing up. `rim` rounds its edges, for four corners; `coords` places each corner in the pattern. */
   flat(ring: Flat[], y: number, look: Look, rim = false, coords?: readonly Flat[]): this {
+    if (ring.length !== 4 && !coords) return this.opened(ring, [], y, look)
+    this.polygon(ring.map(([x, z]): Point => [x, y, z]), UP, finishOf(look), rim ? [1, 1, 1, 1] : undefined, coords)
+    return this
+  }
+
+  /** A flat polygon at height y with openings in it, facing up. */
+  opened(ring: Flat[], openings: Flat[][], y: number, look: Look): this {
     const finish = finishOf(look)
-    const place = ([x, z]: Flat): Point => [x, y, z]
-    if (ring.length === 4 || coords) this.polygon(ring.map(place), UP, finish, rim ? [1, 1, 1, 1] : undefined, coords)
-    else {
-      const contour = ring.map(([x, z]) => new THREE.Vector2(x, z))
-      for (const corners of THREE.ShapeUtils.triangulateShape(contour, [])) this.polygon(corners.map((index) => place(ring[index])), UP, finish)
-    }
+    const corners = [ring, ...openings].flat()
+    const [contour, ...holes] = [ring, ...openings].map((line) => line.map(([x, z]) => new THREE.Vector2(x, z)))
+    for (const triangle of THREE.ShapeUtils.triangulateShape(contour, holes)) this.polygon(triangle.map((index): Point => [corners[index][0], y, corners[index][1]]), UP, finish)
     return this
   }
 

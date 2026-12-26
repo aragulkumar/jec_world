@@ -7,8 +7,11 @@ import './ts-resolve.mjs'
 const { BANK_M, groundLevel, onRoad } = await import('../src/world/ground/level.ts')
 const { groundOf, TOP } = await import('../src/world/ground/pads.ts')
 const { openEdges } = await import('../src/world/ground/outline.ts')
-const { inRing } = await import('../src/data/plane.ts')
+const { inRing, ringDistance } = await import('../src/data/plane.ts')
 const { roadPieces } = await import('../src/world/ground/roads.ts')
+const { bed } = await import('../src/world/ground/shore.ts')
+const { Mesher } = await import('../src/world/landmarks/mesher.ts')
+const { siteDetails } = await import('../src/data/siteDetails.ts')
 const { AREA_LAYER_Y, ROAD_WIDTH_M } = await import('../src/world/config.ts')
 const { buildBuildingViews, campus, unnumberedStructures } = await import('../src/data/campus.ts')
 const { surroundings } = await import('../src/data/surroundings.ts')
@@ -61,6 +64,30 @@ test('no place is lower than a piece drawn there', () => {
   }
   assert.ok(checked > 300, `${checked}`)
   for (const { kind, polygons } of campus.areas) for (const [ring] of polygons) if (kind === 'track') assert.ok(groundLevel(...middle(ring)) >= AREA_LAYER_Y.track)
+})
+
+test('no land lies under a pond, and none is missing beside it', () => {
+  const ponds = siteDetails.wetlands.flatMap(({ polygons }) => polygons.map(([ring]) => ring))
+  assert.ok(ponds.length > 0)
+  const land = new Mesher({ laid: true }).opened(campus.boundary, ponds.map(bed), 0, { color: '#ffffff', surface: 'open' }).geometry()
+  const [places, corners] = [land.getAttribute('position'), land.index]
+  const triangles = Array.from({ length: corners.count / 3 }, (_, i) => [0, 1, 2].map((k) => corners.getX(i * 3 + k)).map((at) => [places.getX(at), places.getZ(at)]))
+  const whole = area(campus.boundary) - ponds.reduce((sum, ring) => sum + area(bed(ring)), 0)
+  assert.ok(Math.abs(triangles.reduce((sum, triangle) => sum + area(triangle), 0) - whole) < 1, 'each place once')
+  let [under, beside] = [0, 0]
+  for (let x = -480; x <= 480; x += 5.3) {
+    for (let z = -480; z <= 480; z += 5.3) {
+      if (!inRing(x, z, campus.boundary) || ringDistance(x, z, campus.boundary) < 0.1) continue
+      const pond = ponds.find((ring) => inRing(x, z, ring))
+      const deep = pond ? ringDistance(x, z, pond) : 0
+      if (deep > 1 && deep < 2.5) continue
+      const covered = triangles.some((triangle) => inRing(x, z, triangle))
+      assert.equal(covered, deep < 2, name([x, z]))
+      if (covered) beside += 1
+      else under += 1
+    }
+  }
+  assert.ok(under > 500 && beside > 5000, `${under}, ${beside}`)
 })
 
 test('beside an open edge the ground is lower, and soil slopes away from it', () => {
