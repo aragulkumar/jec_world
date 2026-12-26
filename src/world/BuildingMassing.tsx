@@ -14,7 +14,7 @@ import { shadeState } from './light/shade'
 import { patchMaterial, type MaterialPatch } from './materials/patch'
 import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
-import { drawingSheet } from './textures'
+import { drawingSheet, drawnTexture } from './textures'
 
 interface BuildingMassingProps {
   buildings: Structure[]
@@ -26,9 +26,8 @@ interface BuildingMassingProps {
 const NEAR_M: Record<Quality, number> = { high: 95, low: 45 }
 const HYSTERESIS_M = 15
 
-function signTexture(sign: SignPlacement): THREE.CanvasTexture {
-  const width = sign.ground === null ? 2048 : 1024
-  const context = drawingSheet(width, Math.max(64, Math.round((width * sign.height) / sign.width)))
+function drawSign(sign: SignPlacement, width: number, height: number): HTMLCanvasElement {
+  const context = drawingSheet(width, height)
   const { canvas } = context
   if (sign.ground !== null) {
     context.fillStyle = sign.ground ?? '#fbfaf5'
@@ -51,7 +50,13 @@ function signTexture(sign: SignPlacement): THREE.CanvasTexture {
     context.fillStyle = inks[index % inks.length]
     context.fillText(line, canvas.width / 2, ((index + 0.5) * canvas.height) / lines.length)
   })
-  const texture = new THREE.CanvasTexture(canvas)
+  return canvas
+}
+
+function signTexture(gl: THREE.WebGLRenderer, sign: SignPlacement): THREE.Texture {
+  const width = sign.ground === null ? 2048 : 1024
+  const height = Math.max(64, Math.round((width * sign.height) / sign.width))
+  const texture = drawnTexture(gl, () => drawSign(sign, width, height), width, height)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
   return texture
@@ -65,11 +70,12 @@ export const signMaterial = (map: THREE.Texture, lit = 1) =>
   patchMaterial(new THREE.MeshStandardMaterial({ map, color: '#e8e6e0', emissive: new THREE.Color(lit, lit, lit), roughness: 0.55, alphaTest: 0.4, side: THREE.DoubleSide }), SIGN)
 
 function Sign({ sign }: { sign: SignPlacement }) {
+  const gl = useThree((state) => state.gl)
   const parts = useDisposable(
     useMemo(() => {
-      const map = signTexture(sign)
+      const map = signTexture(gl, sign)
       return { map, geometry: new THREE.PlaneGeometry(sign.width, sign.height), material: signMaterial(map) }
-    }, [sign]),
+    }, [gl, sign]),
   )
   return (
     <mesh

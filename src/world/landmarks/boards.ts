@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import type { LandmarkStructure } from '../../contracts'
 import { landmarks } from '../../data/landmarks'
-import { drawingSheet } from '../textures'
+import { drawingSheet, drawnTexture } from '../textures'
 import { BOARDS } from './entrance'
 import { toWorld } from './layout'
 
@@ -141,8 +141,7 @@ function cadets(pen: Pen, wide: number) {
   words(pen, 'JEPPIAAR UNIVERSITY', wide / 2, 92, { size: 6.5, color: '#ffffff', align: 'center' })
 }
 
-export function boardPrint(detail: boolean): THREE.CanvasTexture {
-  const [width, height] = detail ? [1024, 512] : [512, 256]
+function drawBoards(width: number, height: number): HTMLCanvasElement {
   const pen = drawingSheet(width, height)
   for (const [id, draw] of [['entrance-admissions', admissions], ['entrance-cadets', cadets]] as const) {
     const [left, top, wide, tall] = PLACE[id]
@@ -155,7 +154,12 @@ export function boardPrint(detail: boolean): THREE.CanvasTexture {
     draw(pen, (wide * width) / unit)
     pen.restore()
   }
-  const texture = new THREE.CanvasTexture(pen.canvas)
+  return pen.canvas
+}
+
+export function boardPrint(gl: THREE.WebGLRenderer, detail: boolean): THREE.Texture {
+  const [width, height] = detail ? [1024, 512] : [512, 256]
+  const texture = drawnTexture(gl, () => drawBoards(width, height), width, height)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8
   return texture

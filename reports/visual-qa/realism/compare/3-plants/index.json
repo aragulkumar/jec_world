@@ -1,0 +1,217 @@
+{
+  "set": "plants",
+  "before": "#4",
+  "after": "#5",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "01-avenue.jpg",
+      "title": "Avenue trees",
+      "conditions": "desktop, day, high",
+      "changePercent": 14.83,
+      "changedPixelsPercent": 45.2,
+      "specks": [
+        320,
+        300
+      ],
+      "calls": [
+        79,
+        60
+      ],
+      "triangles": [
+        432434,
+        402549
+      ]
+    },
+    {
+      "file": "02-palms.jpg",
+      "title": "Palms on the median",
+      "conditions": "desktop, day, high",
+      "changePercent": 15.68,
+      "changedPixelsPercent": 54,
+      "specks": [
+        212,
+        385
+      ],
+      "calls": [
+        53,
+        46
+      ],
+      "triangles": [
+        219875,
+        227117
+      ]
+    },
+    {
+      "file": "03-trees.jpg",
+      "title": "Trees on open ground",
+      "conditions": "desktop, day, high",
+      "changePercent": 8.06,
+      "changedPixelsPercent": 28.9,
+      "specks": [
+        202,
+        326
+      ],
+      "calls": [
+        63,
+        41
+      ],
+      "triangles": [
+        402139,
+        374907
+      ]
+    },
+    {
+      "file": "04-crown.jpg",
+      "title": "Leaves of a crown",
+      "conditions": "desktop, day, high",
+      "changePercent": 16.85,
+      "changedPixelsPercent": 54.8,
+      "specks": [
+        106,
+        508
+      ],
+      "calls": [
+        67,
+        60
+      ],
+      "triangles": [
+        231292,
+        229658
+      ]
+    },
+    {
+      "file": "05-shrubs.jpg",
+      "title": "Shrubs in the beds",
+      "conditions": "desktop, day, high",
+      "changePercent": 5.27,
+      "changedPixelsPercent": 28.2,
+      "specks": [
+        48,
+        55
+      ],
+      "calls": [
+        62,
+        56
+      ],
+      "triangles": [
+        215174,
+        228684
+      ]
+    },
+    {
+      "file": "06-plaza-trees.jpg",
+      "title": "Plaza trees in planters",
+      "conditions": "desktop, day, high",
+      "changePercent": 8.09,
+      "changedPixelsPercent": 29.9,
+      "specks": [
+        71,
+        73
+      ],
+      "calls": [
+        58,
+        51
+      ],
+      "triangles": [
+        208337,
+        211316
+      ]
+    },
+    {
+      "file": "07-grass.jpg",
+      "title": "Blades of grass",
+      "conditions": "desktop, day, high",
+      "changePercent": 4.41,
+      "changedPixelsPercent": 36.6,
+      "specks": [
+        10,
+        6
+      ],
+      "calls": [
+        63,
+        56
+      ],
+      "triangles": [
+        215189,
+        230206
+      ]
+    },
+    {
+      "file": "08-reeds.jpg",
+      "title": "Reeds at the lake",
+      "conditions": "desktop, day, high",
+      "changePercent": 20.29,
+      "changedPixelsPercent": 70.7,
+      "specks": [
+        102,
+        346
+      ],
+      "calls": [
+        57,
+        34
+      ],
+      "triangles": [
+        335977,
+        289913
+      ]
+    },
+    {
+      "file": "09-woods.jpg",
+      "title": "Woods from above",
+      "conditions": "desktop, day, high",
+      "changePercent": 6.65,
+      "changedPixelsPercent": 41.8,
+      "specks": [
+        140,
+        152
+      ],
+      "calls": [
+        71,
+        61
+      ],
+      "triangles": [
+        213639,
+        125181
+      ]
+    },
+    {
+      "file": "10-golden.jpg",
+      "title": "Low sun through the leaves",
+      "conditions": "desktop, golden, high",
+      "changePercent": 11.71,
+      "changedPixelsPercent": 35.9,
+      "specks": [
+        230,
+        265
+      ],
+      "calls": [
+        110,
+        87
+      ],
+      "triangles": [
+        445893,
+        392820
+      ]
+    },
+    {
+      "file": "11-phone.jpg",
+      "title": "Avenue on a phone",
+      "conditions": "phone, day, low",
+      "changePercent": 9.03,
+      "changedPixelsPercent": 26.3,
+      "specks": [
+        21,
+        86
+      ],
+      "calls": [
+        61,
+        45
+      ],
+      "triangles": [
+        126411,
+        133219
+      ]
+    }
+  ]
+}

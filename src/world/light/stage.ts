@@ -185,6 +185,9 @@ void main() {
   }
 }`
 
+/** Samples to a pixel: where pixels are this small, two of them say more about an edge than four in a large one, for half the memory. */
+export const samplesAt = (pixelRatio: number) => (pixelRatio >= 1.5 ? 2 : 4)
+
 export class Stage {
   private readonly picture: THREE.WebGLRenderTarget
   private readonly corners = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.LinearFilter })
@@ -228,6 +231,7 @@ export class Stage {
   render(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, fine: boolean) {
     const { x, y } = gl.getDrawingBufferSize(this.size)
     if (this.picture.width !== x || this.picture.height !== y) {
+      this.picture.samples = samplesAt(gl.getPixelRatio())
       this.picture.setSize(x, y)
       this.corners.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
       this.shared.size.value.set(x, y)

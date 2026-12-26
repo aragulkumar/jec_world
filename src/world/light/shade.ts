@@ -46,6 +46,28 @@ THREE.ShaderLib.depth.vertexShader = THREE.ShaderLib.depth.vertexShader.replace(
 }`,
 )
 
+/**
+ * Takes the colour plane off a target of which only the depth is read: it is as big as the depth itself, and
+ * without it the card need not run a fragment shader for solid things. three has no such target of its own.
+ */
+export function depthOnly(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget) {
+  const before = gl.getRenderTarget()
+  gl.setRenderTarget(target)
+  const context = gl.getContext() as WebGL2RenderingContext
+  context.framebufferTexture2D(context.FRAMEBUFFER, context.COLOR_ATTACHMENT0, context.TEXTURE_2D, null, 0)
+  context.drawBuffers([context.NONE])
+  context.deleteTexture((gl.properties.get(target.texture) as { __webglTexture: WebGLTexture }).__webglTexture)
+  gl.setRenderTarget(before)
+}
+
+/** The depth of a shadow map, read as the share of light that gets through. */
+export function shadeTarget(size: number) {
+  const depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedShortType)
+  depthTexture.compareFunction = THREE.LessEqualCompare
+  depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter
+  return new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, generateMipmaps: false, depthTexture })
+}
+
 class ShadeMap {
   readonly light = new THREE.DirectionalLight()
   private readonly view = new THREE.Matrix4()
@@ -57,11 +79,8 @@ class ShadeMap {
     readonly size: number,
     layer: number,
   ) {
-    const depth = new THREE.DepthTexture(size, size, THREE.UnsignedShortType)
-    depth.compareFunction = THREE.LessEqualCompare
-    depth.minFilter = depth.magFilter = THREE.LinearFilter
     const { shadow } = this.light
-    shadow.map = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, generateMipmaps: false, depthTexture: depth })
+    shadow.map = shadeTarget(size)
     shadow.mapSize.set(size, size)
     shadow.autoUpdate = false
     shadow.camera.layers.set(layer)
@@ -100,16 +119,16 @@ class ShadeMap {
     light.shadow.updateMatrices(light)
     light.shadow.needsUpdate = true
     this.half = half
-    lightUniforms.shadeAt.value[this.index].copy(light.shadow.matrix)
-    lightUniforms.shadeSize.value[this.index].set(this.size, across)
+    lightUniforms.shadeAt.value.set(light.shadow.matrix.elements, this.index * 16)
+    lightUniforms.shadeSize.value.set([this.size, across], this.index * 2)
   }
 
   /** Puts the map out of use: no place in the world falls on it. */
   rest() {
     if (this.half === 0) return
     this.half = 0
-    lightUniforms.shadeAt.value[this.index].makeScale(0, 0, 0).setPosition(9, 9, 0)
-    lightUniforms.shadeSize.value[this.index].y = 0
+    lightUniforms.shadeAt.value.set(this.view.makeScale(0, 0, 0).setPosition(9, 9, 0).elements, this.index * 16)
+    lightUniforms.shadeSize.value[this.index * 2 + 1] = 0
   }
 
   dispose() {
@@ -152,14 +171,14 @@ export class Shade {
     lightUniforms.shadeNear.value = this.near.depth
     lightUniforms.shadeFar.value = this.campus.depth
     lightUniforms.shadeLife.value = this.moving?.depth ?? null
-    if (!this.moving) lightUniforms.shadeSize.value[2].set(1, 0)
+    if (!this.moving) lightUniforms.shadeSize.value.set([1, 0], 4)
     this.renew(gl)
   }
 
   /** Makes the maps on the graphics card, empty, and has them drawn again: at the start and after the card has lost them. */
   renew(gl: THREE.WebGLRenderer) {
     // Read by every material from the first picture on, even while a map has not been drawn yet.
-    for (const { shadow } of this.lights) if (shadow.map) gl.initRenderTarget(shadow.map as THREE.WebGLRenderTarget)
+    for (const { shadow } of this.lights) if (shadow.map) depthOnly(gl, shadow.map as THREE.WebGLRenderTarget)
     shadeState.stale = shadeState.campus = true
   }
 

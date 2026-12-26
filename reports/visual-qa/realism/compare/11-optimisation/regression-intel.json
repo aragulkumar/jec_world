@@ -1,0 +1,445 @@
+{
+  "set": "regression",
+  "before": "#12",
+  "after": "this PR",
+  "gpu": "gl",
+  "pairs": [
+    {
+      "file": "01-aerial.jpg",
+      "title": "High-altitude aerial view",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        223,
+        223
+      ],
+      "calls": [
+        58,
+        58
+      ],
+      "triangles": [
+        210565,
+        210565
+      ]
+    },
+    {
+      "file": "02-campus.jpg",
+      "title": "Medium-distance campus overview",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        72,
+        72
+      ],
+      "calls": [
+        50,
+        50
+      ],
+      "triangles": [
+        208422,
+        208422
+      ]
+    },
+    {
+      "file": "03-street.jpg",
+      "title": "Street-level walking perspective",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        46,
+        46
+      ],
+      "calls": [
+        74,
+        74
+      ],
+      "triangles": [
+        465601,
+        465601
+      ]
+    },
+    {
+      "file": "04-facade.jpg",
+      "title": "Close-up building facade",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        73,
+        73
+      ],
+      "calls": [
+        43,
+        43
+      ],
+      "triangles": [
+        213150,
+        213150
+      ]
+    },
+    {
+      "file": "05-entrance.jpg",
+      "title": "Building entrance",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        20,
+        20
+      ],
+      "calls": [
+        47,
+        47
+      ],
+      "triangles": [
+        279368,
+        279368
+      ]
+    },
+    {
+      "file": "06-road.jpg",
+      "title": "Road and vehicle interaction",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        46,
+        46
+      ],
+      "calls": [
+        70,
+        70
+      ],
+      "triangles": [
+        448993,
+        448993
+      ]
+    },
+    {
+      "file": "07-vegetation.jpg",
+      "title": "Vegetation close-up",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        353,
+        353
+      ],
+      "calls": [
+        51,
+        51
+      ],
+      "triangles": [
+        457416,
+        457416
+      ]
+    },
+    {
+      "file": "08-golden-hour.jpg",
+      "title": "Golden-hour lighting",
+      "conditions": "desktop, golden, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        57,
+        57
+      ],
+      "calls": [
+        54,
+        54
+      ],
+      "triangles": [
+        245735,
+        245735
+      ]
+    },
+    {
+      "file": "09-night.jpg",
+      "title": "Night lighting",
+      "conditions": "desktop, night, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        7,
+        7
+      ],
+      "calls": [
+        51,
+        51
+      ],
+      "triangles": [
+        282874,
+        282874
+      ]
+    },
+    {
+      "file": "10-phone.jpg",
+      "title": "Mobile viewport",
+      "conditions": "phone, day, low",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        21,
+        21
+      ],
+      "calls": [
+        41,
+        41
+      ],
+      "triangles": [
+        93129,
+        93129
+      ]
+    },
+    {
+      "file": "11-avenue.jpg",
+      "title": "Avenue",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        39,
+        39
+      ],
+      "calls": [
+        52,
+        52
+      ],
+      "triangles": [
+        422444,
+        422444
+      ]
+    },
+    {
+      "file": "12-gate.jpg",
+      "title": "Gate",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        55,
+        55
+      ],
+      "calls": [
+        79,
+        79
+      ],
+      "triangles": [
+        380669,
+        380669
+      ]
+    },
+    {
+      "file": "13-sports.jpg",
+      "title": "Sports ground",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        19,
+        19
+      ],
+      "calls": [
+        55,
+        55
+      ],
+      "triangles": [
+        228219,
+        228219
+      ]
+    },
+    {
+      "file": "14-dusk.jpg",
+      "title": "Low sun",
+      "conditions": "desktop, dusk, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        41,
+        41
+      ],
+      "calls": [
+        55,
+        55
+      ],
+      "triangles": [
+        250401,
+        250401
+      ]
+    },
+    {
+      "file": "15-lake.jpg",
+      "title": "Water",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        3,
+        3
+      ],
+      "calls": [
+        40,
+        40
+      ],
+      "triangles": [
+        324902,
+        324902
+      ]
+    },
+    {
+      "file": "16-group.jpg",
+      "title": "People",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        42,
+        42
+      ],
+      "calls": [
+        44,
+        44
+      ],
+      "triangles": [
+        319704,
+        319704
+      ]
+    },
+    {
+      "file": "17-buses.jpg",
+      "title": "Vehicles",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        7,
+        7
+      ],
+      "calls": [
+        71,
+        71
+      ],
+      "triangles": [
+        438513,
+        438513
+      ]
+    },
+    {
+      "file": "18-phone-street.jpg",
+      "title": "Phone, street",
+      "conditions": "phone, day, low",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        5,
+        5
+      ],
+      "calls": [
+        52,
+        52
+      ],
+      "triangles": [
+        153007,
+        153007
+      ]
+    },
+    {
+      "file": "19-phone-night.jpg",
+      "title": "Phone, night",
+      "conditions": "phone, night, low",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        0,
+        0
+      ],
+      "calls": [
+        32,
+        32
+      ],
+      "triangles": [
+        84742,
+        84742
+      ]
+    },
+    {
+      "file": "20-sharp-edges.jpg",
+      "title": "Edges on a sharp display",
+      "conditions": "desktop at 2x, day, high, enlarged 2.0x",
+      "changePercent": 0.17,
+      "changedPixelsPercent": 0.4,
+      "specks": [
+        5,
+        24
+      ],
+      "calls": [
+        43,
+        43
+      ],
+      "triangles": [
+        216334,
+        216334
+      ]
+    },
+    {
+      "file": "21-sharp-leaves.jpg",
+      "title": "Leaves and lamp on a sharp display",
+      "conditions": "desktop at 2x, day, high, enlarged 2.0x",
+      "changePercent": 0.19,
+      "changedPixelsPercent": 1.2,
+      "specks": [
+        56,
+        169
+      ],
+      "calls": [
+        51,
+        51
+      ],
+      "triangles": [
+        516050,
+        516050
+      ]
+    },
+    {
+      "file": "22-low-street.jpg",
+      "title": "Low detail chosen on a desktop",
+      "conditions": "desktop, day, low",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        256,
+        256
+      ],
+      "calls": [
+        44,
+        44
+      ],
+      "triangles": [
+        107338,
+        107338
+      ]
+    },
+    {
+      "file": "23-low-night.jpg",
+      "title": "Low detail chosen on a desktop, night",
+      "conditions": "desktop, night, low",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        31,
+        31
+      ],
+      "calls": [
+        43,
+        43
+      ],
+      "triangles": [
+        104373,
+        104373
+      ]
+    }
+  ]
+}

@@ -589,7 +589,7 @@ export function createCrowd(
   /** Minds others, the player, vehicles and walls; returns how sudden the change may be. */
   const heed = (self: Agent, actors: Actors): number => {
     const { party } = self
-    const moving = Math.hypot(self.vx, self.vz) > 0.2
+    const moving = self.vx * self.vx + self.vz * self.vz > 0.04
     let sudden = EASY
     if (moving) {
       for (const other of agents) {
@@ -597,7 +597,7 @@ export function createCrowd(
         const dx = other.x - self.x
         const dz = other.z - self.z
         if (dx * dx + dz * dz > 25) continue
-        pass(self, dx, dz, other.vx, other.vz, COMFORT_M, Math.hypot(other.vx, other.vz) > 0.2 ? 0.6 : 1)
+        pass(self, dx, dz, other.vx, other.vz, COMFORT_M, other.vx * other.vx + other.vz * other.vz > 0.04 ? 0.6 : 1)
       }
       // A group is walked round, not through.
       for (const group of together) {
@@ -609,7 +609,8 @@ export function createCrowd(
       // Trees, posts and walls: the point they are about to reach is pushed clear of them.
       probe.x = self.x + self.vx * 0.7
       probe.z = self.z + self.vz * 0.7
-      const [x, z] = [probe.x, probe.z]
+      const x = probe.x
+      const z = probe.z
       obstacles.resolve(probe, RADIUS + 0.12)
       wish.x += (probe.x - x) * 1.6
       wish.z += (probe.z - z) * 1.6
@@ -731,7 +732,10 @@ export function createCrowd(
     const mz = (self.z - self.pz) / STEP_S
     const moved = Math.hypot(mx, mz)
     // Held up by something: no speed is saved up behind it.
-    if (moved < Math.hypot(self.vx, self.vz) - 0.05) [self.vx, self.vz] = [mx, mz]
+    if (moved < Math.hypot(self.vx, self.vz) - 0.05) {
+      self.vx = mx
+      self.vz = mz
+    }
     const speed = Math.hypot(self.vx, self.vz)
     const stays = !party.path || party.halted
     const near = Math.hypot(self.x - self.homeX, self.z - self.homeZ) < 0.3

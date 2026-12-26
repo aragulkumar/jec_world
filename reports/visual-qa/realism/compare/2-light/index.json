@@ -1,0 +1,236 @@
+{
+  "set": "light",
+  "before": "#2",
+  "after": "#4",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "01-aerial-day.jpg",
+      "title": "The campus from the air: sun, sky light and haze",
+      "conditions": "desktop, day, high",
+      "changePercent": 14.83,
+      "changedPixelsPercent": 87.4,
+      "specks": [
+        296,
+        255
+      ],
+      "calls": [
+        62,
+        65
+      ],
+      "triangles": [
+        194521,
+        194531
+      ]
+    },
+    {
+      "file": "02-aerial-dusk.jpg",
+      "title": "The campus from the air at dusk",
+      "conditions": "desktop, dusk, high",
+      "changePercent": 14.51,
+      "changedPixelsPercent": 82.8,
+      "specks": [
+        32,
+        84
+      ],
+      "calls": [
+        64,
+        66
+      ],
+      "triangles": [
+        194717,
+        194531
+      ]
+    },
+    {
+      "file": "03-plaza-day.jpg",
+      "title": "Shadows on the plaza",
+      "conditions": "desktop, day, high",
+      "changePercent": 8.48,
+      "changedPixelsPercent": 87.6,
+      "specks": [
+        18,
+        30
+      ],
+      "calls": [
+        55,
+        63
+      ],
+      "triangles": [
+        213220,
+        218912
+      ]
+    },
+    {
+      "file": "04-plaza-dusk.jpg",
+      "title": "Low sun on the plaza",
+      "conditions": "desktop, dusk, high",
+      "changePercent": 14.95,
+      "changedPixelsPercent": 93.1,
+      "specks": [
+        20,
+        25
+      ],
+      "calls": [
+        65,
+        105
+      ],
+      "triangles": [
+        236045,
+        462135
+      ]
+    },
+    {
+      "file": "05-plaza-night.jpg",
+      "title": "Lamps and lit rooms",
+      "conditions": "desktop, night, high",
+      "changePercent": 8.06,
+      "changedPixelsPercent": 77.2,
+      "specks": [
+        1,
+        10
+      ],
+      "calls": [
+        64,
+        101
+      ],
+      "triangles": [
+        234532,
+        459759
+      ]
+    },
+    {
+      "file": "06-arcade.jpg",
+      "title": "Dark corners inside the porch",
+      "conditions": "desktop, day, high",
+      "changePercent": 6.68,
+      "changedPixelsPercent": 49.1,
+      "specks": [
+        0,
+        0
+      ],
+      "calls": [
+        53,
+        88
+      ],
+      "triangles": [
+        206452,
+        411672
+      ]
+    },
+    {
+      "file": "07-avenue-day.jpg",
+      "title": "Shadows on the avenue",
+      "conditions": "desktop, day, high",
+      "changePercent": 8,
+      "changedPixelsPercent": 80.9,
+      "specks": [
+        45,
+        105
+      ],
+      "calls": [
+        41,
+        81
+      ],
+      "triangles": [
+        206977,
+        418641
+      ]
+    },
+    {
+      "file": "08-avenue-night.jpg",
+      "title": "Street lamps on the avenue",
+      "conditions": "desktop, night, high",
+      "changePercent": 9.32,
+      "changedPixelsPercent": 90.8,
+      "specks": [
+        1,
+        9
+      ],
+      "calls": [
+        43,
+        79
+      ],
+      "triangles": [
+        202539,
+        411917
+      ]
+    },
+    {
+      "file": "09-glass.jpg",
+      "title": "What the glass front mirrors",
+      "conditions": "desktop, day, high",
+      "changePercent": 17.09,
+      "changedPixelsPercent": 73.5,
+      "specks": [
+        14,
+        17
+      ],
+      "calls": [
+        41,
+        78
+      ],
+      "triangles": [
+        198188,
+        406708
+      ]
+    },
+    {
+      "file": "10-contact.jpg",
+      "title": "Shade under a parked car",
+      "conditions": "desktop, day, high",
+      "changePercent": 9.87,
+      "changedPixelsPercent": 73.2,
+      "specks": [
+        23,
+        25
+      ],
+      "calls": [
+        59,
+        96
+      ],
+      "triangles": [
+        231104,
+        445887
+      ]
+    },
+    {
+      "file": "11-phone-day.jpg",
+      "title": "Phone, day",
+      "conditions": "phone, day, low",
+      "changePercent": 6.07,
+      "changedPixelsPercent": 48.4,
+      "specks": [
+        2,
+        0
+      ],
+      "calls": [
+        50,
+        75
+      ],
+      "triangles": [
+        75848,
+        144382
+      ]
+    },
+    {
+      "file": "12-phone-night.jpg",
+      "title": "Phone, night",
+      "conditions": "phone, night, low",
+      "changePercent": 7.73,
+      "changedPixelsPercent": 72.4,
+      "specks": [
+        0,
+        0
+      ],
+      "calls": [
+        52,
+        52
+      ],
+      "triangles": [
+        74474,
+        74286
+      ]
+    }
+  ]
+}

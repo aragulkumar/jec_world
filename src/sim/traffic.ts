@@ -11,6 +11,11 @@ import type { Actors } from './actors'
 import { createRandom } from './random'
 import { VEHICLE_SPECS, type VehicleBody, type VehiclePose } from './vehicle'
 
+// Every driver measures the way to everybody else dozens of times in each step, so in here distances are
+// compared as squares, and nothing is made that would only be thrown away.
+const NONE: readonly never[] = []
+const squared = (dx: number, dz: number) => dx * dx + dz * dz
+
 const STEP_S = 1 / 30
 /** Room left to whatever stands ahead. */
 const GAP_M = 1.6
@@ -432,35 +437,46 @@ export function createTraffic(
     const fz = -Math.cos(body.heading)
     const half = spec.lengthM / 2 - radius
     const along = Math.max(-half, Math.min(half, (x - body.x) * fx + (z - body.z) * fz))
-    return Math.hypot(x - body.x - fx * along, z - body.z - fz * along) - r - radius
+    const dx = x - body.x - fx * along
+    const dz = z - body.z - fz * along
+    return Math.sqrt(dx * dx + dz * dz) - r - radius
+  }
+  /** Metres by which a circle reaches into a body's footprint. Most bodies are far off, which the squares tell. */
+  const overlap = (x: number, z: number, r: number, body: VehicleBody): number => {
+    const dx = x - body.x
+    const dz = z - body.z
+    const reach = VEHICLE_SPECS[body.kind].lengthM / 2 + r
+    return dx * dx + dz * dz < reach * reach ? Math.max(0, -gapTo(x, z, r, body)) : 0
   }
 
   const PEOPLE = 1
   const TRAFFIC = 2
   /** What `touching` found, and how fast it moves the way `self` faces. */
   const found = { what: 0, speed: 0, beside: false }
+  const meet = (self: Driver, what: number, body?: VehicleBody) => {
+    found.what = what
+    found.speed = body ? Math.max(0, body.speed * Math.cos(body.heading - self.body.heading)) : 0
+    return what
+  }
   /** What a circle touches: nothing, people or the player with their vehicle, or other traffic. Notes people standing close by, too. */
   const touching = (self: Driver, x: number, z: number, r: number): number => {
     found.what = 0
     found.speed = 0
     found.beside = false
-    const meet = (what: number, body?: VehicleBody) => {
-      found.what = what
-      found.speed = body ? Math.max(0, body.speed * Math.cos(body.heading - self.body.heading)) : 0
-      return what
-    }
-    for (const other of drivers) if (other !== self && gapTo(x, z, r, other.body) < 0) return meet(TRAFFIC, other.body)
-    for (const body of actors.vehicles ?? []) if (gapTo(x, z, r, body) < 0) return meet(PEOPLE, body)
+    for (const other of drivers) if (other !== self && overlap(x, z, r, other.body) > 0) return meet(self, TRAFFIC, other.body)
+    for (const body of actors.vehicles ?? NONE) if (overlap(x, z, r, body) > 0) return meet(self, PEOPLE, body)
     const { player } = actors
     if (player) {
-      const gap = Math.hypot(player[0] - x, player[1] - z) - r - PLAYER_RADIUS
-      if (gap < 0) return meet(PEOPLE)
-      if (gap < BESIDE_M) found.beside = true
+      const far = squared(player[0] - x, player[1] - z)
+      if (far < (r + PLAYER_RADIUS) ** 2) return meet(self, PEOPLE)
+      if (far < (r + PLAYER_RADIUS + BESIDE_M) ** 2) found.beside = true
     }
-    for (const person of actors.people ?? []) {
-      const gap = Math.hypot(person.x - x, person.z - z) - r - PERSON_RADIUS
-      if (gap < 0) return meet(PEOPLE)
-      if (gap < BESIDE_M) found.beside = true
+    const near = (r + PERSON_RADIUS) ** 2
+    const beside = (r + PERSON_RADIUS + BESIDE_M) ** 2
+    for (const person of actors.people ?? NONE) {
+      const far = squared(person.x - x, person.z - z)
+      if (far < near) return meet(self, PEOPLE)
+      if (far < beside) found.beside = true
     }
     return 0
   }
@@ -475,11 +491,15 @@ export function createTraffic(
       const along = (i / Math.max(1, count - 1) - 0.5) * (spec.lengthM - spec.widthM)
       const x = at.x + Math.sin(at.heading) * along
       const z = at.z - Math.cos(at.heading) * along
-      for (const other of drivers) if (other !== self) total += Math.max(0, -gapTo(x, z, r, other.body))
-      for (const body of actors.vehicles ?? []) total += Math.max(0, -gapTo(x, z, r, body))
+      for (const other of drivers) if (other !== self) total += overlap(x, z, r, other.body)
+      for (const body of actors.vehicles ?? NONE) total += overlap(x, z, r, body)
       const { player } = actors
-      if (player) total += Math.max(0, r + PLAYER_RADIUS - Math.hypot(player[0] - x, player[1] - z))
-      for (const person of actors.people ?? []) total += Math.max(0, r + PERSON_RADIUS - Math.hypot(person.x - x, person.z - z))
+      if (player) total += Math.max(0, r + PLAYER_RADIUS - Math.sqrt(squared(player[0] - x, player[1] - z)))
+      const reach = r + PERSON_RADIUS
+      for (const person of actors.people ?? NONE) {
+        const far = squared(person.x - x, person.z - z)
+        if (far < reach * reach) total += reach - Math.sqrt(far)
+      }
     }
     return total
   }

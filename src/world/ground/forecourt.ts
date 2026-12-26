@@ -1,9 +1,9 @@
 /** The open concrete before the photographed main block (k_023.4), in rows of square slabs that keep off everything else. */
 import { appearance } from '../../data/appearance'
 import type { CampusData, Structure, Vec2 } from '../../data/campus'
+import { inRing } from '../../data/plane'
 import { entranceFrame, wallPoint } from '../facade'
 import { onLandmark } from '../landmarks/keepout'
-import { pointInRing } from './outline'
 
 export const FORECOURT_SLAB_M = 2.6
 /** Slabs to each side of the entrance, how far from the wall they begin, and rows of them. */
@@ -20,7 +20,7 @@ export function forecourtRows(campus: CampusData, buildings: Structure[]): Vec2[
       if (!entrance) return []
       const others = buildings.filter((other) => other !== building).flatMap((other) => other.geometry.polygons.map(([ring]) => ring))
       const corner = (column: number, row: number): Vec2 => wallPoint(entrance.edge, entrance.u + column * FORECOURT_SLAB_M, FROM_M + row * FORECOURT_SLAB_M)
-      const clear = ([x, z]: Vec2) => pointInRing(x, z, campus.boundary) && !onLandmark(x, z, 0) && !others.some((ring) => pointInRing(x, z, ring))
+      const clear = ([x, z]: Vec2) => inRing(x, z, campus.boundary) && !onLandmark(x, z, 0) && !others.some((ring) => inRing(x, z, ring))
       const rows: Vec2[][] = []
       for (let row = 0; row < ROWS; row += 1) {
         let from: number | null = null

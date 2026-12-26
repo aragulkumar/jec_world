@@ -1,0 +1,166 @@
+{
+  "unit": "MB",
+  "runs": 3,
+  "cards": {
+    "Intel Iris Xe": {
+      "desktop": {
+        "before": {
+          "heap": 14.1,
+          "arrays": 9.7,
+          "page": 85.2,
+          "graphics": 160.8,
+          "card": 272.4,
+          "all": 518.4
+        },
+        "phase-10": {
+          "heap": 22.9,
+          "arrays": 15,
+          "page": 103.4,
+          "graphics": 181.1,
+          "card": 327.5,
+          "all": 614.2
+        },
+        "phase-11": {
+          "heap": 22.8,
+          "arrays": 12.6,
+          "page": 89.9,
+          "graphics": 142,
+          "card": 297,
+          "all": 528.6
+        }
+      },
+      "sharp": {
+        "before": {
+          "heap": 14.1,
+          "arrays": 9.7,
+          "page": 86.4,
+          "graphics": 161.9,
+          "card": 429.6,
+          "all": 677.7
+        },
+        "phase-10": {
+          "heap": 22.5,
+          "arrays": 15,
+          "page": 102.7,
+          "graphics": 181.5,
+          "card": 557.1,
+          "all": 842.9
+        },
+        "phase-11": {
+          "heap": 22.6,
+          "arrays": 12.6,
+          "page": 91.2,
+          "graphics": 142.2,
+          "card": 453.5,
+          "all": 685.1
+        }
+      },
+      "phone": {
+        "before": {
+          "heap": 13.7,
+          "arrays": 6.9,
+          "page": 79,
+          "graphics": 122.6,
+          "card": 175.9,
+          "all": 377.4
+        },
+        "phase-10": {
+          "heap": 21.8,
+          "arrays": 9.7,
+          "page": 85.9,
+          "graphics": 159.8,
+          "card": 160,
+          "all": 404
+        },
+        "phase-11": {
+          "heap": 21.9,
+          "arrays": 8.6,
+          "page": 77.6,
+          "graphics": 122.2,
+          "card": 153.3,
+          "all": 353.5
+        }
+      }
+    },
+    "RTX 4060 Laptop": {
+      "desktop": {
+        "before": {
+          "heap": 14.1,
+          "arrays": 9.7,
+          "page": 83.5,
+          "graphics": 96.4,
+          "card": 233,
+          "all": 414.3
+        },
+        "phase-10": {
+          "heap": 22.9,
+          "arrays": 15,
+          "page": 102.1,
+          "graphics": 97.8,
+          "card": 270,
+          "all": 469.3
+        },
+        "phase-11": {
+          "heap": 22.8,
+          "arrays": 12.6,
+          "page": 88.5,
+          "graphics": 93.5,
+          "card": 254,
+          "all": 435.2
+        }
+      },
+      "sharp": {
+        "before": {
+          "heap": 14.1,
+          "arrays": 9.7,
+          "page": 82,
+          "graphics": 98,
+          "card": 353,
+          "all": 534.1
+        },
+        "phase-10": {
+          "heap": 22.9,
+          "arrays": 15,
+          "page": 103.1,
+          "graphics": 97.9,
+          "card": 412,
+          "all": 612.9
+        },
+        "phase-11": {
+          "heap": 22.8,
+          "arrays": 12.6,
+          "page": 87.5,
+          "graphics": 93.9,
+          "card": 334,
+          "all": 515.8
+        }
+      },
+      "phone": {
+        "before": {
+          "heap": 13.7,
+          "arrays": 6.9,
+          "page": 78,
+          "graphics": 87.4,
+          "card": 105,
+          "all": 270.2
+        },
+        "phase-10": {
+          "heap": 21.8,
+          "arrays": 9.7,
+          "page": 85.4,
+          "graphics": 88.7,
+          "card": 122,
+          "all": 296
+        },
+        "phase-11": {
+          "heap": 21.8,
+          "arrays": 8.6,
+          "page": 78.3,
+          "graphics": 84.9,
+          "card": 122,
+          "all": 285.2
+        }
+      }
+    }
+  }
+}

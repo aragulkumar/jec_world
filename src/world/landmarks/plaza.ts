@@ -5,11 +5,12 @@
  */
 import type { CampusData, Vec2 } from '../../data/campus'
 import { landmarks, planters } from '../../data/landmarks'
+import { ringDistance } from '../../data/plane'
 import { siteDetails } from '../../data/siteDetails'
 import { COLORS } from '../config'
 import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
-import { grown, ringDistance } from './replaced'
+import { grown } from './replaced'
 
 /** Grey, rain-stained walls with a paler coping (k_011.5, k_063.5). */
 const KERB: Finish = { color: '#75726d', surface: 'concrete', wear: 0.6 }
@@ -53,8 +54,8 @@ export function kerbRuns(campus: CampusData, besideWalk = false): [Vec2, Vec2][]
         const middle = at(piece + 0.5)
         const kept =
           piece < pieces &&
-          others.some((other) => ringDistance(middle, other) < CROSS_WALK_M) === besideWalk &&
-          !paths.some(({ polygon }) => ringDistance(middle, polygon) < 1.4)
+          others.some((other) => ringDistance(middle[0], middle[1], other) < CROSS_WALK_M) === besideWalk &&
+          !paths.some(({ polygon }) => ringDistance(middle[0], middle[1], polygon) < 1.4)
         if (kept && from === null) from = piece
         if (!kept && from !== null) {
           runs.push([at(from), at(piece)])
@@ -98,7 +99,7 @@ function planter(solid: Mesher) {
 
 /** Lamps standing beside the plaza, which get two arms instead of the plain head. */
 export function isPlazaLamp(campus: CampusData, lamp: { x: number; z: number }): boolean {
-  return plazaRings(campus).some((ring) => ringDistance([lamp.x, lamp.z], ring) < 9)
+  return plazaRings(campus).some((ring) => ringDistance(lamp.x, lamp.z, ring) < 9)
 }
 
 /** The turn that lines things up with the plaza's long sides. */

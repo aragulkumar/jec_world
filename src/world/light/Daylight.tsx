@@ -5,6 +5,7 @@ import type { Lighting, Quality } from '../../contracts'
 import type { CampusData, Structure } from '../../data/campus'
 import { runtimeState } from '../debug'
 import { setFineLight } from '../materials/patch'
+import { wantsCalm } from '../motion/calm'
 import { placeLamps } from './lamps'
 import { lightBetween, lightOf, luma, type Light } from './light'
 import { Shade } from './shade'
@@ -22,17 +23,17 @@ function show(light: Light, sky: SkyMap) {
   const u = lightUniforms
   u.sunWay.value.fromArray(light.way)
   u.sunLight.value.fromArray(light.sun)
-  u.skyLight.value.forEach((value, index) => value.fromArray(light.ambient, index * 3))
+  u.skyLight.value.set(light.ambient)
   u.groundLight.value.fromArray(light.ground)
   u.airLoss.value.fromArray(light.loss)
   u.lampLevel.value = light.lamps
   u.roomLamps.value.fromArray(light.rooms)
-  u.cloudLight.value.forEach((value, index) => value.fromArray(light.cloudLight, index * 3))
+  u.cloudLight.value.set(light.cloudLight)
   u.stars.value = light.stars
   u.filmOpened.value = light.opened
   sky.write(light.sky)
   u.skyMap.value = sky.texture
-  u.wallLight.value.forEach((value, index) => value.fromArray(light.walls, index * 3))
+  u.wallLight.value.set(light.walls)
 }
 
 interface DaylightProps {
@@ -54,7 +55,7 @@ export function Daylight({ campus, buildings, lighting, quality }: DaylightProps
   useEffect(() => () => shade.dispose(), [shade])
   useEffect(placeLamps, [])
   /** `due` counts the pictures until the ground can be painted: the shadows it reads are drawn with the first. */
-  const surround = useMemo(() => ({ maps: new Surround(campus, buildings, quality), rim: true, due: 0 }), [campus, buildings, quality])
+  const surround = useMemo(() => ({ maps: new Surround(gl, campus, buildings, quality), rim: true, due: 0 }), [gl, campus, buildings, quality])
   useEffect(() => () => surround.maps.dispose(), [surround])
   // A graphics context that comes back has lost everything that was painted.
   useEffect(() => {
@@ -75,7 +76,7 @@ export function Daylight({ campus, buildings, lighting, quality }: DaylightProps
     if (!state) return
     const to = lightOf(lighting)
     if (to !== state.to) {
-      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const still = wantsCalm()
       Object.assign(state, { from: state.now, to, t: still ? 1 : 0, last: performance.now() })
     }
     runtimeState.lightSettled = state.t >= 1

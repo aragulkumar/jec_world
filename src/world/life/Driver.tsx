@@ -7,6 +7,7 @@ import type { Structure, Vec2 } from '../../data/campus'
 import { createVehicle, exitPosition, stepVehicle, VEHICLE_SPECS, type VehicleInput, type VehicleState } from '../../sim/vehicle'
 import { canopyView } from '../canopy'
 import { runtimeState } from '../debug'
+import { wantsCalm } from '../motion/calm'
 import { clearFraction, wallSegments } from '../walkCamera'
 import { FRAME_ORDER } from './frameOrder'
 import { STANDING, type FleetVehicle, type LifeStore } from './store'
@@ -256,7 +257,7 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
 
     // Chase camera: swings round behind the car with a slight lag, and backs off with speed.
     const chase = CHASE[fleet.kind]
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = wantsCalm()
     const follow = reduced ? 1 : 1 - Math.exp(-5 * elapsed)
     memory.yaw += turn(memory.yaw, state.heading) * follow
     if (now - memory.looked > 1500 && Math.abs(state.speed) > 1) memory.look += turn(memory.look, 0) * (1 - Math.exp(-2 * elapsed))

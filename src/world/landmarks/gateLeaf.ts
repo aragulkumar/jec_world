@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import type { Finish } from '../materials/kinds'
 import { patchMaterial, type MaterialPatch } from '../materials/patch'
-import { drawingSheet } from '../textures'
+import { drawingSheet, drawnTexture } from '../textures'
 import { Mesher, type Point } from './mesher'
 
 const IRON: Finish = { color: '#222226', surface: 'paint', wear: 0.35 }
@@ -237,8 +237,7 @@ function draw(pen: Pen, length: number, detail: boolean) {
 const kept = (x: number, y: number) => 0.62 + 0.2 * Math.sin(x * 2.3 + Math.sin(y * 1.9) * 1.4) + 0.18 * Math.sin(y * 3.1 + 0.7 + Math.sin(x * 3.7)) - 0.22 * Math.max(0, y - 3.4)
 
 /** The drawing as two channels: x the share of gilding, y the share of the pixel that is metal. */
-export function leafDrawing(length: number, detail: boolean): THREE.DataTexture {
-  const size = detail ? 1024 : 512
+function leafChannels(length: number, size: number, detail: boolean): Uint8Array<ArrayBuffer> {
   const pen = drawingSheet(size)
   pen.fillStyle = '#000000'
   pen.fillRect(0, 0, size, size)
@@ -252,13 +251,14 @@ export function leafDrawing(length: number, detail: boolean): THREE.DataTexture 
     channels[pixel * 2] = data[pixel * 4] * Math.min(1, kept(((pixel % size) / size) * length, (Math.floor(pixel / size) / size) * SHEET_M))
     channels[pixel * 2 + 1] = data[pixel * 4 + 1]
   }
-  const texture = new THREE.DataTexture(channels, size, size, THREE.RGFormat)
-  texture.generateMipmaps = true
-  texture.minFilter = THREE.LinearMipmapLinearFilter
-  texture.magFilter = THREE.LinearFilter
+  return channels
+}
+
+export function leafDrawing(gl: THREE.WebGLRenderer, length: number, detail: boolean): THREE.Texture {
+  const size = detail ? 1024 : 512
+  const texture = drawnTexture(gl, () => leafChannels(length, size, detail), size)
+  texture.flipY = false
   texture.anisotropy = 8
-  texture.unpackAlignment = 1
-  texture.needsUpdate = true
   return texture
 }
 

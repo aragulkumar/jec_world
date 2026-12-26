@@ -93,12 +93,14 @@ class Grove {
   }
 }
 
-function build(plants: Plant[], quality: Quality) {
+const growAll = (fine: boolean) => SHAPES.map(({ name, variant }, index) => grow(SPECIES[name], variant, fine, index + 1).geometry())
+
+function build(gl: THREE.WebGLRenderer, plants: Plant[], quality: Quality) {
   const fine = quality === 'high'
   const { view, leaves, plants: most } = DETAIL[quality]
-  const leafMap = leafTexture(leaves, fine ? 8 : 4)
+  const leafMap = leafTexture(gl, leaves, fine ? 8 : 4)
   floraUniforms.leaves.value = leafMap
-  const shapes = SHAPES.map(({ name, variant }, index) => grow(SPECIES[name], variant, true, index + 1).geometry())
+  const shapes = growAll(true)
   shapes.forEach((geometry, index) => {
     const at = geometry.getAttribute('position')
     let wide = 0
@@ -109,10 +111,9 @@ function build(plants: Plant[], quality: Quality) {
     floraUniforms.shapeSize.value[index].set(wide, tall, rx, Math.min(1, Math.max(0.42, tall / 6.5)))
     floraUniforms.shapeCrown.value[index].set(y, ry)
   })
-  const pictures = new FarPictures(shapes, view)
+  const pictures = new FarPictures(view)
   const materials = floraMaterials(fine)
-  const grown = fine ? shapes : SHAPES.map(({ name, variant }, index) => grow(SPECIES[name], variant, false, index + 1).geometry())
-  const grove = new Grove(grown, materials.near, materials.nearShade, most)
+  const grove = new Grove(fine ? shapes : growAll(false), materials.near, materials.nearShade, most)
   // Phones do without the trees at the edge of the map.
   const seen = plants.filter(({ small, x, z }) => !small && (fine || pastMap(x, z) < -190))
   const far = new THREE.Mesh(farGeometry(seen), materials.far)
@@ -123,13 +124,18 @@ function build(plants: Plant[], quality: Quality) {
   far.customDepthMaterial = materials.farShade
   const foot = footShade(seen)
   const soft = foot.material as THREE.MeshBasicMaterial
+  // The grove has copies of its own, so the shapes go once their pictures are painted.
+  let ready: THREE.BufferGeometry[] | null = shapes
   return {
     grove,
     far,
     foot,
-    pictures,
+    paint(renderer: THREE.WebGLRenderer) {
+      pictures.paint(renderer, ready ?? growAll(true))
+      ready = null
+    },
     dispose() {
-      for (const part of [leafMap, pictures, grove.mesh, far.geometry, foot.geometry, soft, soft.map, ...shapes, ...(fine ? [] : grown), ...Object.values(materials)]) part?.dispose()
+      for (const part of [leafMap, pictures, grove.mesh, far.geometry, foot.geometry, soft, soft.map, ...Object.values(materials)]) part?.dispose()
     },
   }
 }
@@ -137,13 +143,13 @@ function build(plants: Plant[], quality: Quality) {
 export function Flora({ campus, buildings, quality }: { campus: CampusData; buildings: Structure[]; quality: Quality }) {
   const gl = useThree((state) => state.gl)
   const plants = useMemo(() => plantsOf(campus, buildings), [campus, buildings])
-  const flora = useMemo(() => build(plants, quality), [plants, quality])
+  const flora = useMemo(() => build(gl, plants, quality), [gl, plants, quality])
   useEffect(() => () => flora.dispose(), [flora])
 
   usePainted(
     useCallback(
       (renderer: THREE.WebGLRenderer) => {
-        flora.pictures.paint(renderer)
+        flora.paint(renderer)
         shadeState.stale = shadeState.campus = true
       },
       [flora],

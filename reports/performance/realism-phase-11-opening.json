@@ -1,0 +1,62 @@
+{
+  "gpu": "gl",
+  "runs": 5,
+  "mbits": null,
+  "opening": true,
+  "builds": {
+    "phase-11": {
+      "desktop": {
+        "interfaceMs": 71,
+        "firstPictureMs": 1816,
+        "completeMs": 3753,
+        "scriptMs": 2750
+      },
+      "phone": {
+        "interfaceMs": 211,
+        "firstPictureMs": 2788,
+        "completeMs": 4529,
+        "scriptMs": 3974
+      },
+      "kilobytes": {
+        "plain": 1910,
+        "gzip": 609
+      }
+    },
+    "phase-10": {
+      "desktop": {
+        "interfaceMs": 73,
+        "firstPictureMs": 3039,
+        "completeMs": 3588,
+        "scriptMs": 2864
+      },
+      "phone": {
+        "interfaceMs": 211,
+        "firstPictureMs": 4580,
+        "completeMs": 5367,
+        "scriptMs": 4952
+      },
+      "kilobytes": {
+        "plain": 1908,
+        "gzip": 608
+      }
+    },
+    "before": {
+      "desktop": {
+        "interfaceMs": 95,
+        "firstPictureMs": 1844,
+        "completeMs": 2630,
+        "scriptMs": 2217
+      },
+      "phone": {
+        "interfaceMs": 266,
+        "firstPictureMs": 2849,
+        "completeMs": 3586,
+        "scriptMs": 3154
+      },
+      "kilobytes": {
+        "plain": 1605,
+        "gzip": 493
+      }
+    }
+  }
+}

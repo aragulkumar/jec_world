@@ -1,0 +1,236 @@
+{
+  "set": "ground",
+  "before": "#7",
+  "after": "#8",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "01-lane.jpg",
+      "title": "Road: bays, joints, tyre bands, verge",
+      "conditions": "desktop, day, high",
+      "changePercent": 3.41,
+      "changedPixelsPercent": 19.8,
+      "specks": [
+        136,
+        138
+      ],
+      "calls": [
+        74,
+        64
+      ],
+      "triangles": [
+        368392,
+        375996
+      ]
+    },
+    {
+      "file": "02-lane-close.jpg",
+      "title": "Road from close by",
+      "conditions": "desktop, day, high",
+      "changePercent": 4.84,
+      "changedPixelsPercent": 35.2,
+      "specks": [
+        113,
+        110
+      ],
+      "calls": [
+        51,
+        42
+      ],
+      "triangles": [
+        225192,
+        232796
+      ]
+    },
+    {
+      "file": "03-junction.jpg",
+      "title": "Junction from above",
+      "conditions": "desktop, day, high",
+      "changePercent": 6.08,
+      "changedPixelsPercent": 43.2,
+      "specks": [
+        160,
+        161
+      ],
+      "calls": [
+        36,
+        29
+      ],
+      "triangles": [
+        135300,
+        142942
+      ]
+    },
+    {
+      "file": "04-verge.jpg",
+      "title": "Edge of the road and soil",
+      "conditions": "desktop, day, high",
+      "changePercent": 6.24,
+      "changedPixelsPercent": 31.9,
+      "specks": [
+        227,
+        227
+      ],
+      "calls": [
+        37,
+        29
+      ],
+      "triangles": [
+        206364,
+        214004
+      ]
+    },
+    {
+      "file": "05-plaza.jpg",
+      "title": "Slabs of the plaza",
+      "conditions": "desktop, day, high",
+      "changePercent": 2.05,
+      "changedPixelsPercent": 13.7,
+      "specks": [
+        32,
+        29
+      ],
+      "calls": [
+        52,
+        44
+      ],
+      "triangles": [
+        257580,
+        265205
+      ]
+    },
+    {
+      "file": "06-turf.jpg",
+      "title": "Turf against paving",
+      "conditions": "desktop, day, high",
+      "changePercent": 2.27,
+      "changedPixelsPercent": 19.3,
+      "specks": [
+        28,
+        28
+      ],
+      "calls": [
+        53,
+        44
+      ],
+      "triangles": [
+        211520,
+        219145
+      ]
+    },
+    {
+      "file": "07-clay.jpg",
+      "title": "Clay court",
+      "conditions": "desktop, day, high",
+      "changePercent": 1.85,
+      "changedPixelsPercent": 8.2,
+      "specks": [
+        2,
+        2
+      ],
+      "calls": [
+        56,
+        49
+      ],
+      "triangles": [
+        298457,
+        305998
+      ]
+    },
+    {
+      "file": "08-bays.jpg",
+      "title": "Where buses park",
+      "conditions": "desktop, day, high",
+      "changePercent": 5.13,
+      "changedPixelsPercent": 37.2,
+      "specks": [
+        77,
+        82
+      ],
+      "calls": [
+        64,
+        55
+      ],
+      "triangles": [
+        370058,
+        377676
+      ]
+    },
+    {
+      "file": "09-yard.jpg",
+      "title": "Sandy track and bare ground",
+      "conditions": "desktop, day, high",
+      "changePercent": 3.87,
+      "changedPixelsPercent": 24.3,
+      "specks": [
+        101,
+        96
+      ],
+      "calls": [
+        49,
+        43
+      ],
+      "triangles": [
+        287497,
+        295168
+      ]
+    },
+    {
+      "file": "10-shore.jpg",
+      "title": "Shore of the lake",
+      "conditions": "desktop, day, high",
+      "changePercent": 6.75,
+      "changedPixelsPercent": 56.9,
+      "specks": [
+        41,
+        49
+      ],
+      "calls": [
+        35,
+        29
+      ],
+      "triangles": [
+        215539,
+        223224
+      ]
+    },
+    {
+      "file": "11-land.jpg",
+      "title": "Land around the campus",
+      "conditions": "desktop, day, high",
+      "changePercent": 6.63,
+      "changedPixelsPercent": 52.7,
+      "specks": [
+        248,
+        250
+      ],
+      "calls": [
+        63,
+        50
+      ],
+      "triangles": [
+        129467,
+        136937
+      ]
+    },
+    {
+      "file": "12-phone.jpg",
+      "title": "Road on a phone",
+      "conditions": "phone, day, low",
+      "changePercent": 2.6,
+      "changedPixelsPercent": 14.1,
+      "specks": [
+        68,
+        68
+      ],
+      "calls": [
+        54,
+        47
+      ],
+      "triangles": [
+        141231,
+        146518
+      ]
+    }
+  ]
+}

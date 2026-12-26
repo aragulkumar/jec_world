@@ -54,14 +54,15 @@ interface Face {
   skin: number
 }
 
-const key = ([x, y, z]: V3) => `${Math.round(x * 4000)},${Math.round(y * 4000)},${Math.round(z * 4000)}`
+/** A point to a quarter of a millimetre as one number, for anything less than 32 m long. */
+const placeOf = (p: V3) => ((Math.round(p[0] * 4000) + 65536) * 131072 + Math.round(p[1] * 4000) + 65536) * 131072 + Math.round(p[2] * 4000) + 65536
 const minus = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 export const add = (a: V3, b: V3, share = 1): V3 => [a[0] + b[0] * share, a[1] + b[1] * share, a[2] + b[2] * share]
 export const mix = (a: number, b: number, share: number) => a + (b - a) * share
 export const between = (a: V3, b: V3, share: number): V3 => [mix(a[0], b[0], share), mix(a[1], b[1], share), mix(a[2], b[2], share)]
 const unit = (a: V3): V3 => {
-  const long = Math.hypot(...a) || 1
+  const long = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1
   return [a[0] / long, a[1] / long, a[2] / long]
 }
 
@@ -266,37 +267,57 @@ export class Shell {
 
   geometry(): THREE.BufferGeometry {
     // A corner of a smooth skin takes the normals of all its faces there, the larger ones more.
-    const sums = new Map<string, [number, number, number]>()
+    const sums = Array.from({ length: this.skins + 1 }, () => new Map<number, [number, number, number]>())
     const normals = this.faces.map(({ points, skin }) => {
       const [a, b, c, d] = points
       const normal = d ? cross(minus(c, a), minus(d, b)) : cross(minus(b, a), minus(c, a))
       if (skin) {
         for (const point of points) {
-          const at = `${skin}|${key(point)}`
-          const sum = sums.get(at) ?? [0, 0, 0]
-          for (let i = 0; i < 3; i += 1) sum[i] += normal[i]
-          sums.set(at, sum)
+          const place = placeOf(point)
+          const sum = sums[skin].get(place)
+          if (sum) for (let i = 0; i < 3; i += 1) sum[i] += normal[i]
+          else sums[skin].set(place, [...normal])
         }
       }
       return normal
     })
     const [position, normal, look, tint, index]: number[][] = [[], [], [], [], []]
-    const known = new Map<string, number>()
-    const color = new THREE.Color()
+    // Corners that agree in everything are one. The newest at each place is kept here, and for each the one before it.
+    const newest = new Map<number, number>()
+    const [before, codes]: number[][] = [[], []]
+    const stuffs = new Map<Stuff, { code: number; tint: number[] }>()
+    const numbers = new Map<string, number>()
+    const stuffOf = (of: Stuff) => {
+      let found = stuffs.get(of)
+      if (!found) {
+        const name = `${of.made},${of.color},${of.rough},${of.open}`
+        const code = numbers.get(name) ?? numbers.size
+        numbers.set(name, code)
+        const rgb = new THREE.Color(of.color).convertLinearToSRGB().toArray()
+        stuffs.set(of, (found = { code, tint: rgb.map((value) => Math.round(value * 255)) }))
+      }
+      return found
+    }
     this.faces.forEach(({ points, spots, stuff: of, skin }, number) => {
+      const made = stuffOf(of)
       const corners = points.map((point, i) => {
-        const way = unit(skin ? (sums.get(`${skin}|${key(point)}`) as V3) : normals[number])
+        const place = placeOf(point)
+        const way = unit(skin ? (sums[skin].get(place) as V3) : normals[number])
         const [u, v] = spots?.[i] ?? of.spot
-        const code = `${key(point)}|${way.map((value) => Math.round(value * 100)).join(',')}|${of.made},${of.color},${of.rough},${of.open},${u.toFixed(3)},${v.toFixed(3)}`
-        let at = known.get(code)
-        if (at === undefined) {
-          at = position.length / 3
-          known.set(code, at)
-          position.push(...point)
-          normal.push(...way.map((value) => Math.round(value * 127)), 0)
+        let code = made.code
+        for (let axis = 0; axis < 3; axis += 1) code = code * 201 + Math.round(way[axis] * 100) + 100
+        code = (code * 1001 + Math.round(u * 1000)) * 1001 + Math.round(v * 1000)
+        let at = newest.get(place) ?? -1
+        while (at >= 0 && codes[at] !== code) at = before[at]
+        if (at < 0) {
+          at = codes.length
+          codes.push(code)
+          before.push(newest.get(place) ?? -1)
+          newest.set(place, at)
+          position.push(point[0], point[1], point[2])
+          normal.push(Math.round(way[0] * 127), Math.round(way[1] * 127), Math.round(way[2] * 127), 0)
           look.push(of.made, Math.round(u * 255), Math.round(v * 255), Math.round(of.open * 255))
-          color.set(of.color).convertLinearToSRGB()
-          tint.push(...color.toArray().map((value) => Math.round(value * 255)), Math.round(of.rough * 255))
+          tint.push(made.tint[0], made.tint[1], made.tint[2], Math.round(of.rough * 255))
         }
         return at
       })

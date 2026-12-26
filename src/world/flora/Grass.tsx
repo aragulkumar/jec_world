@@ -54,14 +54,20 @@ class Layer {
 
   lay({ x, y, z }: THREE.Vector3) {
     const reach = Math.sqrt(Math.max(0, this.reach_ ** 2 - y * y))
+    const pieces = this.pieces.array
     let count = 0
     const half = PIECE_M / 2
     for (let column = Math.floor((x - reach) / PIECE_M); column * PIECE_M < x + reach; column += 1) {
       for (let row = Math.floor((z - reach) / PIECE_M); row * PIECE_M < z + reach; row += 1) {
-        const [cx, cz] = [column * PIECE_M, row * PIECE_M]
+        const cx = column * PIECE_M
+        const cz = row * PIECE_M
+        if ((cx + half - x) ** 2 + (cz + half - z) ** 2 > (reach + half) ** 2) continue
         ball.center.set(cx + half, 0.1, cz + half)
-        if (Math.hypot(ball.center.x - x, ball.center.z - z) > reach + half || !frustum.intersectsSphere(ball)) continue
-        this.pieces.setXYZW(count, cx, cz, ((column * 3 + row * 7) % 4 + 4) % 4, this.reach_)
+        if (!frustum.intersectsSphere(ball)) continue
+        pieces[count * 4] = cx
+        pieces[count * 4 + 1] = cz
+        pieces[count * 4 + 2] = ((column * 3 + row * 7) % 4 + 4) % 4
+        pieces[count * 4 + 3] = this.reach_
         count += 1
       }
     }

@@ -1,5 +1,4 @@
 /** Headlamps as real lights: each vehicle that drives in the dark throws one wide, flat beam ahead. */
-import type * as THREE from 'three'
 import { lightUniforms } from './state'
 
 export const MOST_BEAMS = 4
@@ -40,8 +39,8 @@ export class Beams {
   /** Lamps at a place, pointing along `heading`; the first ones added come first. */
   add(x: number, y: number, z: number, heading: number, bright: number) {
     if (this.count >= MOST_BEAMS) return
-    ;(lightUniforms.beamFrom.value[this.count] as THREE.Vector4).set(x, y, z, bright)
-    ;(lightUniforms.beamWay.value[this.count] as THREE.Vector3).set(Math.sin(heading), 0, -Math.cos(heading))
+    lightUniforms.beamFrom.value.set([x, y, z, bright], this.count * 4)
+    lightUniforms.beamWay.value.set([Math.sin(heading), 0, -Math.cos(heading)], this.count * 3)
     this.count += 1
   }
 

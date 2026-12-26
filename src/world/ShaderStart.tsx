@@ -3,7 +3,7 @@
  * detail level likewise, so that the page never stands still for it. Stands before everything else in
  * the scene: the card compiles while the rest is being built.
  */
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { Quality } from '../contracts'
 import { Shaders } from './shaders'
@@ -32,6 +32,8 @@ export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, 
   const invalidate = useThree((state) => state.invalidate)
   const shaders = useMemo(() => new Shaders(gl, scene), [gl, scene])
   useMemo(() => shaders.start(quality, !standing), [shaders, quality])
+  /** The first picture is on the screen. The card does one thing after the other, so whatever it is given to compile before that holds the picture up. */
+  const [seen, setSeen] = useState(false)
 
   useEffect(() => {
     if (shown === quality) return
@@ -49,7 +51,7 @@ export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, 
 
   // The campus first, then one piece after another of what is only seen from close by.
   useEffect(() => {
-    if (shown !== quality || (standing && !calm)) return
+    if (!seen || shown !== quality || (standing && !calm)) return
     let timer = 0
     let begun = false
     const go = () => {
@@ -62,7 +64,7 @@ export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, 
     }
     timer = window.setTimeout(go, standing ? REST_MS : 0)
     return () => window.clearTimeout(timer)
-  }, [calm, onStanding, quality, shaders, shown, standing])
+  }, [calm, onStanding, quality, seen, shaders, shown, standing])
 
   // A graphics context that comes back has lost all programs.
   useEffect(() => {
@@ -83,6 +85,7 @@ export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, 
     if (told.current) return
     told.current = true
     onFirstPicture()
+    requestAnimationFrame(() => requestAnimationFrame(() => setSeen(true)))
   })
   return null
 }

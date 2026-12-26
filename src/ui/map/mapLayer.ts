@@ -1,5 +1,6 @@
 /** The unchanging part of the map, drawn once and then only copied. North is up: world x/z map to canvas x/y. */
 import { campus, type BuildingView, type Polygon, type Vec2 } from '../../data/campus'
+import { inRing } from '../../data/plane'
 import { siteDetails } from '../../data/siteDetails'
 import { surroundings } from '../../data/surroundings'
 import { forecourt, isUnderCricket, PAVED, roadStretches } from '../../world/landmarks/replaced'
@@ -100,18 +101,8 @@ export function drawMarker(context: CanvasRenderingContext2D, size: number) {
   context.stroke()
 }
 
-function inRing([x, z]: Vec2, ring: Vec2[]) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, zi] = ring[i]
-    const [xj, zj] = ring[j]
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
-  }
-  return inside
-}
-
-export function buildingAt(buildings: BuildingView[], point: Vec2): BuildingView | undefined {
+export function buildingAt(buildings: BuildingView[], [x, z]: Vec2): BuildingView | undefined {
   return buildings.find((building) =>
-    building.geometry.polygons.some(([outer, ...holes]) => inRing(point, outer) && !holes.some((hole) => inRing(point, hole))),
+    building.geometry.polygons.some(([outer, ...holes]) => inRing(x, z, outer) && !holes.some((hole) => inRing(x, z, hole))),
   )
 }

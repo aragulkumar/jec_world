@@ -1,0 +1,293 @@
+{
+  "set": "buildings",
+  "before": "before the programme",
+  "after": "#2",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "01-campus.jpg",
+      "title": "Halls and courts from the south-east",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.97,
+      "changedPixelsPercent": 5.7,
+      "specks": [
+        108,
+        107
+      ],
+      "calls": [
+        61,
+        62
+      ],
+      "triangles": [
+        168228,
+        214356
+      ]
+    },
+    {
+      "file": "02-facade.jpg",
+      "title": "Building 13: arches with depth, plaster, drips",
+      "conditions": "desktop, day, high",
+      "changePercent": 4.09,
+      "changedPixelsPercent": 32.3,
+      "specks": [
+        90,
+        77
+      ],
+      "calls": [
+        50,
+        51
+      ],
+      "triangles": [
+        152765,
+        202569
+      ]
+    },
+    {
+      "file": "03-entrance.jpg",
+      "title": "Building 13: porch and lettering",
+      "conditions": "desktop, day, high",
+      "changePercent": 3.35,
+      "changedPixelsPercent": 26.7,
+      "specks": [
+        18,
+        8
+      ],
+      "calls": [
+        52,
+        53
+      ],
+      "triangles": [
+        156890,
+        209966
+      ]
+    },
+    {
+      "file": "04-sill.jpg",
+      "title": "Window and sill from close by",
+      "conditions": "desktop, day, high",
+      "changePercent": 8.17,
+      "changedPixelsPercent": 65,
+      "specks": [
+        0,
+        0
+      ],
+      "calls": [
+        50,
+        51
+      ],
+      "triangles": [
+        153478,
+        204850
+      ]
+    },
+    {
+      "file": "05-corridor.jpg",
+      "title": "Rooms behind the arches",
+      "conditions": "desktop, day, high",
+      "changePercent": 5.76,
+      "changedPixelsPercent": 47.1,
+      "specks": [
+        0,
+        0
+      ],
+      "calls": [
+        49,
+        50
+      ],
+      "triangles": [
+        153307,
+        203111
+      ]
+    },
+    {
+      "file": "06-roofs.jpg",
+      "title": "Roofs, parapets and tanks",
+      "conditions": "desktop, day, high",
+      "changePercent": 3.42,
+      "changedPixelsPercent": 28,
+      "specks": [
+        33,
+        29
+      ],
+      "calls": [
+        50,
+        51
+      ],
+      "triangles": [
+        153697,
+        205293
+      ]
+    },
+    {
+      "file": "07-blue-building.jpg",
+      "title": "Glass front",
+      "conditions": "desktop, day, high",
+      "changePercent": 2.39,
+      "changedPixelsPercent": 16.2,
+      "specks": [
+        9,
+        18
+      ],
+      "calls": [
+        44,
+        44
+      ],
+      "triangles": [
+        155512,
+        204112
+      ]
+    },
+    {
+      "file": "08-hostel.jpg",
+      "title": "Hostel",
+      "conditions": "desktop, day, high",
+      "changePercent": 1.4,
+      "changedPixelsPercent": 7.3,
+      "specks": [
+        25,
+        25
+      ],
+      "calls": [
+        45,
+        46
+      ],
+      "triangles": [
+        153113,
+        202805
+      ]
+    },
+    {
+      "file": "09-mess.jpg",
+      "title": "Food Mess, arches and plaster",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.98,
+      "changedPixelsPercent": 3.2,
+      "specks": [
+        0,
+        0
+      ],
+      "calls": [
+        42,
+        42
+      ],
+      "triangles": [
+        148450,
+        183926
+      ]
+    },
+    {
+      "file": "10-pavilion.jpg",
+      "title": "Domed pavilion",
+      "conditions": "desktop, day, high",
+      "changePercent": 1.8,
+      "changedPixelsPercent": 11.5,
+      "specks": [
+        27,
+        27
+      ],
+      "calls": [
+        45,
+        46
+      ],
+      "triangles": [
+        155053,
+        208841
+      ]
+    },
+    {
+      "file": "11-obelisk.jpg",
+      "title": "Obelisk",
+      "conditions": "desktop, day, high",
+      "changePercent": 1.88,
+      "changedPixelsPercent": 11.1,
+      "specks": [
+        7,
+        8
+      ],
+      "calls": [
+        49,
+        50
+      ],
+      "triangles": [
+        157898,
+        214822
+      ]
+    },
+    {
+      "file": "12-wall.jpg",
+      "title": "Compound wall and street lamp",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.18,
+      "changedPixelsPercent": 1.1,
+      "specks": [
+        53,
+        53
+      ],
+      "calls": [
+        42,
+        42
+      ],
+      "triangles": [
+        160897,
+        200873
+      ]
+    },
+    {
+      "file": "13-bench.jpg",
+      "title": "Bench",
+      "conditions": "desktop, day, high",
+      "changePercent": 1.28,
+      "changedPixelsPercent": 5.3,
+      "specks": [
+        228,
+        235
+      ],
+      "calls": [
+        41,
+        41
+      ],
+      "triangles": [
+        194170,
+        234422
+      ]
+    },
+    {
+      "file": "14-planter.jpg",
+      "title": "Planter and kerb",
+      "conditions": "desktop, day, high",
+      "changePercent": 2.74,
+      "changedPixelsPercent": 21.4,
+      "specks": [
+        40,
+        31
+      ],
+      "calls": [
+        48,
+        49
+      ],
+      "triangles": [
+        151651,
+        201455
+      ]
+    },
+    {
+      "file": "15-phone-facade.jpg",
+      "title": "Building 13 on a phone",
+      "conditions": "phone, day, low",
+      "changePercent": 4.02,
+      "changedPixelsPercent": 31.8,
+      "specks": [
+        2,
+        5
+      ],
+      "calls": [
+        49,
+        50
+      ],
+      "triangles": [
+        63082,
+        74808
+      ]
+    }
+  ]
+}

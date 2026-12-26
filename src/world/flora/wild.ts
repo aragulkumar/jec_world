@@ -3,11 +3,12 @@
  * trunks of trees, and reeds in the wetlands. All places are estimates.
  */
 import type { CampusData, Structure, Vec2 } from '../../data/campus'
+import { inRing, nearLine, ringDistance } from '../../data/plane'
 import { siteDetails } from '../../data/siteDetails'
 import { surroundings } from '../../data/surroundings'
 import { OUTSIDE_LEVEL_M } from '../config'
 import { clump, noise } from '../noise'
-import { inRing, openGround, porchesOf, roadClearance, segmentDistance, wallRuns } from '../furniture'
+import { openGround, porchesOf, roadClearance, wallRuns } from '../furniture'
 
 export interface Tuft {
   x: number
@@ -97,13 +98,10 @@ export function reeds(campus: CampusData): Tuft[] {
         // Thinning out towards the painted marsh, not ending in a line.
         if (noise(gx, gz, 113) > thick * (1.15 - ringDistance(x, z, campus.boundary) / REEDS_M)) continue
         if (!inRing(x, z, rings[0]) || rings.slice(1).some((hole) => inRing(x, z, hole))) continue
-        if (roads.some((points) => points.some((point, index) => index > 0 && segmentDistance(x, z, points[index - 1], point) < 5))) continue
+        if (roads.some((points) => nearLine(x, z, points, 5))) continue
         found.push({ x, z, scale: 0.95 + noise(gx, gz, 114) * 0.6, base: OUTSIDE_LEVEL_M })
       }
     }
   }
   return found
 }
-
-const ringDistance = (x: number, z: number, ring: Vec2[]) =>
-  ring.reduce((best, point, index) => Math.min(best, segmentDistance(x, z, point, ring[(index + 1) % ring.length])), Infinity)

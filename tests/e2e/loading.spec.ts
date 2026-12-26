@@ -9,8 +9,12 @@ declare global {
   interface Window {
     /** the shaders linked since the last look, by type, defines and length */
     __LINKED__: string[]
+    /** what the card says about every program so far: the names of those that do not work */
+    __BROKEN__: () => string[]
     /** draw calls made when the loading message went away */
     __DRAWN__: number | null
+    /** in how many goes shaders had been sent off by then */
+    __GOES__: number | null
   }
 }
 
@@ -26,9 +30,13 @@ const VIEWS: Record<string, HeldView> = {
 /** Runs before the app and watches the context that draws. */
 function watch() {
   window.__LINKED__ = []
-  window.__DRAWN__ = null
+  window.__DRAWN__ = window.__GOES__ = null
   let drawn = 0
+  let goes = 0
+  let going = false
   const names = new WeakMap<WebGLProgram, string>()
+  const all: [WebGL2RenderingContext, WebGLProgram][] = []
+  window.__BROKEN__ = () => all.filter(([gl, program]) => gl.isProgram(program) && !gl.getProgramParameter(program, gl.LINK_STATUS)).map(([, program]) => names.get(program) ?? '?')
   const { attachShader, linkProgram, drawElements, drawElementsInstanced } = WebGL2RenderingContext.prototype
   const sources = new WeakMap<WebGLShader, string>()
   const { shaderSource } = WebGL2RenderingContext.prototype
@@ -45,6 +53,12 @@ function watch() {
     },
     linkProgram(this: WebGL2RenderingContext, program: WebGLProgram) {
       window.__LINKED__.push(names.get(program) ?? '?')
+      all.push([this, program])
+      if (!going) {
+        going = true
+        goes += 1
+        setTimeout(() => (going = false))
+      }
       linkProgram.call(this, program)
     },
     drawElements(this: WebGL2RenderingContext, ...args: Parameters<typeof drawElements>) {
@@ -59,7 +73,10 @@ function watch() {
   let waiting = false
   new MutationObserver(() => {
     const message = document.querySelector('[data-testid="scene-loading"]')
-    if (waiting && !message && window.__DRAWN__ === null) window.__DRAWN__ = drawn
+    if (waiting && !message && window.__DRAWN__ === null) {
+      window.__DRAWN__ = drawn
+      window.__GOES__ = goes
+    }
     waiting = Boolean(message)
   }).observe(document, { childList: true, subtree: true })
 }
@@ -120,8 +137,20 @@ test('the loading message goes with the first picture, and no shader is compiled
     await page.getByTestId('walk-exit').click()
     await startDrive(page, 'bus')
     expect(await linked(page), 'compiled late, in a vehicle').toEqual([])
+    expect(await page.evaluate(() => window.__BROKEN__()), 'shaders with mistakes').toEqual([])
     expect(problems).toEqual([])
   })
+})
+
+test('the first picture of the opening waits for the shaders of the plan and no others', async ({ browser }) => {
+  for (const device of [{ viewport: DESKTOP }, PHONE]) {
+    await withContext(browser, device, async (page) => {
+      await page.addInitScript(watch)
+      await page.goto('/')
+      await expect.poll(() => page.evaluate(() => window.__GOES__), { timeout: 60_000 }).not.toBeNull()
+      expect(await page.evaluate(() => window.__GOES__), 'something in the plan has no stand-in, or the campus is compiled too soon').toBe(1)
+    })
+  }
 })
 
 test('on a phone, too, no shader is compiled after the start', async ({ browser }) => {
@@ -136,6 +165,7 @@ test('on a phone, too, no shader is compiled after the start', async ({ browser 
     await look(page, ['street', 'gate'])
     await enterWalk(page)
     expect(await linked(page), 'compiled late, on foot').toEqual([])
+    expect(await page.evaluate(() => window.__BROKEN__()), 'shaders with mistakes').toEqual([])
     expect(problems).toEqual([])
   })
 })
