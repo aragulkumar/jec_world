@@ -4,9 +4,9 @@
  */
 import * as THREE from 'three'
 import { canopyView } from '../canopy'
-import { motionClock, WIND } from '../landmarks/motionShaders'
 import { patchMaterial, type MaterialPatch } from '../materials/patch'
 import { SURFACE } from '../materials/surfaceMaps'
+import { motionClock, WIND } from '../wind'
 import { BARK_RANGE_M } from './grow'
 import { BLOOMS, SHAPES, SPECIES } from './species'
 

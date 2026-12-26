@@ -156,7 +156,12 @@ export interface SkyTable {
   colors: Float32Array
   /** sunlight that reaches the ground, facing the sun */
   sun: RGB
+  /** the same among the clouds, above most of the haze */
+  sunAloft: RGB
 }
+
+/** Kilometres above the ground at which clouds catch the light. */
+const CLOUD_H = 1.7
 
 /** Column and row of a table for a direction, given as the sine of half the angle from the sun and its sine of elevation. */
 export const tableSpot = (halfTurn: number, up: number, { width, height }: { width: number; height: number }) =>
@@ -220,8 +225,10 @@ export function skyTable(sun: number, haze: number, width = 48, height = 32): Sk
       }
     }
   }
+  readAir(air, CLOUD_H, sun)
+  const sunAloft: RGB = [...passed]
   readAir(air, 0, sun)
-  return { width, height, colors, sun: [...passed] }
+  return { width, height, colors, sun: [...passed], sunAloft }
 }
 
 /** The nine numbers per colour that give the light any surface gets from the sky above (Ramamoorthi, 2001). */

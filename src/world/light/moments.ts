@@ -15,7 +15,10 @@ export interface Moment {
   adapted: number
   /** how the eye bends the colours after that */
   tint?: [number, number, number]
-  /** how much brighter than worked out the sky itself is shown: thin high cloud and more haze than the sums allow for */
+  /**
+   * How much brighter than worked out the sky itself is shown: by day thin haze high up adds to it; with a
+   * low sun it would drown everything, and is held back as by a graduated filter on a camera.
+   */
   veil?: number
   /** share of the sky under cloud, 0 to 1 */
   clouds: number
@@ -34,8 +37,8 @@ const sun = (hour: number) => ({ hour, way: sunDirection(hour) })
 export const MOMENTS: Record<Lighting, Moment> = {
   day: { ...byDay, ...sun(9), veil: 1.32, haze: 0.27, bright: 1.42, adapted: 0.74, clouds: 0.34 },
   noon: { ...byDay, ...sun(13.2), veil: 1.4, haze: 0.24, bright: 1.56, adapted: 0.86, clouds: 0.44 },
-  golden: { ...byDay, ...sun(17), haze: 0.2, bright: 1.05, adapted: 0.24, clouds: 0.36 },
-  dusk: { ...byDay, ...sun(17.55), haze: 0.12, bright: 0.6, adapted: 0.3, clouds: 0.42, lamps: 0.6, rooms: [0.34, 0.5] },
+  golden: { ...byDay, ...sun(17), veil: 0.7, haze: 0.2, bright: 1.05, adapted: 0.24, clouds: 0.36 },
+  dusk: { ...byDay, ...sun(17.55), veil: 0.8, haze: 0.12, bright: 0.6, adapted: 0.3, clouds: 0.42, lamps: 0.6, rooms: [0.34, 0.5] },
   night: {
     hour: null,
     way: bearing(128, 50),

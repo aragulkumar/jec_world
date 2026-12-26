@@ -9,10 +9,11 @@
  * the sun that reaches the surface), wallGloss (lowers the roughness), wallBroad and wallClose (noise).
  */
 import * as THREE from 'three'
-import { KIND_COUNT, KIND_STEPS, kindTable } from './kinds'
+import { motionClock } from '../wind'
+import { KIND_COUNT, KIND_STEPS, kindIndex, kindTable } from './kinds'
 import { patchMaterial } from './patch'
 
-export const surfaceUniforms = { surfaceKinds: { value: kindTable() } }
+export const surfaceUniforms = { surfaceKinds: { value: kindTable() }, uTime: motionClock }
 
 export const SURFACE_VERTEX_PARS = /* glsl */ `
 #ifdef USE_PANEL
@@ -38,6 +39,7 @@ export const SURFACE_PARS = /* glsl */ `
 #endif
 varying vec3 vFacing;
 uniform vec4 surfaceKinds[${KIND_COUNT * 2}];
+uniform float uTime;
 
 /** Slope at a rounded edge: strongest at the edge, gone one radius away or where it is finer than a pixel. */
 float edgeRound(float d, float radius, float pixel) {
@@ -74,7 +76,10 @@ vec2 wallFoot = max(fwidth(wallAt), vec2(0.0002));
 
 {
   vec4 kind = surfaceKinds[int(wallKind) * 2];
-  Detail grain = detailAt(wallAt, kind.x, kind.y);
+  vec2 grainAt = wallAt;
+  // Water runs down its channel, faster where that is steeper.
+  if (int(wallKind) == ${kindIndex('water')}) grainAt -= vec2(wallOut.x, -wallOut.z) * (uTime * 8.0);
+  Detail grain = detailAt(grainAt, kind.x, kind.y);
   wallSlope += grain.slope * kind.z;
   diffuseColor.rgb *= mix(1.0, grain.tone, kind.w);
   wallGloss += (1.0 - grain.rough) * 0.35;

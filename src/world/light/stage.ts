@@ -1,9 +1,11 @@
 /**
  * The picture stage: draws the scene into a picture of its own, finds the corners and gaps that soft
- * light has trouble to reach, and puts both on the screen. Sunlight is left alone, since its own
- * shadows are exact; how much of a pixel is soft light travels in the picture's alpha.
+ * light has trouble to reach and the dusty air that a low sun shines through, and puts all of it on
+ * the screen. Sunlight on surfaces is left alone, since its own shadows are exact; how much of a pixel
+ * is soft light travels in the picture's alpha.
  */
 import * as THREE from 'three'
+import { lightUniforms } from './state'
 
 const FULL = /* glsl */ `
 in vec3 position;
@@ -17,6 +19,14 @@ void main() {
 const REACH_M = 1.3
 const SAMPLES = 9
 
+/** Dust over the campus: how far it is looked through, how high it reaches, and the share of light it throws aside per metre. */
+const DUST = { reachM: 150, highM: 22, perM: 7e-4 }
+/** How much of the light goes on in about the same direction. */
+const DUST_FORWARD = 0.62
+const phase = (toward: string) => `(${(1 - DUST_FORWARD ** 2).toFixed(4)} / (12.5663706 * pow(${(1 + DUST_FORWARD ** 2).toFixed(4)} - ${(2 * DUST_FORWARD).toFixed(4)} * ${toward}, 1.5)))`
+/** The same looking straight at the sun, where it is strongest. */
+const PHASE_TOP = (1 - DUST_FORWARD ** 2) / (4 * Math.PI * (1 - DUST_FORWARD) ** 3)
+
 /** Distances from the viewer as one byte, evenly spaced in powers of two. */
 const FAR_CODE = /* glsl */ `
 float farCode(float d) { return clamp(log2(max(d, 0.5)) / 12.0 + 1.0 / 12.0, 0.0, 1.0); }`
@@ -26,13 +36,23 @@ const CORNERS = /* glsl */ `
 precision highp float;
 precision highp int;
 precision highp sampler2D;
+precision highp sampler2DShadow;
 in vec2 spot;
+/** r how open the place is to soft light, g its distance, b sunlit dust in front of it (its root) */
 out vec4 found;
 uniform sampler2D depth;
 /** near and far, then from the picture to the view: half extents at one metre and the shift of the middle */
 uniform vec2 range;
 uniform vec4 lens;
 uniform vec2 size;
+/** 0 while the sun stands high, and steps through the dust */
+uniform float shafts;
+uniform int looks;
+uniform mat4 toWorld;
+uniform vec3 sunWay;
+uniform sampler2DShadow shadeNear;
+uniform sampler2DShadow shadeFar;
+uniform mat4 shadeAt[3];
 ${FAR_CODE}
 
 float farAt(ivec2 p) {
@@ -45,10 +65,33 @@ vec3 placeAt(ivec2 p, float d) {
 
 const float TURN[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
+/** Sunlight that the dust along the line of sight throws towards the viewer, against the most there can be. */
+float dustAt(ivec2 here, float d, float start) {
+  vec3 ray = (toWorld * vec4(placeAt(here, 1.0), 0.0)).xyz;
+  float reach = min(length(ray) * d, ${DUST.reachM.toFixed(1)});
+  vec3 way = normalize(ray);
+  float toward = dot(way, sunWay);
+  if (toward < 0.05) return 0.0;
+  float sum = 0.0;
+  for (int k = 0; k < looks; k += 1) {
+    // Short steps close by, where shafts are seen best.
+    float along = (float(k) + start) / float(looks);
+    vec3 at = toWorld[3].xyz + way * reach * along * along;
+    vec3 near = (shadeAt[0] * vec4(at, 1.0)).xyz;
+    vec3 wide = (shadeAt[1] * vec4(at, 1.0)).xyz;
+    bool close = max(abs(near.x - 0.5), abs(near.y - 0.5)) < 0.495;
+    float open = close ? textureLod(shadeNear, near, 0.0) : textureLod(shadeFar, vec3(wide.xy, min(wide.z, 0.9999)), 0.0);
+    sum += open * along * exp(-max(at.y, 0.0) / ${DUST.highM.toFixed(1)});
+  }
+  return 2.0 * sum / float(looks) * reach / ${DUST.reachM.toFixed(1)} * ${phase('toward')} / ${PHASE_TOP.toFixed(4)};
+}
+
 void main() {
   ivec2 here = ivec2(gl_FragCoord.xy) * 2;
   float d = farAt(here);
-  found = vec4(1.0, farCode(d), 0.0, 1.0);
+  ivec2 cell = ivec2(gl_FragCoord.xy) & 3;
+  float start = TURN[cell.x + cell.y * 4] / 16.0;
+  found = vec4(1.0, farCode(d), shafts > 0.0 ? sqrt(clamp(dustAt(here, d, start), 0.0, 1.0)) : 0.0, 1.0);
   float reach = ${REACH_M.toFixed(2)} / (lens.y * d) * size.y * 0.5;
   if (d > range.y * 0.5 || reach < 3.0) return;
   vec3 at = placeAt(here, d);
@@ -60,8 +103,6 @@ void main() {
   vec3 n = normalize(cross(along, up));
 
   float shown = min(reach, size.y * 0.16);
-  ivec2 cell = ivec2(gl_FragCoord.xy) & 3;
-  float start = TURN[cell.x + cell.y * 4] / 16.0;
   float sum = 0.0;
   for (int k = 0; k < ${SAMPLES}; k += 1) {
     float far = (float(k) + start + 0.25) / ${SAMPLES.toFixed(1)};
@@ -90,7 +131,17 @@ uniform sampler2D depth;
 uniform vec2 range;
 uniform vec2 size;
 uniform float fine;
+/** the light of the brightest dust, ready for the film curve */
+uniform vec3 dust;
 ${FAR_CODE}
+
+/** The film curve of lightShader.ts, there and back. */
+vec3 film(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+vec3 unfilm(vec3 y) {
+  vec3 a = 2.43 * y - 2.51;
+  vec3 b = 0.59 * y - 0.03;
+  return (-b - sqrt(max(b * b - 0.56 * a * y, 0.0))) / (2.0 * a);
+}
 
 void main() {
   vec4 seen = texelFetch(picture, ivec2(gl_FragCoord.xy), 0);
@@ -100,15 +151,20 @@ void main() {
   float here = farCode(range.x * range.y / (range.y - d * (range.y - range.x)));
   // Four reads, each the middle of four values, cover the whole pattern; those beyond an edge hardly count.
   vec2 texel = 2.0 / size;
-  vec2 sum = vec2(0.0);
+  vec3 sum = vec3(0.0);
   for (int k = 0; k < 4; k += 1) {
-    vec2 near = texture(corners, spot + (vec2(k & 1, k >> 1) * 2.0 - 1.0) * texel).rg;
+    vec3 near = texture(corners, spot + (vec2(k & 1, k >> 1) * 2.0 - 1.0) * texel).rgb;
     float weight = 1.0 / (0.004 + abs(near.g - here));
-    sum += vec2(near.r, 1.0) * weight;
+    sum += vec3(near.r, 1.0, near.b) * weight;
   }
-  float open = sum.x / sum.y;
+  sum /= sum.y;
   // The picture is already as the screen wants it, so the shade is bent the same way.
-  color.rgb *= pow(mix(1.0, open, seen.a), 0.4545);
+  color.rgb *= pow(mix(1.0, sum.x, seen.a), 0.4545);
+  if (sum.z > 0.004) {
+    // Light in the air adds to what lies behind it before the film sees either. The sky has most of its own already.
+    float share = sum.z * sum.z * (d < 1.0 ? 1.0 : 0.4);
+    color.rgb = pow(film(unfilm(pow(color.rgb, vec3(2.2))) + dust * share), vec3(0.4545));
+  }
 }`
 
 const passOf = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
@@ -116,19 +172,29 @@ const passOf = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>
 
 export class Stage {
   private readonly picture: THREE.WebGLRenderTarget
-  private readonly corners = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter })
+  private readonly corners = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.LinearFilter })
   private readonly shared = {
     depth: { value: null as THREE.Texture | null },
     range: { value: new THREE.Vector2() },
     lens: { value: new THREE.Vector4() },
     size: { value: new THREE.Vector2() },
   }
-  private readonly find = passOf(CORNERS, this.shared)
+  private readonly find = passOf(CORNERS, {
+    ...this.shared,
+    shafts: { value: 0 },
+    looks: { value: 12 },
+    toWorld: { value: new THREE.Matrix4() },
+    sunWay: lightUniforms.sunWay,
+    shadeNear: lightUniforms.shadeNear,
+    shadeFar: lightUniforms.shadeFar,
+    shadeAt: lightUniforms.shadeAt,
+  })
   private readonly compose = passOf(COMPOSE, {
     ...this.shared,
     picture: { value: null as THREE.Texture | null },
     corners: { value: this.corners.texture },
     fine: { value: 1 },
+    dust: { value: new THREE.Vector3() },
   })
   private readonly sheet = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(
     new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)),
@@ -172,6 +238,11 @@ export class Stage {
     this.shared.range.value.set(camera.near, camera.far)
     this.shared.lens.value.set(1 / e[0], 1 / e[5], e[8], e[9])
     this.compose.uniforms.fine.value = fine ? 1 : 0
+    // By day the sun stands too high to shine along the ground, and dust in moonlight is not seen.
+    const low = Math.min(1, Math.max(0, (0.5 - lightUniforms.sunWay.value.y) / 0.25))
+    this.find.uniforms.shafts.value = low
+    this.find.uniforms.toWorld.value.copy(camera.matrixWorld)
+    this.compose.uniforms.dust.value.copy(lightUniforms.sunLight.value).multiplyScalar(low * DUST.perM * DUST.reachM * PHASE_TOP * gl.toneMappingExposure * 0.72)
     if (fine) this.pass(gl, this.corners, this.find)
     this.pass(gl, null, this.compose)
   }

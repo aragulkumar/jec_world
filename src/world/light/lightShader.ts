@@ -3,6 +3,7 @@
  * street lamps, what glossy things mirror, haze, and the film curve. It replaces three's own loop
  * over its lights, so that all of it agrees with the sky that is drawn.
  */
+import { CLOUD_GLSL } from '../sky/cloudShader'
 import { BEAM_GLSL } from './beams'
 import { LAMP_GLSL } from './lamps'
 import { RIM_LAYERS, SURROUND_M } from './state'
@@ -46,8 +47,12 @@ uniform float surroundOn;
 /** share of rooms with their lamps on, and how bright those are */
 uniform vec2 roomLamps;
 uniform float softKept;
+uniform sampler2D cloudShade;
+uniform vec4 cloudShadeAt;
 #ifdef FINE_LIGHT
   uniform sampler2DShadow shadeLife;
+  uniform sampler2D cloudMirror;
+  ${CLOUD_GLSL}
 #endif
 
 ${LAMP_GLSL}
@@ -99,13 +104,22 @@ vec3 softLight(vec3 n, Around a) {
   return skyOn(n) * open * (1.0 - a.ground.a * (0.35 + 0.35 * n.y)) + wallsTo(shut) * 0.5 + a.ground.rgb * (0.5 - 0.5 * n.y);
 }
 
+/** The sky as it is mirrored, with its clouds where the surface is smooth enough to tell them. */
+vec3 skyMirrored(vec3 way, float rough) {
+  vec3 sky = skyAt(way, rough * 5.0);
+  #ifdef FINE_LIGHT
+    if (rough < 0.55 && way.y > 0.0) sky = cloudsOver(sky, way, textureLod(cloudMirror, skySpot(way), rough * 7.0));
+  #endif
+  return sky;
+}
+
 /** What a surface with some roughness mirrors in a direction. */
 vec3 mirrored(vec3 way, float rough, Around a) {
   vec4 toward = quarters(way) / max(dot(way.xz, way.xz), 0.0001);
   float rim = dot(toward, a.rim);
   float soft = 0.03 + 0.5 * rough;
   vec3 low = mix(a.ground.rgb, wallsTo(toward) * 0.8 + a.ground.rgb * 0.2, smoothstep(-soft, soft, way.y)) * RECIPROCAL_PI;
-  return mix(low, skyAt(way, rough * 5.0), smoothstep(rim - soft, rim + soft, way.y));
+  return mix(low, skyMirrored(way, rough), smoothstep(rim - soft, rim + soft, way.y));
 }
 
 /** Shade read over five by five texels in nine reads (after the filter by Castano). */
@@ -141,6 +155,14 @@ float shadeQuick(sampler2DShadow map, vec3 at, float size) {
   #define SHADE_READ shadeQuick
 #endif
 
+/** Share of the sun that comes through the clouds. */
+float cloudOpen(vec3 at) {
+  vec2 under = (at.xz - sunWay.xz * (at.y / max(sunWay.y, 0.16))) * cloudShadeAt.z;
+  // The picture repeats, so the shade ends before its rim is reached.
+  float inside = smoothstep(0.49, 0.36, max(abs(under.x), abs(under.y)));
+  return 1.0 - cloudShadeAt.w * inside * (1.0 - textureLod(cloudShade, under + cloudShadeAt.xy, 0.0).r);
+}
+
 /** Share of the sun that reaches a point. */
 float sunShade(vec3 at, vec3 facing) {
   // Light that skims a surface needs more room to keep the surface from shading itself.
@@ -160,7 +182,7 @@ float sunShade(vec3 at, vec3 facing) {
       if (max(abs(life.x - 0.5), abs(life.y - 0.5)) < 0.49) open = min(open, shadeSoft(shadeLife, life, shadeSize[2].x));
     }
   #endif
-  return open;
+  return open * cloudOpen(at);
 }`
 
 /** Works out the light of the sun and the surroundings and hands both to the material. */

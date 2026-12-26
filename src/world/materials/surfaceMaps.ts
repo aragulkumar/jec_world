@@ -212,7 +212,7 @@ void main() {
 }`
 
 /** Random numbers that are the same at every start. */
-function diceTexture(): THREE.DataTexture {
+export function diceTexture(): THREE.DataTexture {
   const words = new Uint32Array(256 * 256)
   let state = 0x9e3779b9
   for (let index = 0; index < words.length; index += 1) {

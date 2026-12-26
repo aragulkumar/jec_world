@@ -3,6 +3,7 @@
  *
  *   node scripts/qa/bench.mjs --out reports/performance/after.json
  *   node scripts/qa/bench.mjs --against /path/to/old/dist --out reports/performance/both.json
+ *   node scripts/qa/bench.mjs --against /one/dist,/another/dist --out reports/performance/all.json
  *
  * Desktop is 1440 × 900; the phone profile is a 390 × 844 touch screen at 2× with a processor slowed
  * four times. Both use this machine's GPU without a frame limit, so the numbers compare builds; they
@@ -10,7 +11,7 @@
  * in one run (--against) can be compared. Options: --dist, --gpu gl|vulkan, --only desktop|phone, --frames 90.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { DESKTOP, launch, openCampus, options, PHONE, serve } from './browser.mjs'
 import { BENCH_VIEWS } from './views.mjs'
 
@@ -21,12 +22,16 @@ const ROUNDS = against ? 2 : 1
 
 /** Runs in the page before the app: times every animation frame and keeps a ledger of GPU memory. */
 function instrument() {
-  const probe = { cpu: [], gpu: [], on: false, bytes: new Map(), context: null, pending: [], lost: 0 }
+  const probe = { cpu: [], gpu: [], on: false, bytes: new Map(), context: null, pending: [], lost: 0, firstPicture: null }
   window.__BENCH__ = probe
   const nextFrame = window.requestAnimationFrame.bind(window)
   window.requestAnimationFrame = (callback) =>
     nextFrame((time) => {
-      if (!probe.on) return callback(time)
+      if (!probe.on) {
+        callback(time)
+        if (probe.seen) probe.seen()
+        return
+      }
       const { gl, timer } = probe.context ?? {}
       const query = timer && gl.createQuery()
       if (query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
@@ -62,7 +67,30 @@ function instrument() {
     gl.__counted = true
     probe.context = { gl, timer: gl.getExtension('EXT_disjoint_timer_query_webgl2') }
     ledger(gl, probe.bytes)
+    watch(gl)
     return gl
+  }
+
+  /** Notes when the first picture of the whole scene was finished by the graphics card, then gets out of the way. */
+  function watch(gl) {
+    let draws = 0
+    const names = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']
+    for (const name of names) {
+      const original = gl[name]
+      gl[name] = function (...args) {
+        draws += 1
+        return original.apply(gl, args)
+      }
+    }
+    probe.seen = () => {
+      if (draws > 20) {
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+        probe.firstPicture = performance.now()
+        for (const name of names) delete gl[name]
+        probe.seen = null
+      }
+      draws = 0
+    }
   }
 
   function ledger(gl, bytes) {
@@ -151,7 +179,8 @@ async function open(browser, url, device, slowdown) {
   const metrics = async () => Object.fromEntries((await session.send('Performance.getMetrics')).metrics.map(({ name, value }) => [name, value]))
   await openCampus(page, url)
   await page.waitForTimeout(800)
-  return { context, page, session, metrics, started: await metrics(), views: new Map() }
+  const firstPicture = await page.evaluate(() => window.__BENCH__.firstPicture)
+  return { context, page, session, metrics, started: { ...(await metrics()), firstPicture }, views: new Map() }
 }
 
 /** Draws one viewpoint again and again and adds the times to what earlier rounds found. */
@@ -239,7 +268,7 @@ async function finish({ context, page, session, metrics, started, views }, name)
       dpr: result.dpr,
     })),
     idleDrawsPerSecond: idle,
-    start: { scriptMs: round(started.ScriptDuration * 1000, 0), taskMs: round(started.TaskDuration * 1000, 0) },
+    start: { firstPictureMs: round(started.firstPicture, 0), scriptMs: round(started.ScriptDuration * 1000, 0), taskMs: round(started.TaskDuration * 1000, 0) },
     memoryMB: {
       jsHeap: mb(after.JSHeapUsedSize),
       gpuBuffers: mb(memory.buffers),
@@ -262,7 +291,7 @@ async function compare(browser, urls, name, device, slowdown) {
   return records
 }
 
-const folders = [dist, against].filter(Boolean)
+const folders = [dist, ...(against ? String(against).split(',') : [])]
 const servers = await Promise.all(folders.map(serve))
 const browser = await launch(gpu, ['--disable-gpu-vsync', '--disable-frame-rate-limit', '--enable-precise-memory-info'])
 try {
@@ -271,7 +300,7 @@ try {
   // One after the other, so neither disturbs the other's timings.
   if (only !== 'phone') profiles.push(await compare(browser, urls, 'desktop', DESKTOP, 1))
   if (only !== 'desktop') profiles.push(await compare(browser, urls, 'phone', PHONE, 4))
-  const [results, older] = folders.map((_, index) => profiles.map((records) => records[index]))
+  const [results, ...older] = folders.map((_, index) => profiles.map((records) => records[index]))
   folders.forEach((folder, index) => {
     for (const records of profiles) {
       const result = records[index]
@@ -282,7 +311,9 @@ try {
   })
   if (out) {
     mkdirSync(dirname(out), { recursive: true })
-    writeFileSync(out, `${JSON.stringify({ gpu, results, ...(older ? { against: older } : {}) }, null, 2)}\n`)
+    // One older build is `against`; several are kept under the names of their folders.
+    const rest = older.length > 1 ? { builds: Object.fromEntries(older.map((records, index) => [basename(resolve(folders[index + 1])), records])) } : older.length ? { against: older[0] } : {}
+    writeFileSync(out, `${JSON.stringify({ gpu, results, ...rest }, null, 2)}\n`)
   }
 } finally {
   await browser.close()

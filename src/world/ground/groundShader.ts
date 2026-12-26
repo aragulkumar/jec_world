@@ -19,6 +19,7 @@ import { patchMaterial } from '../materials/patch'
 import { SURFACE } from '../materials/surfaceMaps'
 import { surfaceUniforms } from '../materials/surfaceShader'
 import { GROUND_MAP_GLSL, groundMapUniforms } from './groundMap'
+import { RIPPLE_GLSL } from './ripples'
 
 /** Height of grass that the picture from above can tell at most. */
 export const GRASS_TOP_M = 0.5
@@ -55,9 +56,11 @@ vUp = mat3(modelMatrix) * objectNormal;`
 const PARS = /* glsl */ `
 uniform vec4 surfaceKinds[${KIND_COUNT * 2}];
 uniform float fromAbove;
+uniform float uTime;
 varying vec4 vLaid;
 varying vec3 vUp;
 ${GROUND_MAP_GLSL}
+${RIPPLE_GLSL}
 
 const vec3 SAND = ${vec3(COLORS.sandTrack)};
 const vec3 CLAY = ${vec3(COLORS.clay)};
@@ -205,8 +208,9 @@ vec3 groundUp = vUp;
       openColor = mix(openColor * mix(1.0, 0.55, min(1.0, wet * 3.0)), WATER, smoothstep(0.3, 1.0, wet));
       groundGrass *= 1.0 - wet;
       groundTall *= 1.0 - wet;
-      openRough = mix(1.0, 0.07, smoothstep(0.4, 0.9, wet));
-      openSlope = mix(openSlope, detailAt(groundAt, ${SURFACE.plaster.toFixed(1)}, 3.7).slope * 0.02 * near, smoothstep(0.3, 0.8, wet));
+      vec3 ripple = ripples(groundAt, pixel, ${is('water')} ? 0.0 : 1.0, normalize(cameraPosition - vPlace));
+      openRough = mix(1.0, sqrt(sqrt(2.0 * ripple.z)), smoothstep(0.4, 0.9, wet));
+      openSlope = mix(openSlope, ripple.xy, smoothstep(0.3, 0.8, wet));
     }
   }
 

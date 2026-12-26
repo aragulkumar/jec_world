@@ -30,7 +30,7 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 | People | `src/world/people/` draws them, `src/sim/gait.ts` works out their steps, `src/sim/crowd.ts` decides where they go. One draw call for everybody, in four levels of detail. See [People](#people). |
 | Surroundings | Unlabelled, non-selectable OpenStreetMap buildings, roads, water, wetland, green areas and railway from `data/generated/surroundings.json`. Beyond the edge of the extract the land goes on, made up, and melts into the sky at the horizon. |
 | Ground | `src/world/ground/`: open land, roads, paving, sports grounds and shores, with their edges and wear. See [Ground and roads](#ground-and-roads). |
-| Light and sky | `src/world/light/`: five times of day with the sun where it stands over Chennai, shadows over the whole campus, light sent back by ground and walls, street lamps and lit rooms. `Sky.tsx` draws the worked-out sky, drifting clouds, stars and a faint line of far towers in one call (the towers are illustrative: the campus video shows some on the horizon, their number and places are invented). See [Light](#light). |
+| Light and sky | `src/world/light/`: five times of day with the sun where it stands over Chennai, shadows over the whole campus, light sent back by ground and walls, street lamps and lit rooms. See [Light](#light). `src/world/sky/`: the sky as it is drawn, clouds, stars and a far skyline. See [Sky, wind and water](#sky-wind-and-water). |
 | Walk mode | Original rounded student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. Walking starts in front of the selected building, otherwise near the viewed spot. A crown makes way while the line from the camera to the student runs through it. Benches, bins and trunks are solid; bushes, kerbs and grass are not. The boundary stops the walker at the wall and its gates. |
 | Driving | `src/world/life/` for the visitor, `src/world/vehicles/` for the shapes: car, college bus, auto-rickshaw, motorbike and bicycle. The bus and auto follow the campus video; the name on the bus is painted by the app. Physics from `src/sim/vehicle.ts`, springs from `src/sim/ride.ts`, keyboard and touch input, chase camera that avoids walls, indicators, brake lamps and headlamps. See [Vehicles](#vehicles). The brake stops and holds; reverse needs a new press. A vehicle stays where it is left, is solid to the walker and brakes rather than drive into a person. |
 | Parking, traffic and crowd | Eight college buses and two cars parked inside and eight student motorbikes outside the main gate, all drivable; one car and a convoy of three college buses driving by themselves (`src/sim/traffic.ts`); 82 students (`src/sim/crowd.ts`), two of them on a bench. All invented, within the owner's rule for vehicles inside the campus ([`DATA-PROVENANCE.md`](DATA-PROVENANCE.md)). Vehicles and people are drawn in full near the camera and simplified further off, within a triangle budget on low quality. A stuck traffic vehicle is only moved where nobody can see it. |
@@ -75,6 +75,16 @@ All light comes from one worked-out state, `Light` in `light/light.ts`, for each
 - `lamps.ts` keeps the street lamps in a grid picture, so a pixel reads at most four of them.
 - `stage.ts` (mounted by `Picture.tsx`) draws the scene into a picture of its own on high detail, finds dark corners from its depth, and puts both on the screen. A material's alpha tells it how much of a pixel is soft light. Phones draw straight to the screen.
 - The film curve and the exposure are in `lightShader.ts` and `Daylight.tsx`. Colours in the data are shares of reflected light, not screen colours: white paint is about 0.8, concrete 0.4, grass 0.1.
+
+## Sky, wind and water
+
+Weather is made up; only its colours follow from the worked-out light.
+
+- **Clouds** (`sky/clouds.ts`, `cloudShader.ts`): a layer between 950 and 2,550 m, marched through tiling 3D noise (`cloudNoise.ts`) into a picture of the whole sky, a small piece with every frame. Two finished pictures, both carried on by the wind, are cross-faded, so nothing jumps. After a change of light a coarse picture stands in for about a second. Computers: 2048 × 512, phones 1024 × 256.
+- **The same clouds everywhere:** they shade the ground (`cloudOpen` in `lightShader.ts`), are mirrored by glass and water (high detail), and dim the glare of the sun.
+- **Light shafts** (`dustAt` in `light/stage.ts`, high detail): lit dust between the trees, summed along the line of sight through the shadow maps. Only while the sun is lower than about 30 degrees.
+- **Wind** (`wind.ts`): one direction and one clock for flags, plants, water and clouds. `Weather.tsx` asks for six pictures a second at rest on computers and none on phones or slow devices; reduced motion holds everything still.
+- **Ponds** (`ground/waves.ts`, `ripples.ts`): ten trains of waves (seven on phones), each at the speed that belongs to its length. Those finer than a pixel become roughness. Gusts pass over with the wind.
 
 ## Plants
 

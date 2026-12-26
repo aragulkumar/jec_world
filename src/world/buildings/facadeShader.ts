@@ -95,7 +95,7 @@ vec3 facadeMirror(vec3 dir) {
   float line = 0.03 + ragged * 0.7 + 0.85 * dot(toward, around.rim);
   // Mostly trees and the shaded sides of other buildings, and the ground in front of them.
   vec3 below = mix(around.ground.rgb * 0.8, wallsTo(toward) * vec3(0.42, 0.45, 0.4), smoothstep(-0.12, 0.06, dir.y)) * RECIPROCAL_PI;
-  return mix(below, skyAt(dir, 0.5), smoothstep(line - 0.02, line + 0.02, dir.y));
+  return mix(below, skyMirrored(dir, 0.1), smoothstep(line - 0.02, line + 0.02, dir.y));
 }
 
 /** What is seen through an opening at \`local\` (from its centre and the floor) along the view line. */

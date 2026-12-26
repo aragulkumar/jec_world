@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { addAfterEffect, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { Quality } from '../../contracts'
+import type { Lighting, Quality } from '../../contracts'
 import { landmarks } from '../../data/landmarks'
 import { GROUND_Y, pigeonFlock } from '../../sim/birds'
 import { SURFACE_Y } from '../landmarks/plaza'
@@ -73,7 +73,7 @@ function wingGeometry(): THREE.BufferGeometry {
   ])
 }
 
-export function Pigeons({ quality }: { quality: Quality }) {
+export function Pigeons({ lighting, quality }: { lighting: Lighting; quality: Quality }) {
   const invalidate = useThree((state) => state.invalidate)
   const get = useThree((state) => state.get)
   const flock = useMemo(() => pigeonFlock(landmarks), [])
@@ -111,7 +111,8 @@ export function Pigeons({ quality }: { quality: Quality }) {
     if (!still.current && !document.hidden) clock.current.seconds += dt
 
     const { bodies, wings } = resources
-    const shown = quality === 'high' || camera.position.distanceTo(centre.center) < RANGE_M
+    // At night they roost, out of sight.
+    const shown = lighting !== 'night' && (quality === 'high' || camera.position.distanceTo(centre.center) < RANGE_M)
     bodies.visible = wings.visible = shown
     if (!shown) return
 
@@ -149,7 +150,7 @@ export function Pigeons({ quality }: { quality: Quality }) {
       invalidate()
     }
     const stop = addAfterEffect(() => {
-      if (still.current || pending || document.hidden) return
+      if (still.current || pending || document.hidden || !resources.bodies.visible) return
       const { camera } = get()
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       if (camera.position.distanceTo(centre.center) < RANGE_M && frustum.intersectsSphere(centre)) pending = window.setTimeout(ask, FRAME_MS)
@@ -164,7 +165,7 @@ export function Pigeons({ quality }: { quality: Quality }) {
       document.removeEventListener('visibilitychange', wake)
       window.clearTimeout(pending)
     }
-  }, [centre, get, invalidate])
+  }, [centre, get, invalidate, resources])
 
   return (
     <group name="pigeon-flock">

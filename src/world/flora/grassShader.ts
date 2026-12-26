@@ -7,9 +7,9 @@ import * as THREE from 'three'
 import { canopyView } from '../canopy'
 import { GRASS_TOP_M } from '../ground/groundShader'
 import { OVERHEAD_GLSL, overheadUniforms } from '../ground/overhead'
-import { motionClock } from '../landmarks/motionShaders'
 import { LIGHT_PARS, SKY_PARS } from '../light/lightShader'
 import { patchMaterial } from '../materials/patch'
+import { motionClock } from '../wind'
 import { floraUniforms, WIND_PARS } from './floraShader'
 
 /** Blades come in square pieces of this many metres. */

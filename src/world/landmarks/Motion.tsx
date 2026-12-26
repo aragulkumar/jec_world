@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import { landmarks } from '../../data/landmarks'
 import { canopyView } from '../canopy'
-import { breeze, motionClock } from './motionShaders'
+import { breeze, motionClock } from '../wind'
 
 const FRAME_MS = 1000 / 30
 /** Beyond these distances the flags and jets are too small to be worth drawing for. */

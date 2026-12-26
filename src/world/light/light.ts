@@ -29,7 +29,10 @@ export interface Light {
   walls: Float32Array
   /** share of light lost to the haze in one metre */
   loss: RGB
+  /** share of the sky under cloud */
   clouds: number
+  /** light that reaches the clouds from the sun, the sky and the ground: nine numbers */
+  cloudLight: Float32Array
   stars: number
   lamps: number
   rooms: [share: number, light: number]
@@ -75,14 +78,16 @@ function wallLight(way: Direction, sun: RGB, ambient: ArrayLike<number>, ground:
 const HAZE_PER_M = [0.42 / 1200, 0.5 / 1200, 0.6 / 1200]
 /** Clean air alone. */
 const AIR_PER_M = [5.8e-6, 13.6e-6, 33.1e-6]
+/** Sunlight on the clouds that is still shown in full. */
+const CLOUD_BRIGHT = 6.5
 /** The glow of the city: mostly yellowish street light, low in the haze. */
 const CITY: RGB = [1, 0.8, 0.62]
 
 function workOut(name: Lighting): Light {
   const moment = MOMENTS[name]
   const table = skyTable(moment.way[1], moment.haze, SKY_SIZE.width, SKY_SIZE.height)
-  if (moment.city > 0) {
-    const level = luma(table.colors.subarray((SKY_SIZE.width * (SKY_SIZE.height >> 1)) * 3)) * moment.city
+  const level = luma(table.colors.subarray((SKY_SIZE.width * (SKY_SIZE.height >> 1)) * 3)) * moment.city
+  if (level > 0) {
     for (let at = 0; at < table.colors.length; at += 3) {
       const up = (Math.floor(at / 3 / SKY_SIZE.width) / (SKY_SIZE.height - 1)) ** 2
       const low = 0.18 + 1.9 * Math.exp(-up * 5.5)
@@ -98,6 +103,15 @@ function workOut(name: Lighting): Light {
   const sun = rgb((c) => table.sun[c] * scale[c])
   const ambient = harmonics.map((value, index) => value * scale[index % 3] * COSINE[Math.floor(index / 3)])
   const ground = rgb((c) => onGround[c] * scale[c])
+  // With a low sun the clouds get far more light than the ground; the eye does not see all of the difference.
+  const bright = luma(rgb((c) => table.sunAloft[c] * scale[c]))
+  const held = Math.min(1, (CLOUD_BRIGHT / bright) ** 0.75)
+  const aloft = [
+    ...rgb((c) => table.sunAloft[c] * scale[c] * held),
+    // The first harmonic is the mean of the whole sky.
+    ...rgb((c) => (ambient[c] / 1.5708) * 0.9 * Math.min(1, veil)),
+    ...rgb((c) => (ground[c] * 0.12) / Math.PI + CITY[c] * level * 1.6 * scale[c]),
+  ]
   return {
     hour: moment.hour,
     way: moment.way,
@@ -108,6 +122,7 @@ function workOut(name: Lighting): Light {
     walls: wallLight(moment.way, sun, ambient, ground, moment.rooms),
     loss: rgb((c) => HAZE_PER_M[c] * moment.haze + AIR_PER_M[c]),
     clouds: moment.clouds,
+    cloudLight: Float32Array.from(aloft),
     stars: moment.stars,
     lamps: moment.lamps,
     rooms: moment.rooms,
@@ -161,6 +176,9 @@ export function lightBetween(a: Light, b: Light, t: number): Light {
     walls: wallLight(towards, sun, ambient, ground, rooms),
     loss: rgb((c) => mix(a.loss[c], b.loss[c], t)),
     clouds: mix(a.clouds, b.clouds, t),
+    // While the sun sets and the moon rises, clouds go dark and light up again as everything else does.
+    cloudLight: Float32Array.from(a.cloudLight, (value, index) =>
+      index < 3 && crossing ? near.cloudLight[index] * dim : mix(value, b.cloudLight[index], t)),
     stars: mix(a.stars, b.stars, t),
     lamps: mix(a.lamps, b.lamps, t),
     rooms,
