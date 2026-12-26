@@ -6,6 +6,8 @@ import { Beacon } from './Beacon'
 import { BuildingMassing } from './BuildingMassing'
 import { CameraRig } from './CameraRig'
 import { DebugBridge } from './DebugBridge'
+import { Flora } from './flora/Flora'
+import { Grass } from './flora/Grass'
 import { GroundLayers } from './GroundLayers'
 import { LabelProjector } from './LabelProjector'
 import { Landmarks } from './landmarks/Landmarks'
@@ -72,14 +74,18 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
         />
       )}
       {driving && <Driver drive={drive} store={life} buildings={structures} lighting={lighting} from={startPoint} />}
+      {/* May hold the camera in place of its owners; all below look at where it is then. */}
+      <DebugBridge />
       <Life store={life} lighting={lighting} quality={quality} mode={mode} />
       <Pigeons quality={quality} />
+      {/* After the camera owners: which plants and blades are grown depends on where the viewer is. */}
+      <Flora campus={campus} buildings={structures} quality={quality} />
+      <Grass buildings={structures} quality={quality} />
       {(walking || driving) && selected && <Beacon building={selected} />}
       {/* After the camera owners and everything that moves, whose shadows it draws. */}
       <Daylight campus={campus} buildings={structures} lighting={lighting} quality={quality} />
       {/* After the camera owners, so badges are projected from this frame's camera. */}
       <LabelProjector buildings={buildings} only={walking || driving ? selectedId : undefined} labelElements={labelElements} />
-      <DebugBridge />
       <Picture quality={quality} />
     </>
   )

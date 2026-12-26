@@ -32,6 +32,8 @@ export interface MaterialPatch {
   fragmentPars?: string
   /** after the base colour is known; may change `diffuseColor` */
   color?: string
+  /** may drop the pixel; also runs in materials that only draw shadows */
+  alpha?: string
   /** may change `roughnessFactor` */
   rough?: string
   /** may change `metalnessFactor` */
@@ -92,6 +94,9 @@ const swap = (source: string, include: string, code = '') => source.replace(`#in
 const PLACE_MAIN = /* glsl */ `
 {
   vec4 placed = vec4(transformed, 1.0);
+  #ifdef USE_BATCHING
+    placed = batchingMatrix * placed;
+  #endif
   #ifdef USE_INSTANCING
     placed = instanceMatrix * placed;
   #endif
@@ -131,7 +136,7 @@ export function patchMaterial<T extends THREE.Material>(material: T, ...patches:
     vertexShader = place(vertexShader, 'project_vertex', `${PLACE_MAIN}\n${all('vertexMain')}`)
     for (const unused of ['shadowmap_pars_vertex', 'shadowmap_vertex']) vertexShader = swap(vertexShader, unused)
 
-    fragmentShader = place(fragmentShader, 'common', `${detailDefines.fine ? '#define FINE_LIGHT\n' : ''}${SHARED_GLSL}${SKY_PARS}${lit ? '' : `\n${all('fragmentPars')}`}`)
+    fragmentShader = place(fragmentShader, 'common', `${detailDefines.fine ? '#define FINE_LIGHT\n' : ''}${SHARED_GLSL}\nvarying vec3 vPlace;${SKY_PARS}${lit ? '' : `\n${all('fragmentPars')}`}`)
     if (lit) {
       fragmentShader = place(fragmentShader, 'lights_pars_begin', LIGHT_PARS)
       fragmentShader = swap(fragmentShader, 'shadowmap_pars_fragment', all('fragmentPars'))
@@ -139,6 +144,7 @@ export function patchMaterial<T extends THREE.Material>(material: T, ...patches:
       fragmentShader = swap(fragmentShader, 'lights_fragment_maps')
     }
     fragmentShader = place(fragmentShader, 'color_fragment', all('color'))
+    fragmentShader = place(fragmentShader, 'alphatest_fragment', all('alpha'))
     fragmentShader = place(fragmentShader, 'roughnessmap_fragment', all('rough'))
     fragmentShader = place(fragmentShader, 'metalnessmap_fragment', all('metal'))
     fragmentShader = place(fragmentShader, 'normal_fragment_maps', all('normal'))

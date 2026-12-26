@@ -8,6 +8,9 @@ export const WIND = 0.35
 /** Seconds of movement shown so far. Holding it still holds every flag and jet still. */
 export const motionClock = { value: 0 }
 
+/** Whether plants stand near enough to the viewer to be seen moving; told by flora/Flora.tsx. */
+export const breeze = { near: false }
+
 const MOTION_PARS = 'attribute vec3 motion;\nuniform float uTime;'
 
 const CLOTH: MaterialPatch = {

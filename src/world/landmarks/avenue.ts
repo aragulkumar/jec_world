@@ -1,29 +1,21 @@
 /**
  * The avenue inside the main gate: two pale concrete carriageways, a raised grass median with
- * royal palms and striped kerbs, a low white wall with dark posts on the north and a kerb with
- * wild bushes on the south. The shorter palm median in front of the University block is built the
- * same way. Lines come from data/landmarks.json.
+ * striped kerbs, a low white wall with dark posts on the north and a kerb on the south. The shorter
+ * median in front of the University block is built the same way. Its palms and the bushes along the
+ * south side are planted by flora/plants.ts. Lines come from data/landmarks.json.
  */
 import type { LandmarkLine } from '../../contracts'
 import type { Vec2 } from '../../data/campus'
-import { landmarks, medianPalms } from '../../data/landmarks'
+import { landmarks } from '../../data/landmarks'
 import { noise } from '../foliage'
 import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
 
-const leaf = (color: string): Finish => ({ color, surface: 'leaf' })
-
-const GRASS = '#486332'
-const TRUNK: Finish = { color: '#b6ae9c', surface: 'wood', wear: 0.4 }
-const SHAFT: Finish = { color: '#5f7a3c', surface: 'paint' }
-const FRONDS = ['#3b5627', '#46622b', '#526c31'].map(leaf)
-/** Undersides are lit only by the ground, so they are painted lighter to stay green. */
-const UNDERSIDE = leaf('#6d8a3e')
+const GRASS: Finish = { color: '#486332', surface: 'lawn' }
 const WALL: Finish = { color: '#e8e6de', wear: 0.55 }
 const POST: Finish = { color: '#3c3f43', wear: 0.4 }
 const VERGE_KERB: Finish = { color: '#b4b1a9', surface: 'concrete', wear: 0.5 }
 const STRIPES: Finish = { color: '#ffffff', surface: 'concrete', wear: 0.45 }
-const WILD = ['#3e5727', '#4a642b', '#344c24', '#566a30'].map(leaf)
 const VERGE_KERB_M = 0.22
 
 const KERB_M = 0.26
@@ -84,34 +76,7 @@ function kerb(kerbs: Mesher, a: Vec2, b: Vec2, top: number) {
   kerbs.quad(at(b, -1, 0), at(a, -1, 0), at(a, -1, top), at(b, -1, top), STRIPES, [uv[1], uv[0], uv[3], uv[2]], [-1, 1, 1, 1])
 }
 
-/** A tall pale palm with a green crown shaft and arching fronds. */
-function royalPalm(solid: Mesher, x: number, z: number, scale: number, turn: number, detail: boolean) {
-  const trunk: Vec2[] = detail ? [[0.2, 0], [0.27, 1.5], [0.19, 3.8], [0.15, 5.2]] : [[0.24, 0], [0.15, 5.2]]
-  solid.lathe(x, z, trunk.map(([r, y]): Vec2 => [r * scale, y * scale]), detail ? 8 : 4, TRUNK)
-  solid.cylinder(x, z, 5.2 * scale, 6.3 * scale, 0.17 * scale, 0.09 * scale, detail ? 8 : 4, SHAFT, false)
-  const fronds = detail ? 11 : 9
-  for (let frond = 0; frond < fronds; frond += 1) {
-    const angle = turn + (frond / fronds) * Math.PI * 2
-    const [dx, dz] = [Math.cos(angle), Math.sin(angle)]
-    // Alternate fronds reach out low and stand up high, as a crown does.
-    const lift = frond % 3 === 0 ? 1.1 : frond % 3 === 1 ? 0.55 : 0.15
-    const at = (out: number, up: number, side = 0): Point => [
-      x + (dx * out - dz * side) * scale,
-      (6.2 + up) * scale,
-      z + (dz * out + dx * side) * scale,
-    ]
-    const root = at(0.05, 0)
-    const [left, right] = [at(1.35, lift, 0.34), at(1.35, lift, -0.34)]
-    const tip = at(2.75, lift - 1.25)
-    const color = FRONDS[frond % FRONDS.length]
-    for (const [a, b, c] of [[root, left, right], [left, tip, right]]) {
-      const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0
-      solid.tri(a, b, c, up ? color : UNDERSIDE).tri(a, c, b, up ? UNDERSIDE : color)
-    }
-  }
-}
-
-function median(line: LandmarkLine, solid: Mesher, ground: Mesher, kerbs: Mesher, detail: boolean) {
+function median(line: LandmarkLine, ground: Mesher, kerbs: Mesher) {
   const half = (line.widthM ?? 1) / 2
   const top = line.heightM + 0.06
   const { aside } = axes(line.points)
@@ -122,9 +87,6 @@ function median(line: LandmarkLine, solid: Mesher, ground: Mesher, kerbs: Mesher
   const edge = half + KERB_M / 2
   for (const side of [-1, 1]) kerb(kerbs, offset(a, side * edge), offset(b, side * edge), top + 0.08)
   for (const end of [a, b]) kerb(kerbs, offset(end, -edge - KERB_M / 2), offset(end, edge + KERB_M / 2), top + 0.08)
-  medianPalms(line).forEach(([x, z], index) => {
-    royalPalm(solid, x, z, 0.94 + ((index * 7) % 5) * 0.03, index * 2.1, detail)
-  })
 }
 
 /** The footprint of a wall `thick` metres thick along a to b. */
@@ -147,7 +109,7 @@ function posts(points: Vec2[], spacing: number, post: (x: number, z: number) => 
 }
 
 export function buildAvenue(solid: Mesher, ground: Mesher, kerbs: Mesher, detail: boolean) {
-  for (const line of medians) median(line, solid, ground, kerbs, detail)
+  for (const line of medians) median(line, ground, kerbs)
 
   for (const northWall of northWalls) {
     const tall = northWall.heightM
@@ -158,19 +120,23 @@ export function buildAvenue(solid: Mesher, ground: Mesher, kerbs: Mesher, detail
       (a, b) => solid.prism(wallRing(a, b, 0.24), 0, tall, WALL),
     )
   }
-  // South of the avenue: a low kerb, and loose wild bushes of uneven size behind it.
+  // South of the avenue: a low kerb; the wild bushes behind it are planted by flora/plants.ts.
   const edge = fenceLine()
-  let bush = 0
+  edge.slice(1).forEach((b, i) => solid.prism(wallRing(edge[i], b, 0.22), 0, VERGE_KERB_M, VERGE_KERB))
+}
+
+/** Loose wild bushes of uneven size behind the kerb south of the avenue. */
+export function vergeBushes() {
+  const bushes: { x: number; z: number; scale: number }[] = []
+  const edge = fenceLine()
   edge.slice(1).forEach((b, i) => {
     const a = edge[i]
-    solid.prism(wallRing(a, b, 0.22), 0, VERGE_KERB_M, VERGE_KERB)
     const { length, along, aside } = axes([a, b])
-    for (let u = 0.6; u < length; u += detail ? 1.5 : 2.8) {
-      const [size, out] = [0.55 + noise(bush, 1, 71) * 0.8, 0.5 + noise(bush, 2, 71) * 1.3]
-      const [x, z] = [a[0] + along[0] * u + aside[0] * out, a[1] + along[1] * u + aside[1] * out]
-      const profile: Vec2[] = detail ? [[0.55, 0], [0.85, 0.55], [0.5, 1.15], [0, 1.4]] : [[0.6, 0], [0.82, 0.7], [0, 1.4]]
-      solid.lathe(x, z, profile.map(([r, y]): Vec2 => [r * size, y * size]), detail ? 8 : 4, WILD[bush % WILD.length], true)
-      bush += 1
+    for (let u = 0.6; u < length; u += 1.25) {
+      const salt = bushes.length
+      const out = 0.55 + noise(salt, 2, 71) * 1.5
+      bushes.push({ x: a[0] + along[0] * u + aside[0] * out, z: a[1] + along[1] * u + aside[1] * out, scale: 0.75 + noise(salt, 1, 71) * 0.95 })
     }
   })
+  return bushes
 }

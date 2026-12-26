@@ -6,7 +6,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import type { CampusData } from '../../data/campus'
-import { addGrain } from '../ground'
+import { groundMaterial } from '../ground/groundShader'
 import { patchMaterial } from '../materials/patch'
 import { surfaceMaterial } from '../materials/surfaceShader'
 import { useDisposable } from '../resources'
@@ -60,7 +60,7 @@ export function Landmarks({ campus, quality }: { campus: CampusData; quality: Qu
       () => ({
         solid: surfaceMaterial({ vertexColors: true }, { panel: true }),
         glow: surfaceMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.8 }, { panel: true, glows: true }),
-        ground: addGrain(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.24),
+        ground: groundMaterial({ vertexColors: true }),
         water: sprayMaterial(),
         cloth: clothMaterial(),
         clothShade: clothShade(),

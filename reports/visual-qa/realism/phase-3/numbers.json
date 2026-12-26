@@ -1,0 +1,72 @@
+[
+  {
+    "view": "01-aerial",
+    "title": "High-altitude aerial view",
+    "calls": 62,
+    "triangles": 125229,
+    "dpr": 1
+  },
+  {
+    "view": "02-campus",
+    "title": "Medium-distance campus overview",
+    "calls": 57,
+    "triangles": 125336,
+    "dpr": 1
+  },
+  {
+    "view": "03-street",
+    "title": "Street-level walking perspective",
+    "calls": 68,
+    "triangles": 251558,
+    "dpr": 1
+  },
+  {
+    "view": "04-facade",
+    "title": "Close-up building facade",
+    "calls": 51,
+    "triangles": 157478,
+    "dpr": 1
+  },
+  {
+    "view": "05-entrance",
+    "title": "Building entrance",
+    "calls": 54,
+    "triangles": 217244,
+    "dpr": 1
+  },
+  {
+    "view": "06-road",
+    "title": "Road and vehicle interaction",
+    "calls": 67,
+    "triangles": 233639,
+    "dpr": 1
+  },
+  {
+    "view": "07-vegetation",
+    "title": "Vegetation close-up",
+    "calls": 46,
+    "triangles": 226277,
+    "dpr": 1
+  },
+  {
+    "view": "08-golden-hour",
+    "title": "Golden-hour lighting",
+    "calls": 68,
+    "triangles": 190422,
+    "dpr": 1
+  },
+  {
+    "view": "09-night",
+    "title": "Night lighting",
+    "calls": 69,
+    "triangles": 226026,
+    "dpr": 1
+  },
+  {
+    "view": "10-phone",
+    "title": "Mobile viewport",
+    "calls": 45,
+    "triangles": 76951,
+    "dpr": 1.25
+  }
+]

@@ -1,5 +1,5 @@
 /**
- * Runs the one clock behind the flags and jets. Rendering is on demand, so frames are asked for only
+ * Runs the one clock behind the flags, the jets and the wind in the plants. Rendering is on demand, so frames are asked for only
  * while something that moves is near and in view; the low-quality overview never asks.
  */
 import { useEffect, useRef, useState } from 'react'
@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import { landmarks } from '../../data/landmarks'
 import { canopyView } from '../canopy'
-import { motionClock } from './motionShaders'
+import { breeze, motionClock } from './motionShaders'
 
 const FRAME_MS = 1000 / 30
 /** Beyond these distances the flags and jets are too small to be worth drawing for. */
@@ -60,7 +60,7 @@ export function Motion({ quality }: { quality: Quality }) {
       const { camera } = get()
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       const range = onFoot ? RANGE_M.foot : RANGE_M.orbit
-      if (MOVING.some((sphere) => camera.position.distanceTo(sphere.center) < range + sphere.radius && frustum.intersectsSphere(sphere))) {
+      if (breeze.near || MOVING.some((sphere) => camera.position.distanceTo(sphere.center) < range + sphere.radius && frustum.intersectsSphere(sphere))) {
         pending = window.setTimeout(ask, FRAME_MS)
       }
     }

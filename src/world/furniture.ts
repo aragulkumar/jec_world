@@ -48,35 +48,63 @@ export function inRing(x: number, z: number, ring: Vec2[]): boolean {
 
 export const roadWidth = (kind: string) => ROAD_WIDTH_M[kind] ?? DEFAULT_ROAD_WIDTH_M
 
+interface Box {
+  points: Vec2[]
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+}
+
+/** Lines with the box round each, so that most can be passed over without looking at their points. */
+const boxed = new WeakMap<object, Box[]>()
+function boxesOf(owner: object, lines: () => Vec2[][]): Box[] {
+  let boxes = boxed.get(owner)
+  if (!boxes) {
+    boxes = lines().map((points) => {
+      const [xs, zs] = [points.map(([x]) => x), points.map(([, z]) => z)]
+      return { points, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }
+    })
+    boxed.set(owner, boxes)
+  }
+  return boxes
+}
+/** How far a point is from a box, 0 inside it. */
+const outOf = (box: Box, x: number, z: number) => Math.hypot(Math.max(box.minX - x, 0, x - box.maxX), Math.max(box.minZ - z, 0, z - box.maxZ))
+
 /** Distance from a point to the edge of the nearest road; negative on the road. */
 export function roadClearance(campus: CampusData, x: number, z: number, skip?: string): number {
   let best = Infinity
-  for (const road of campus.roads) {
-    if (road.id === skip) continue
-    const half = roadWidth(road.kind) / 2
-    for (let index = 1; index < road.points.length; index += 1) {
-      best = Math.min(best, segmentDistance(x, z, road.points[index - 1], road.points[index]) - half)
+  boxesOf(campus.roads, () => campus.roads.map((road) => road.points)).forEach((box, road) => {
+    if (campus.roads[road].id === skip) return
+    const half = roadWidth(campus.roads[road].kind) / 2
+    if (outOf(box, x, z) - half >= best) return
+    for (let index = 1; index < box.points.length; index += 1) {
+      best = Math.min(best, segmentDistance(x, z, box.points[index - 1], box.points[index]) - half)
     }
-  }
+  })
   return best
 }
 
 /** True where something could grow or stand: `margin` metres clear of buildings, the boundary, paving and courts. */
 export function openGround(campus: CampusData, buildings: Structure[], x: number, z: number, margin: number): boolean {
-  if (!inRing(x, z, campus.boundary) || onLandmark(x, z, margin) || inClearing(x, z)) return false
-  const paved = campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))
-  if (paved.some((ring) => inRing(x, z, ring) || ring.some((point, i) => segmentDistance(x, z, point, ring[(i + 1) % ring.length]) < margin))) {
-    return false
-  }
-  const ring = campus.boundary
-  if (ring.some((point, index) => segmentDistance(x, z, point, ring[(index + 1) % ring.length]) < margin)) return false
-  return !buildings.some((building) =>
-    building.geometry.polygons.some(
-      (polygon) =>
-        inRing(x, z, polygon[0]) ||
-        polygon[0].some((point, index) => segmentDistance(x, z, point, polygon[0][(index + 1) % polygon[0].length]) < margin),
-    ),
+  const along = (ring: Vec2[]) => ring.some((point, index) => segmentDistance(x, z, point, ring[(index + 1) % ring.length]) < margin)
+  const on = (box: Box) => outOf(box, x, z) < margin && (inRing(x, z, box.points) || along(box.points))
+  const paved = () => campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))
+  return (
+    inRing(x, z, campus.boundary) &&
+    !along(campus.boundary) &&
+    !boxesOf(buildings, () => buildings.flatMap((building) => building.geometry.polygons.map((polygon) => polygon[0]))).some(on) &&
+    !boxesOf(campus.areas, paved).some(on) &&
+    !onLandmark(x, z, margin) &&
+    !inClearing(x, z)
   )
+}
+
+/** True on the floor of an entrance porch, or within a bush's width of it. */
+export function porchesOf(campus: CampusData): (x: number, z: number) => boolean {
+  const porches = porchAreas(campus, appearance).map((porch) => ({ ...porch, width: porch.width + 2, depth: porch.depth + 1 }))
+  return (x, z) => porches.some((porch) => inForecourt([x, z], porch))
 }
 
 const cache = new WeakMap<CampusData, RoadFurniture>()
@@ -88,10 +116,10 @@ export function roadFurniture(campus: CampusData, buildings: Structure[]): RoadF
   const bins: Placement[] = []
   const bushes: RoadFurniture['bushes'] = []
   const posts = [...siteDetails.trees, ...siteDetails.lamps, ...siteDetails.gates, siteDetails.spawn]
-  // The porch floors, a bush's width wider: the same areas the planted trees and lamps keep off.
-  const porches = porchAreas(campus, appearance).map((porch) => ({ ...porch, width: porch.width + 2, depth: porch.depth + 1 }))
+  // The same areas the planted trees and lamps keep off.
+  const onPorch = porchesOf(campus)
   const free = (x: number, z: number, gap: number) =>
-    !porches.some((porch) => inForecourt([x, z], porch)) &&
+    !onPorch(x, z) &&
     openGround(campus, buildings, x, z, 2) &&
     !parkedOn(x, z) &&
     roadClearance(campus, x, z) > 0.9 &&
@@ -167,6 +195,8 @@ export interface WallRun {
   gate: boolean
 }
 
+const wallsOf = new WeakMap<CampusData, WallRun[]>()
+
 /** True where a building's own wall stands on the boundary, so that it closes the campus by itself. */
 function onBuildingWall(campus: CampusData, x: number, z: number): boolean {
   return campus.buildings.some((building) =>
@@ -186,6 +216,8 @@ function onBuildingWall(campus: CampusData, x: number, z: number): boolean {
  * building stands on the boundary there is neither, or the compound wall would cover its doors and windows.
  */
 export function wallRuns(campus: CampusData): WallRun[] {
+  const known = wallsOf.get(campus)
+  if (known) return known
   const runs: WallRun[] = []
   const ring = campus.boundary
   ring.forEach((start, index) => {
@@ -212,5 +244,6 @@ export function wallRuns(campus: CampusData): WallRun[] {
       current = next ?? current
     }
   })
+  wallsOf.set(campus, runs)
   return runs
 }

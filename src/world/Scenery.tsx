@@ -8,6 +8,7 @@ import { appearance } from '../data/appearance'
 import { COLORS } from './config'
 import { entranceFrame, wallPoint } from './facade'
 import { flatGeometry } from './geometry'
+import { groundMaterial } from './ground/groundShader'
 import { Instances } from './Instances'
 import { onLandmark } from './landmarks/keepout'
 import { isPlazaLamp } from './landmarks/plaza'
@@ -17,7 +18,6 @@ import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
 import { lampHeadGeometry, lampPostGeometry } from './streetGeometry'
 import { Streets } from './Streets'
-import { Vegetation } from './Vegetation'
 
 function glowTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
@@ -127,7 +127,7 @@ function Forecourt({ campus, buildings }: { campus: CampusData; buildings: Struc
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
       return {
         geometry,
-        material: patchMaterial(new THREE.MeshStandardMaterial({ color: COLORS.concrete, roughness: 1 })),
+        material: groundMaterial({ color: COLORS.concrete }, { kind: 'concrete', wear: 0.5 }),
       }
     }, [buildings, campus.boundary]),
   )
@@ -176,7 +176,6 @@ export function Scenery({ campus, buildings, lighting, quality }: SceneryProps) 
     <>
       <Wetlands />
       <Forecourt campus={campus} buildings={buildings} />
-      <Vegetation campus={campus} buildings={buildings} quality={quality} />
       <Streets campus={campus} buildings={buildings} quality={quality} />
       <Lamps campus={campus} lighting={lighting} quality={quality} />
     </>

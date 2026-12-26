@@ -1,7 +1,7 @@
 /** The main gate: ribbed white pillars, a flat beam, the name in red letters and open iron leaves. */
 import type { LandmarkStructure } from '../../contracts'
 import type { Vec2 } from '../../data/campus'
-import { gateLayout, type GateLeaf } from './layout'
+import { gateLayout, toWorld, type GateLeaf } from './layout'
 import { addLettering } from './letters'
 import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
@@ -17,7 +17,6 @@ const GOLD: Finish = { color: '#d2a23a', surface: 'steel', wear: 0.2 }
 const RED: Finish = { color: '#c4291c', surface: 'paint', wear: 0.3 }
 const STEP: Finish = { color: '#8d8a82', surface: 'concrete', wear: 0.5 }
 const POT: Finish = { color: '#a95831', wear: 0.4 }
-const LEAF: Finish = { color: '#3a5526', surface: 'leaf' }
 
 /** A wall face folded into narrow vertical ribs. */
 function ribbed(mesher: Mesher, from: Vec2, to: Vec2, out: Vec2, height: number, pitch: number) {
@@ -42,8 +41,6 @@ function door(mesher: Mesher, x: number, z: number, sill: number) {
 
 function planter(mesher: Mesher, x: number, y: number, z: number, detail: boolean) {
   mesher.lathe(x, z, [[0.18, y], [0.25, y + 0.36], [0.29, y + 0.36], [0.29, y + 0.42], [0.22, y + 0.42]], detail ? 14 : 6, POT)
-  const bush = [[0.2, 0.36], [0.33, 0.52], [0.36, 0.72], [0.24, 0.94], [0, 1.02]]
-  mesher.lathe(x, z, bush.map(([r, up]) => [r, y + up] as const), detail ? 10 : 5, LEAF, true)
 }
 
 function leaf(mesher: Mesher, { hinge, along, length }: GateLeaf, detail: boolean) {
@@ -105,6 +102,26 @@ function leaf(mesher: Mesher, { hinge, along, length }: GateLeaf, detail: boolea
   }
 }
 
+/** Flower pots beside the steps of the right-hand door, in the gate's frame. */
+function pots(gate: LandmarkStructure): Point[] {
+  const [from, to] = gateLayout(gate).pillars.at(-1) as Vec2
+  const porch = (from + to) / 2
+  const front = gate.depthM / 2
+  return [-1, 1].flatMap((side): Point[] => [
+    [porch + side * 1.05, 0.3, front + 0.62],
+    [porch + side * 1.78, 0, front + 0.75],
+  ])
+}
+
+/** The small bushes in those pots. */
+export function gateBushes(gate: LandmarkStructure) {
+  if (gate.kind !== 'gate') return []
+  return pots(gate).map(([px, py, pz]) => {
+    const [x, z] = toWorld(gate, px, pz)
+    return { x, z, scale: 0.42, base: py + 0.34 }
+  })
+}
+
 export function buildGate(gate: LandmarkStructure, solid: Mesher, glow: Mesher, detail: boolean) {
   const { pillars, leaves } = gateLayout(gate)
   const clear = gate.clearM ?? gate.heightM - 0.8
@@ -140,10 +157,7 @@ export function buildGate(gate: LandmarkStructure, solid: Mesher, glow: Mesher, 
       const wide = 1.5 - step * 0.2
       solid.box(porch - wide, porch + wide, step * 0.15, (step + 1) * 0.15, front, front + 1.25 - step * 0.4, STEP)
     }
-    for (const side of [-1, 1]) {
-      planter(solid, porch + side * 1.05, 0.3, front + 0.62, detail)
-      planter(solid, porch + side * 1.78, 0, front + 0.75, detail)
-    }
+    for (const [x, y, z] of pots(gate)) planter(solid, x, y, z, detail)
 
     for (const each of leaves) leaf(solid, each, detail)
   })

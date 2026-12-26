@@ -14,9 +14,9 @@ const SOIL = new THREE.Color('#95624a')
 const OLIVE = new THREE.Color('#666442')
 const GREENER = new THREE.Color('#4b5a31')
 const BRIGHT = new THREE.Color('#4a6a30')
-const PITCH_WORN = '#a57a5a'
-const PITCH = '#b49a7a'
-const MAT = '#35603c'
+const PITCH_WORN: Finish = { color: '#a57a5a', surface: 'sand' }
+const PITCH: Finish = { color: '#b49a7a', surface: 'clay' }
+const MAT: Finish = { color: '#35603c', surface: 'turf' }
 const STEEL: Finish = { color: '#7d8287', surface: 'steel', wear: 0.4 }
 const BANK: Finish = { color: '#4b4f55', surface: 'paint', wear: 0.3 }
 const STUMP: Finish = { color: '#e9e2c6', surface: 'wood' }
@@ -51,13 +51,13 @@ export function buildCourtyard(solid: Mesher, ground: Mesher, net: Mesher, glow:
   blendedGround(ground, area, CELLS, 0.12, (east, north) => soilAt(east, north, half, side))
 
   // The pitch runs north to south.
-  const strip = (w: number, t: number, y: number, color: string) =>
-    ground.flat([area.at(-w, -t), area.at(w, -t), area.at(w, t), area.at(-w, t)], y, color)
+  const strip = (w: number, t: number, y: number, look: Finish) =>
+    ground.flat([area.at(-w, -t), area.at(w, -t), area.at(w, t), area.at(-w, t)], y, look)
   strip(4.5, 14, 0.13, PITCH_WORN)
   strip(1.6, 11, 0.133, PITCH)
   for (const end of [-1, 1]) {
-    paint(ground, area.at(-1.6, end * 8.8), area.at(1.6, end * 8.8))
-    paint(ground, area.at(-1.6, end * 10), area.at(1.6, end * 10))
+    paint(ground, area.at(-1.6, end * 8.8), area.at(1.6, end * 8.8), 'clay')
+    paint(ground, area.at(-1.6, end * 10), area.at(1.6, end * 10), 'clay')
     for (const stump of [-0.12, 0, 0.12]) {
       const [x, z] = area.at(stump, end * 10.05)
       solid.bar([x, 0, z], [x, 0.72, z], 0.035, STUMP)

@@ -36,34 +36,34 @@ function practiceGround(ground: Mesher) {
   })
 }
 
-/** Height of each kind of surface; small steps keep overlapping patches from flickering. */
-const SURFACE: Record<string, { y: number; color: string }> = {
+/** Height and make of each kind of surface; small steps keep overlapping patches from flickering. */
+const SURFACE: Record<string, { y: number; look: Finish }> = {
   // Pale pinkish beige, as the bare ground looks from above (k_033.9).
-  earth: { y: 0.116, color: COLORS.earth },
-  concrete: { y: 0.122, color: COLORS.concrete },
-  gravel: { y: 0.125, color: COLORS.gravel },
-  clay: { y: 0.128, color: COLORS.clay },
-  cricket: { y: 0.127, color: COLORS.cricket },
-  turf: { y: 0.129, color: COLORS.netTurf },
-  'sports-turf': { y: 0.13, color: COLORS.footballTurf },
+  earth: { y: 0.116, look: { color: COLORS.earth, surface: 'sand' } },
+  concrete: { y: 0.122, look: { color: COLORS.concrete, surface: 'concrete', wear: 0.5 } },
+  gravel: { y: 0.125, look: { color: COLORS.gravel, surface: 'gravel' } },
+  clay: { y: 0.128, look: { color: COLORS.clay, surface: 'clay' } },
+  cricket: { y: 0.127, look: { color: COLORS.cricket, surface: 'land' } },
+  turf: { y: 0.129, look: { color: COLORS.netTurf, surface: 'concrete' } },
+  'sports-turf': { y: 0.13, look: { color: COLORS.footballTurf, surface: 'turf' } },
 }
 const MARK_Y = 0.142
 
-/** A painted line on the ground from a to b. */
-export function paint(ground: Mesher, a: Vec2, b: Vec2, width = 0.14, color = LINE, y = MARK_Y) {
+/** A line painted on turf or clay from a to b. */
+export function paint(ground: Mesher, a: Vec2, b: Vec2, surface: 'turf' | 'clay', width = 0.14) {
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
   const [nx, nz] = [(-(b[1] - a[1]) / length) * (width / 2), ((b[0] - a[0]) / length) * (width / 2)]
-  ground.face([a[0] + nx, y, a[1] + nz], [b[0] + nx, y, b[1] + nz], [b[0] - nx, y, b[1] - nz], [a[0] - nx, y, a[1] - nz], [0, 1, 0], color)
+  ground.face([a[0] + nx, MARK_Y, a[1] + nz], [b[0] + nx, MARK_Y, b[1] + nz], [b[0] - nx, MARK_Y, b[1] - nz], [a[0] - nx, MARK_Y, a[1] - nz], [0, 1, 0], { color: LINE, surface })
 }
 
-export function outline(ground: Mesher, area: Plot, halfWide: number, halfTall: number, east = 0, north = 0) {
+export function outline(ground: Mesher, area: Plot, surface: 'turf' | 'clay', halfWide: number, halfTall: number, east = 0, north = 0) {
   const corners = [
     area.at(east - halfWide, north - halfTall),
     area.at(east + halfWide, north - halfTall),
     area.at(east + halfWide, north + halfTall),
     area.at(east - halfWide, north + halfTall),
   ]
-  corners.forEach((corner, i) => paint(ground, corner, corners[(i + 1) % 4]))
+  corners.forEach((corner, i) => paint(ground, corner, corners[(i + 1) % 4], surface))
 }
 
 function football(ground: Mesher) {
@@ -76,28 +76,28 @@ function football(ground: Mesher) {
   for (let band = 0; band < bands; band += 2) {
     const [a, b] = [-half + (band * pitch.wide) / bands, -half + ((band + 1) * pitch.wide) / bands]
     const corners = [pitch.at(a, -side), pitch.at(b, -side), pitch.at(b, side), pitch.at(a, side)].map(([x, z]): Point => [x, 0.136, z])
-    ground.face(corners[0], corners[1], corners[2], corners[3], [0, 1, 0], COLORS.footballBand)
+    ground.face(corners[0], corners[1], corners[2], corners[3], [0, 1, 0], { color: COLORS.footballBand, surface: 'turf' })
   }
   const inset = 1
-  outline(ground, pitch, half - inset, side - inset)
-  paint(ground, pitch.at(0, -side + inset), pitch.at(0, side - inset))
+  outline(ground, pitch, 'turf', half - inset, side - inset)
+  paint(ground, pitch.at(0, -side + inset), pitch.at(0, side - inset), 'turf')
   const circle = (step: number) => pitch.at(Math.cos((step / 24) * Math.PI * 2) * 5.8, Math.sin((step / 24) * Math.PI * 2) * 5.8)
-  for (let step = 0; step < 24; step += 1) paint(ground, circle(step), circle(step + 1))
-  paint(ground, pitch.at(-0.2, 0), pitch.at(0.2, 0), 0.4)
+  for (let step = 0; step < 24; step += 1) paint(ground, circle(step), circle(step + 1), 'turf')
+  paint(ground, pitch.at(-0.2, 0), pitch.at(0.2, 0), 'turf', 0.4)
   for (const end of [-1, 1]) {
-    outline(ground, pitch, 5, 10.3, end * (half - inset - 5))
+    outline(ground, pitch, 'turf', 5, 10.3, end * (half - inset - 5))
     const spot = end * (half - inset - 7)
-    paint(ground, pitch.at(spot - 0.2, 0), pitch.at(spot + 0.2, 0), 0.4)
+    paint(ground, pitch.at(spot - 0.2, 0), pitch.at(spot + 0.2, 0), 'turf', 0.4)
   }
 }
 
 /** White lines on the clay, and the volleyball net on the southern court. */
 function courts(solid: Mesher, ground: Mesher, net: Mesher) {
   const plots = landmarks.surfaces.filter((surface) => surface.kind === 'clay').flatMap((surface) => plot(surface.id) ?? [])
-  for (const court of plots) outline(ground, court, court.wide / 2 - 1.4, court.tall / 2 - 1.4)
+  for (const court of plots) outline(ground, court, 'clay', court.wide / 2 - 1.4, court.tall / 2 - 1.4)
   const south = plots.sort((a, b) => b.centre[1] - a.centre[1])[0]
   if (!south) return
-  outline(ground, south, 4.5, 9)
+  outline(ground, south, 'clay', 4.5, 9)
   const [from, to] = [south.at(-4.9, 0), south.at(4.9, 0)]
   for (const [x, z] of [from, to]) solid.cylinder(x, z, 0, 2.55, 0.07, 0.06, 8, STEEL)
   netting(net, from, to, 1.45, 2.4, 0.16, '#e8e8e2')
@@ -233,7 +233,7 @@ export function buildSports(solid: Mesher, ground: Mesher, net: Mesher, detail: 
   for (const surface of surfaces) {
     const paintOf = SURFACE[surface.kind]
     if (surface.id === 'cricket-practice-turf') practiceGround(ground)
-    else if (paintOf) ground.flat(surface.polygon, paintOf.y, NET_FLOORS[surface.id] ?? paintOf.color)
+    else if (paintOf) ground.flat(surface.polygon, paintOf.y, { ...paintOf.look, ...(NET_FLOORS[surface.id] && { color: NET_FLOORS[surface.id] }) })
   }
   football(ground)
   courts(solid, ground, net)

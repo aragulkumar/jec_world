@@ -65,6 +65,7 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 #include <common>
+varying vec3 vPlace;
 ${SKY_PARS}
 uniform vec3 sunLight;
 uniform vec3 groundLight;

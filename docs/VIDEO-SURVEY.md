@@ -33,6 +33,15 @@ Tower and level counts are used for drawing only. `floors` in `data/buildings.js
 - **Plaza** (12.5, 14.0, 16.8, 20.5, 21.8, 34.3, 58.0, 61.6, 63.5): bands of green turf and pale stone. White dome on columns with square pergola frames on a stepped white platform, steps on the west; a sloping water channel with a line of jets, white tiles and yellow-green shrubs; a tall tapered pale-blue tiled obelisk with a wire globe; a dark stone platform with steps, red letters JEPPIAAR facing east, and a tall mast with the Indian flag. Low dark kerb walls, trees in square planters along both long sides, slim two-arm lamps.
 - **Sports** (24.6, 28.5, 29.4, 32.6, 33.2, 36.4): striped football turf with white markings and a tall net fence, metal-roofed shelters on its north side, three red clay courts, blue and teal practice nets, a grass practice area with a white screen wall, bare ground.
 
+## Planting
+
+What the video shows in general; single plants are not surveyed, and no species is confirmed.
+
+- **Planters on the plaza** (12.5, 14.0, 16.8, 20.5): small trees of about 5 to 8 m with open crowns, dark olive green with yellowish parts, branches visible between the leaves, crowns nearly touching. A few are thin or bare.
+- **Avenue median** (4.0, 46.6, 50.6): young palms about 4 m tall in all, about as high as a bus: a short, swollen, pale trunk, a green shaft and arching feather fronds.
+- **South of the avenue** (4.0, 50.6, 52.8, 55.0): dense light-green scrub and large dark-green shade trees with sunlit tops. Some trees near the gate are full of yellow blossom (50.6, 52.8).
+- **Drive to the University Building** (22.4, 24.6): a marsh of tall, dense reeds and low scrub beside it, small palms along it.
+
 ## Life
 
 - College buses: orange-yellow, dark window band, pale grey roof with yellow edges, white JEPPIAAR on the top of the windscreen, long mirrors. They run in convoys along the avenue and the plaza roads and park on the open ground north of the avenue.

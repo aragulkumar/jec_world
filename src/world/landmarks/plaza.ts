@@ -109,8 +109,8 @@ function plazaHeading(): number {
 export function buildPlaza(campus: CampusData, solid: Mesher, ground: Mesher, glow: Mesher) {
   for (const surface of landmarks.surfaces) {
     if (!surface.id.startsWith('plaza-')) continue
-    if (surface.kind === 'turf') ground.flat(grown(surface.polygon, 0.12), SURFACE_Y, COLORS.plazaTurf)
-    else ground.flat(surface.polygon, SURFACE_Y + 0.008, COLORS.plazaPath)
+    if (surface.kind === 'turf') ground.flat(grown(surface.polygon, 0.12), SURFACE_Y, { color: COLORS.plazaTurf, surface: 'turf', wear: 0.6 })
+    else ground.flat(surface.polygon, SURFACE_Y + 0.008, { color: COLORS.plazaPath, surface: 'paving' })
   }
   for (const run of kerbRuns(campus)) kerb(solid, run)
   for (const [a, b] of kerbRuns(campus, true)) {
