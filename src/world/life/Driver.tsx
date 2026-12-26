@@ -1,16 +1,15 @@
-/** Drive mode: keyboard and touch input, vehicle physics, chase camera and headlight pool. */
+/** Drive mode: keyboard and touch input, vehicle physics and chase camera. */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { DriveBridge, Lighting } from '../../contracts'
+import type { DriveBridge } from '../../contracts'
 import type { Structure, Vec2 } from '../../data/campus'
 import { createVehicle, exitPosition, stepVehicle, VEHICLE_SPECS, type VehicleInput, type VehicleState } from '../../sim/vehicle'
 import { canopyView } from '../canopy'
 import { runtimeState } from '../debug'
-import { patchMaterial } from '../materials/patch'
 import { clearFraction, wallSegments } from '../walkCamera'
 import { FRAME_ORDER } from './frameOrder'
-import type { FleetVehicle, LifeStore } from './store'
+import { STANDING, type FleetVehicle, type LifeStore } from './store'
 
 const STATUS_MS = 100
 /** Most held input simulated in one frame, so slow devices do not drive in slow motion. */
@@ -19,6 +18,10 @@ const LOOK_YAW = 0.0055
 const LOOK_PITCH = 0.004
 /** m/s below which the vehicle counts as standing */
 const STOPPED = 0.05
+/** m/s up to which holding the wheel to one side means a turn into another road, and how long it takes to show and to go. */
+const SIGNAL_BELOW = 12
+const SIGNAL_AFTER_S = 0.25
+const SIGNAL_OFF_S = 0.6
 
 const CHASE: Record<FleetVehicle['kind'], { boom: number; aim: number }> = {
   car: { boom: 8.5, aim: 1.2 },
@@ -32,16 +35,25 @@ const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'A
 
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
+/** Indicators go on once the wheel has been held to one side at the pace of a turn, and off after it has been let go. */
+function indicated(memory: { side: -1 | 0 | 1; held: number; free: number }, steer: number, speed: number, dt: number): -1 | 0 | 1 {
+  const side = Math.abs(steer) > 0.35 && speed > 0.5 && speed < SIGNAL_BELOW ? (steer > 0 ? 1 : -1) : 0
+  memory.held = side && side !== -memory.side ? memory.held + dt : 0
+  memory.free = side ? 0 : memory.free + dt
+  if (memory.held > SIGNAL_AFTER_S) memory.side = side
+  if (memory.free > SIGNAL_OFF_S || side === -memory.side) memory.side = 0
+  return memory.side
+}
+
 interface DriverProps {
   drive: DriveBridge
   store: LifeStore
   buildings: Structure[]
-  lighting: Lighting
   /** where to bring a new vehicle when none was being driven */
   from: () => Vec2
 }
 
-export function Driver({ drive, store, buildings, lighting, from }: DriverProps) {
+export function Driver({ drive, store, buildings, from }: DriverProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const gl = useThree((state) => state.gl)
   const invalidate = useThree((state) => state.invalidate)
@@ -56,14 +68,15 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
   const view = useRef({ yaw: 0, look: 0, pitch: 0.24, over: 0.24, boom: 0, last: 0, looked: 0, speed: 0 })
   // Set while a brake pedal that stopped a forward-moving vehicle is still held down.
   const holding = useRef(false)
-  const pool = useRef<THREE.Mesh>(null)
+  // How long the wheel has been held to one side, and since when it has not.
+  const signal = useRef({ side: 0 as -1 | 0 | 1, held: 0, free: 0 })
 
   // A new request object brings or takes over a vehicle, also while already driving.
   useLayoutEffect(() => {
     const { vehicleId, kind } = drive.request
     const current = car.current?.fleet
     const point: Vec2 = current ? [current.x, current.z] : origin.current()
-    if (current) Object.assign(current, { speed: 0, braking: false })
+    if (current) Object.assign(current, STANDING)
     const fleet = (vehicleId && store.find(vehicleId)) || store.summon(kind, point)
     car.current = { fleet, state: createVehicle(fleet.kind, fleet) }
     store.driving = fleet
@@ -78,7 +91,7 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
     () => () => {
       const driven = car.current?.fleet
       if (!driven) return
-      Object.assign(driven, { speed: 0, steer: 0, braking: false })
+      Object.assign(driven, STANDING)
       store.exit = { position: exitPosition(driven, store.worldWithVehicles(driven.id)), heading: driven.heading }
       store.driving = null
       car.current = null
@@ -236,6 +249,9 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
       speed: state.speed,
       steer: state.steer,
       braking: input.handbrake || holding.current || (input.throttle < 0 && state.speed > 0.05) || (input.throttle > 0 && state.speed < -0.05),
+      along: state.along,
+      aside: state.aside,
+      signal: indicated(signal.current, input.steer, state.speed, elapsed),
     })
 
     // Chase camera: swings round behind the car with a slight lag, and backs off with speed.
@@ -280,38 +296,8 @@ export function Driver({ drive, store, buildings, lighting, from }: DriverProps)
     canopyView.active.value = 1
     canopyView.head.value.set(state.x, chase.aim, state.z)
 
-    if (pool.current) {
-      const reach = VEHICLE_SPECS[fleet.kind].lengthM / 2 + 6
-      pool.current.position.set(state.x + Math.sin(state.heading) * reach, 0.36, state.z - Math.cos(state.heading) * reach)
-      pool.current.rotation.set(-Math.PI / 2, 0, -state.heading)
-    }
     invalidate()
   }, FRAME_ORDER.mover)
 
-  const glow = useMemo(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 64
-    const context = canvas.getContext('2d') as CanvasRenderingContext2D
-    const gradient = context.createRadialGradient(32, 40, 2, 32, 32, 32)
-    gradient.addColorStop(0, 'rgba(255,238,190,0.9)')
-    gradient.addColorStop(1, 'rgba(255,220,150,0)')
-    context.fillStyle = gradient
-    context.fillRect(0, 0, 64, 64)
-    return new THREE.CanvasTexture(canvas)
-  }, [])
-  useEffect(() => () => glow.dispose(), [glow])
-
-  const light = useMemo(
-    () => patchMaterial(new THREE.MeshBasicMaterial({ map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
-    [glow],
-  )
-  useEffect(() => () => light.dispose(), [light])
-  light.opacity = lighting === 'night' ? 0.55 : 0.25
-
-  // Headlamps light the road with a glowing patch rather than a real light.
-  return lighting !== 'dusk' && lighting !== 'night' ? null : (
-    <mesh ref={pool} name="headlight-pool" material={light}>
-      <planeGeometry args={[7, 12]} />
-    </mesh>
-  )
+  return null
 }

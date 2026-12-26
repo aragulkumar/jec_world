@@ -6,7 +6,7 @@ import * as THREE from 'three'
 
 const WORD = 'JEPPIAAR'
 
-/** Two rows on a clear ground: white for dark glass, dark for yellow paint. */
+/** Two rows on a clear ground: white for dark glass above, dark for yellow paint below. */
 export function letteringTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 512
@@ -25,12 +25,4 @@ export function letteringTexture(): THREE.CanvasTexture {
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
   return texture
-}
-
-/** A panel facing +Z that shows one row of the texture: 0 white, 1 dark. */
-export function letteringPanel(width: number, height: number, row: 0 | 1): THREE.PlaneGeometry {
-  const panel = new THREE.PlaneGeometry(width, height)
-  const uv = panel.getAttribute('uv')
-  for (let index = 0; index < uv.count; index += 1) uv.setY(index, (1 - row + uv.getY(index)) / 2)
-  return panel
 }

@@ -12,7 +12,7 @@ The owner's directive of 2026-12-26: make the campus as close to a real place as
 | 2 Light and shadows | Done. 96 of 96 data tests passed. Browser tests on the graphics card (`E2E_GPU=vulkan`): 72 of 73, and the last one after its limit was split into steady pictures and those that redraw shadows. The slow software run follows at the end of the programme. |
 | 3 Plants | Done. 102 of 102 data tests and 73 of 73 browser tests on the graphics card passed; after the last changes to palms and reeds the 13 nearest browser tests ran again and passed. |
 | 4 People | Done. 113 of 113 data tests and 73 of 73 browser tests on the graphics card passed. |
-| 5 Vehicles | Not started |
+| 5 Vehicles | Done. 124 of 124 data tests and 73 of 73 browser tests on the graphics card passed. Two traffic tests counted frames and failed on a fast, idle machine; they now wait for simulated time. |
 | 6 Ground and roads | Not started |
 | 7 Sky and atmosphere | Not started |
 | 8 Performance | Not started |

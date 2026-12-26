@@ -32,7 +32,7 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 | Ground | `src/world/ground/`: one painted patchwork for the land (`land.ts`), and one material for all level surfaces with its own pattern for soil and grass, turf, clay, sand, gravel, asphalt and paving (`groundShader.ts`). |
 | Light and sky | `src/world/light/`: five times of day with the sun where it stands over Chennai, shadows over the whole campus, light sent back by ground and walls, street lamps and lit rooms. `Sky.tsx` draws the worked-out sky, drifting clouds, stars and a faint line of far towers in one call (the towers are illustrative: the campus video shows some on the horizon, their number and places are invented). See [Light](#light). |
 | Walk mode | Original rounded student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. Walking starts in front of the selected building, otherwise near the viewed spot. A crown makes way while the line from the camera to the student runs through it. Benches, bins and trunks are solid; bushes, kerbs and grass are not. The boundary stops the walker at the wall and its gates. |
-| Driving | `src/world/life/`: original car, college bus, auto-rickshaw, motorbike and bicycle. The bus and auto follow the campus video; the name on the bus is painted by the app. Physics from `src/sim/vehicle.ts`, keyboard and touch input, chase camera that avoids walls, brake lamps and a headlight patch after dark. The brake stops and holds; reverse needs a new press. A vehicle stays where it is left, is solid to the walker and brakes rather than drive into a person. |
+| Driving | `src/world/life/` for the visitor, `src/world/vehicles/` for the shapes: car, college bus, auto-rickshaw, motorbike and bicycle. The bus and auto follow the campus video; the name on the bus is painted by the app. Physics from `src/sim/vehicle.ts`, springs from `src/sim/ride.ts`, keyboard and touch input, chase camera that avoids walls, indicators, brake lamps and headlamps. See [Vehicles](#vehicles). The brake stops and holds; reverse needs a new press. A vehicle stays where it is left, is solid to the walker and brakes rather than drive into a person. |
 | Parking, traffic and crowd | Eight college buses and two cars parked inside and eight student motorbikes outside the main gate, all drivable; one car and a convoy of three college buses driving by themselves (`src/sim/traffic.ts`); 82 students (`src/sim/crowd.ts`), two of them on a bench. All invented, within the owner's rule for vehicles inside the campus ([`DATA-PROVENANCE.md`](DATA-PROVENANCE.md)). Vehicles and people are drawn in full near the camera and simplified further off, within a triangle budget on low quality. A stuck traffic vehicle is only moved where nobody can see it. |
 | Camera | Orbit controls, fly-to the selected building, framing that stays clear of open panels. |
 | Diagnostics | `?debug` exposes camera, draw counts, mode, walk and drive status, and positions of vehicles, traffic and people with what that layer drew. |
@@ -96,12 +96,24 @@ Nobody is modelled after a real person: bodies, clothes and the one plain face a
 - **Footsteps** (`sim/gait.ts`): a foot is set down at a place on the ground and stays exactly there until it is lifted. Walking, jogging, running, turning on the spot, side steps and stopping are all made of such steps, so feet never slide. Length and rhythm of the steps follow from the speed and the size of the person.
 - **Posture** (`people/figure.ts`): hips, back, arms and head follow the feet. People shift their weight, look at whoever talks, talk with their hands, fold their arms, check the phone, sit on the ground or on a bench. Everything is reached gradually from what came before.
 - **Drawing** (`people/people.ts`, `peopleShader.ts`): one `BatchedMesh`; the joints of everybody travel to the graphics card in one small picture and the shader poses the bodies. `life/cast.ts` chooses the level of detail by how tall someone is on the screen and keeps all of them within a triangle budget (60,000, on phones 7,000).
-- **Riders** (`life/holds.ts`) sit in the vehicle's frame: hands turn with the bars, one foot goes down when a two-wheeler stands, pedals turn with the wheels.
+- **Riders** (`life/holds.ts`) sit in the vehicle's frame: hands turn with the bars about their raked axis, one foot goes down when a two-wheeler stands, pedals turn with the wheels.
 - **Shade:** soft patches under body and feet, and where no shadow map shows them (on phones, and far away) a patch in the shape of their shadow (`life/sunPatches.ts`).
 
 **Crowd** (`sim/crowd.ts`): walkers go in threes, twos and alone. Company walks side by side after a common point and waits for stragglers. People keep left, make way early for those who come towards them, walk round groups and parked vehicles, wait for a vehicle before they cross, and now and then stop to talk or to look at a phone. Speeds change gradually. The simulation runs in steps of 1/30 s and is interpolated for every picture. Whoever cannot make way in time is put right at once, which shows as a quick shuffle beside a passing bus.
 
 `ground/level.ts` gives the exact height of road, paving, turf or soil at any place, for feet and wheels alike.
+
+## Vehicles
+
+All shapes are our own and follow no make; sizes are estimates.
+
+- **Shapes:** `vehicles/hull.ts` describes a body by its outline seen from above at every height, and everything on the skin (sill, lamp, grille, door gap) is placed on it. `car.ts`, `bus.ts`, `rickshaw.ts` and `bikes.ts` build the five kinds, `wheels.ts` their wheels, `shell.ts` collects the triangles. Three levels of detail: about 3,100 to 6,700, 900 to 1,700 and 150 to 340 triangles.
+- **Drawing** (`vehicles/vehicles.ts`): one `BatchedMesh` for everything solid and one for panes one can look through. A kind is built when the first of it comes into view. How finely a vehicle is drawn depends on its size in the picture and on a triangle budget (90,000, on phones 12,000) that includes whoever sits in it.
+- **Surfaces** (`vehicles/vehicleShader.ts`): paint, chrome, rubber, cloth, lamps and glass. Paint colour, lamps that are on and a random number travel with each vehicle in one colour value.
+- **Springs** (`sim/ride.ts`): one for each wheel, on the level `ground/level.ts` gives at that spot. Speeding up, braking and bends push on the body; two-wheelers lean until they balance.
+- **Physics** (`sim/vehicle.ts`): pull is limited by grip at low speed and by power above, pedal and steering move at the speed of a foot and a hand, and the body turns about its rear axle.
+- **Traffic** (`sim/traffic.ts`): lanes are smoothed curves beside the road graph, one-way where the map says so. Speed follows from the bend ahead, from people, from what stands in the way and from the vehicle in front; `carPasses` checks the space the body sweeps through. Indicators start 24 m before a turn.
+- **Headlamps** (`light/beams.ts`): up to four beams, on phones one, that light whatever is ahead. They cast no shadows.
 
 ## Coordinates and layers
 
@@ -123,7 +135,7 @@ Full list: [`DATA-PROVENANCE.md`](DATA-PROVENANCE.md).
 ## Current limits
 
 - No terrain elevation and no interiors.
-- Traffic vehicles cannot be boarded, and cars show no driver behind their dark glass.
+- Traffic vehicles cannot be boarded, their doors do not open and nobody rides along.
 - Traffic has no timetable: the car roams and the convoy goes round and round.
 - The follow camera pulls in for walls, not for trees or portico roofs.
 - Frame rate on a physical phone has not been measured.

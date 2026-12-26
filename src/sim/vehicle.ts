@@ -1,6 +1,7 @@
 /**
- * Arcade-realistic vehicle physics. Pure and deterministic; type-only imports so
- * Node scripts and tests can load it directly. Heading: 0 faces -Z, positive turns east.
+ * Vehicle physics for driving about: an engine with limited power, tyres that share their hold between
+ * braking and turning, and a body that swings round its rear axle. Pure and deterministic; type-only
+ * imports so Node scripts and tests can load it directly. Heading: 0 faces -Z, positive turns east.
  */
 import type { CollisionWorld, LifeData, VehicleKind } from '../contracts'
 import type { Vec2 } from '../data/campus'
@@ -8,6 +9,12 @@ import type { Vec2 } from '../data/campus'
 export const SUBSTEP_S = 1 / 120
 /** Longest frame that is simulated in full; the rest is dropped (tab was hidden). */
 export const MAX_STEP_S = 0.25
+
+/** Share of the top speed up to which the engine pulls with full force; above it, power is the limit. */
+const FULL_PULL = 0.45
+/** Seconds in which a foot presses the accelerator, and the brake, all the way down. */
+const PRESS_S = 0.22
+const BRAKE_S = 0.08
 
 export interface VehicleSpec {
   lengthM: number
@@ -17,7 +24,9 @@ export interface VehicleSpec {
   /** metres per second */
   topSpeed: number
   reverseSpeed: number
-  /** metres per second squared */
+  /** how far the rear axle lies behind the middle of the vehicle */
+  rearM: number
+  /** metres per second squared; the engine pulls that hard up to `FULL_PULL` of the top speed */
   accel: number
   brake: number
   /** front wheel angle at a standstill, radians */
@@ -29,11 +38,11 @@ export interface VehicleSpec {
 }
 
 export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
-  car: { lengthM: 4.1, widthM: 1.75, heightM: 1.5, wheelbaseM: 2.55, topSpeed: 22, reverseSpeed: 6, accel: 4.5, brake: 9, maxSteer: 0.6, grip: 9, traction: 10 },
-  bicycle: { lengthM: 1.8, widthM: 0.6, heightM: 1.1, wheelbaseM: 1.1, topSpeed: 7, reverseSpeed: 1.2, accel: 1.8, brake: 5, maxSteer: 0.7, grip: 6, traction: 12 },
-  motorbike: { lengthM: 2, widthM: 0.75, heightM: 1.2, wheelbaseM: 1.35, topSpeed: 21, reverseSpeed: 1.5, accel: 6, brake: 9, maxSteer: 0.6, grip: 9, traction: 12 },
-  rickshaw: { lengthM: 2.7, widthM: 1.35, heightM: 1.75, wheelbaseM: 2, topSpeed: 13, reverseSpeed: 3.5, accel: 2.6, brake: 6, maxSteer: 0.65, grip: 5.5, traction: 9 },
-  bus: { lengthM: 10.5, widthM: 2.5, heightM: 3.2, wheelbaseM: 5.5, topSpeed: 15, reverseSpeed: 3.5, accel: 1.8, brake: 5.5, maxSteer: 0.65, grip: 4.5, traction: 9 },
+  car: { lengthM: 4.1, widthM: 1.75, heightM: 1.5, wheelbaseM: 2.55, rearM: 1.275, topSpeed: 22, reverseSpeed: 6, accel: 4.5, brake: 9, maxSteer: 0.6, grip: 9, traction: 10 },
+  bicycle: { lengthM: 1.8, widthM: 0.6, heightM: 1.1, wheelbaseM: 1.1, rearM: 0.55, topSpeed: 7, reverseSpeed: 1.2, accel: 1.8, brake: 5, maxSteer: 0.7, grip: 6, traction: 12 },
+  motorbike: { lengthM: 2, widthM: 0.75, heightM: 1.2, wheelbaseM: 1.34, rearM: 0.67, topSpeed: 21, reverseSpeed: 1.5, accel: 6, brake: 9, maxSteer: 0.6, grip: 9, traction: 12 },
+  rickshaw: { lengthM: 2.7, widthM: 1.35, heightM: 1.75, wheelbaseM: 1.9, rearM: 0.85, topSpeed: 13, reverseSpeed: 3.5, accel: 2.6, brake: 6, maxSteer: 0.65, grip: 5.5, traction: 9 },
+  bus: { lengthM: 10.5, widthM: 2.5, heightM: 3.2, wheelbaseM: 5.6, rearM: 2.35, topSpeed: 15, reverseSpeed: 3.5, accel: 1.8, brake: 5.5, maxSteer: 0.65, grip: 4.5, traction: 9 },
 }
 
 export interface VehiclePose {
@@ -52,6 +61,13 @@ export interface VehicleState extends VehicleBody {
   lateral: number
   /** current front wheel angle, right positive */
   steer: number
+  /** how far the accelerator (1) or the brake (-1) is pressed; follows the input with a foot's speed */
+  pedal: number
+  /** radians per second, right positive */
+  turning: number
+  /** m/s² forwards and to the right as felt by whoever sits inside, for the springs */
+  along: number
+  aside: number
   /** engine load 0..1, for sound */
   load: number
   /** unsimulated time carried to the next step */
@@ -64,7 +80,7 @@ export interface VehicleInput {
 }
 
 export function createVehicle(kind: VehicleKind, pose: VehiclePose): VehicleState {
-  return { kind, x: pose.x, z: pose.z, heading: pose.heading, speed: 0, lateral: 0, steer: 0, load: 0, carry: 0 }
+  return { kind, x: pose.x, z: pose.z, heading: pose.heading, speed: 0, lateral: 0, steer: 0, pedal: 0, turning: 0, along: 0, aside: 0, load: 0, carry: 0 }
 }
 
 /* ---- collision: oriented box against walls, boundary and circles ---- */
@@ -229,20 +245,30 @@ const approach = (value: number, target: number, step: number) =>
   value < target ? Math.min(target, value + step) : Math.max(target, value - step)
 
 function drive(state: VehicleState, spec: VehicleSpec, input: VehicleInput, dt: number): void {
-  const throttle = clamp(input.throttle, -1, 1)
+  const pressed = clamp(input.throttle, -1, 1)
+  // Lifting a foot is quick; pressing one down takes a moment.
+  if (pressed * state.pedal <= 0) state.pedal = 0
+  const slowing = pressed * state.speed < 0
+  state.pedal = Math.abs(pressed) < Math.abs(state.pedal) ? pressed : approach(state.pedal, pressed, dt / (slowing ? BRAKE_S : PRESS_S))
+  const throttle = state.pedal
   let speed = state.speed
+  /** share of the tyres' hold taken by braking */
+  let braked = 0
   state.load = 0
   if (input.handbrake) {
     speed = approach(speed, 0, spec.brake * 0.6 * dt)
   } else if (throttle > 0) {
     if (speed < -0.05) speed = approach(speed, 0, spec.brake * throttle * dt)
     else {
-      speed = Math.min(spec.topSpeed, speed + spec.accel * throttle * dt)
+      const pull = Math.min(1, (spec.topSpeed * FULL_PULL) / Math.max(speed, 0.01))
+      speed = Math.min(spec.topSpeed, speed + spec.accel * pull * throttle * dt)
       state.load = throttle * (0.35 + 0.65 * (speed / spec.topSpeed))
     }
   } else if (throttle < 0) {
-    if (speed > 0.05) speed = approach(speed, 0, spec.brake * -throttle * dt)
-    else {
+    if (speed > 0.05) {
+      speed = approach(speed, 0, spec.brake * -throttle * dt)
+      braked = -throttle
+    } else {
       speed = Math.max(-spec.reverseSpeed, speed + spec.accel * 0.6 * throttle * dt)
       state.load = -throttle * 0.5
     }
@@ -250,10 +276,13 @@ function drive(state: VehicleState, spec: VehicleSpec, input: VehicleInput, dt: 
     speed = approach(speed, 0, (0.5 + 0.015 * Math.abs(speed)) * dt)
   }
 
+  // Hands turn the wheel fast at first, then ease into the angle; at speed they turn it more slowly.
   const wanted = clamp(input.steer, -1, 1) * spec.maxSteer
-  state.steer = approach(state.steer, wanted, 3 * dt)
-  // Less lock at speed: never ask the tyres for more than they hold (the handbrake lets go).
-  const hold = Math.atan((spec.grip * spec.wheelbaseM) / Math.max(1, speed * speed))
+  const reach = (wanted - state.steer) * (1 - Math.exp(-dt * 9))
+  const most = (3.2 / (1 + Math.abs(speed) / 14)) * dt
+  state.steer += clamp(reach, -most, most)
+  // Never ask the tyres for more than they hold; braking takes some of it, the handbrake lets go.
+  const hold = Math.atan((spec.grip * Math.sqrt(1 - 0.7 * braked * braked) * spec.wheelbaseM) / Math.max(1, speed * speed))
   const limit = input.handbrake ? hold * 2.2 : hold
   const angle = clamp(state.steer, -limit, limit)
   const turn = (speed / spec.wheelbaseM) * Math.tan(angle) * dt
@@ -267,6 +296,7 @@ function drive(state: VehicleState, spec: VehicleSpec, input: VehicleInput, dt: 
   const traction = input.handbrake ? spec.traction * 0.12 : spec.traction
   state.speed = forward
   state.lateral = sideways * Math.exp(-traction * dt)
+  state.turning = turn / dt
 }
 
 function substep(state: VehicleState, spec: VehicleSpec, input: VehicleInput, world: CollisionWorld): void {
@@ -274,8 +304,10 @@ function substep(state: VehicleState, spec: VehicleSpec, input: VehicleInput, wo
   drive(state, spec, input, SUBSTEP_S)
   const fx = Math.sin(state.heading)
   const fz = -Math.cos(state.heading)
-  let vx = fx * state.speed - fz * state.lateral
-  let vz = fz * state.speed + fx * state.lateral
+  // The rear axle runs straight on; whatever lies ahead of it swings to the side.
+  const swing = state.turning * spec.rearM
+  let vx = fx * state.speed - fz * (state.lateral + swing)
+  let vz = fz * state.speed + fx * (state.lateral + swing)
   const movedX = x + vx * SUBSTEP_S
   const movedZ = z + vz * SUBSTEP_S
 
@@ -303,7 +335,7 @@ function substep(state: VehicleState, spec: VehicleSpec, input: VehicleInput, wo
             const ahead = Math.sin(h)
             const aheadZ = -Math.cos(h)
             state.speed = (vx * ahead + vz * aheadZ) * 0.995
-            state.lateral = (-vx * aheadZ + vz * ahead) * 0.995
+            state.lateral = (-vx * aheadZ + vz * ahead - swing) * 0.995
           }
         }
         return
@@ -328,7 +360,11 @@ function substep(state: VehicleState, spec: VehicleSpec, input: VehicleInput, wo
   state.heading = heading
   state.speed = 0
   state.lateral = 0
+  state.turning = 0
 }
+
+/** The most that is felt when something is hit, m/s². */
+const MOST_JOLT = 14
 
 /**
  * Advances the vehicle by dt seconds in fixed sub-steps, so the result does not
@@ -338,8 +374,12 @@ function substep(state: VehicleState, spec: VehicleSpec, input: VehicleInput, wo
 export function stepVehicle(state: VehicleState, input: VehicleInput, dt: number, world: CollisionWorld): VehicleState {
   const spec = VEHICLE_SPECS[state.kind]
   state.carry += clamp(dt, 0, MAX_STEP_S)
+  const felt = 1 - Math.exp(-SUBSTEP_S / 0.05)
   while (state.carry >= SUBSTEP_S - 1e-9) {
+    const before = state.speed
     substep(state, spec, input, world)
+    state.along += (clamp((state.speed - before) / SUBSTEP_S, -MOST_JOLT, MOST_JOLT) - state.along) * felt
+    state.aside += (clamp(state.speed * state.turning, -MOST_JOLT, MOST_JOLT) - state.aside) * felt
     state.carry -= SUBSTEP_S
   }
   return state
@@ -359,8 +399,8 @@ export function vehicleCircles(body: VehiclePose & { kind: VehicleKind }): { x: 
 /* ---- spawning and getting out ---- */
 
 /**
- * The closest pose on a vehicle road, in the left-hand lane (India). `fits` can reject
- * places where the vehicle would not stand clear; returns null if none passes.
+ * The closest pose on a vehicle road, in the left-hand lane (India) and never against a one-way
+ * road. `fits` can reject places where the vehicle would not stand clear; returns null if none passes.
  */
 export function nearestRoadPose(
   life: LifeData,
@@ -382,7 +422,7 @@ export function nearestRoadPose(
       const nearest = clamp((point[0] - ax) * dx + (point[1] - az) * dz, 0, length)
       // Also offer places every 6 m, for when the nearest one is taken.
       for (let s = nearest % 6; s <= length; s += 6) {
-        const side = (point[0] - ax) * dz - (point[1] - az) * dx >= 0 ? 1 : -1
+        const side = edge.oneway || (point[0] - ax) * dz - (point[1] - az) * dx >= 0 ? 1 : -1
         const x = ax + dx * s + side * dz * offset
         const z = az + dz * s - side * dx * offset
         candidates.push({ x, z, heading: Math.atan2(side * dx, -side * dz), distance: Math.hypot(point[0] - x, point[1] - z) })

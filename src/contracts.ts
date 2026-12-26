@@ -81,6 +81,8 @@ export interface RoadEdge {
   widthM: number
   use: 'vehicle' | 'foot'
   area: 'campus' | 'outside'
+  /** set where the map has a one-way road, driven from `a` to `b` */
+  oneway?: true
 }
 export interface LifeData {
   nodes: RoadNode[]

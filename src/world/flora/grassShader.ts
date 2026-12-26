@@ -74,7 +74,7 @@ const VERTEX_SHAPE = /* glsl */ `
     // Standing up they catch more light than the ground on average, whose gaps are dark. Short ones melt into it.
     vec3 tone = mix(vec3(0.8), vec3(1.75, 1.7, 1.4), up) * (0.75 + 0.5 * habit.w);
     vec3 color = seen.rgb * seen.rgb * mix(vec3(1.0), tone, smoothstep(0.0, 0.03, grows));
-    vec3 light = softLight(facing, around) + lampsAt(stand, facing);
+    vec3 light = softLight(facing, around) + lampsAt(stand, facing) + beamsAt(stand, facing);
     vLit = color * RECIPROCAL_PI * (light + sunLight * open * (max(dot(facing, sunWay), 0.0) + vec3(1.3, 1.2, 0.4) * glow * 0.45));
   }
 }`

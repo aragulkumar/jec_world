@@ -55,16 +55,17 @@ function buildGraph(campus, surroundings, marks, obstacles) {
 
   let segments = []
   const ends = new Set()
-  const addLine = (line, kind, area) => {
+  /** `oneway` roads are driven from their first point to their last. */
+  const addLine = (line, kind, area, oneway = false) => {
     const use = kind === 'footway' ? 'foot' : 'vehicle'
     const widthM = (area === 'campus' ? CAMPUS_WIDTH : OUTSIDE_WIDTH)[kind]
     const ids = line.map(vertex)
     ends.add(ids[0]).add(ids.at(-1))
     for (let i = 1; i < ids.length; i += 1) {
-      if (ids[i] !== ids[i - 1]) segments.push({ a: ids[i - 1], b: ids[i], use, widthM, area })
+      if (ids[i] !== ids[i - 1]) segments.push({ a: ids[i - 1], b: ids[i], use, widthM, area, oneway })
     }
   }
-  for (const road of campus.roads) if (!replaced.has(road.id)) addLine(road.points, road.kind, 'campus')
+  for (const road of campus.roads) if (!replaced.has(road.id)) addLine(road.points, road.kind, 'campus', road.oneway === 'yes')
   for (const walk of marks.life.walks) addLine(walk, 'footway', 'campus')
   for (const road of surroundings.roads) {
     let run = []
@@ -133,8 +134,9 @@ function buildGraph(campus, surroundings, marks, obstacles) {
     segments.forEach((segment, index) => {
       for (const id of [segment.a, segment.b]) at.set(id, [...(at.get(id) ?? []), index])
     })
-    const same = (x, y) => x.use === y.use && x.area === y.area && x.widthM === y.widthM
-    const junction = (id) => at.get(id).length !== 2 || !same(segments[at.get(id)[0]], segments[at.get(id)[1]])
+    // One-way pieces only join up where the second goes on from the first.
+    const same = (x, y, id) => x.use === y.use && x.area === y.area && x.widthM === y.widthM && x.oneway === y.oneway && (!x.oneway || (x.b === id) !== (y.b === id))
+    const junction = (id) => at.get(id).length !== 2 || !same(segments[at.get(id)[0]], segments[at.get(id)[1]], id)
     const used = new Set()
     const edges = []
     const walk = (start, first) => {
@@ -148,9 +150,10 @@ function buildGraph(campus, surroundings, marks, obstacles) {
         if (from === start || junction(from)) break
         index = at.get(from).find((other) => !used.has(other))
       }
+      const { use, area, widthM, oneway, a } = segments[first]
+      if (oneway && a !== start) ids.reverse()
       const lengthM = ids.slice(1).reduce((sum, id, i) => sum + dist(points[ids[i]], points[id]), 0)
-      const { use, area, widthM } = segments[first]
-      edges.push({ a: start, b: ids.at(-1), ids, lengthM, widthM, use, area })
+      edges.push({ a: ids[0], b: ids.at(-1), ids, lengthM, widthM, use, area, oneway })
     }
     for (const [id, list] of at) if (junction(id)) for (const index of list) if (!used.has(index)) walk(id, index)
     segments.forEach((segment, index) => used.has(index) || walk(segment.a, index))
@@ -191,7 +194,8 @@ function buildGraph(campus, surroundings, marks, obstacles) {
     const b = node(edge.b)
     nodes[a].edges.push(index)
     if (b !== a) nodes[b].edges.push(index)
-    return { a, b, points: edge.ids.map((id) => points[id]), lengthM: round(edge.lengthM), widthM: edge.widthM, use: edge.use, area: edge.area }
+    const { widthM, use, area, oneway } = edge
+    return { a, b, points: edge.ids.map((id) => points[id]), lengthM: round(edge.lengthM), widthM, use, area, ...(oneway && { oneway }) }
   })
   return { nodes, edges: out }
 }

@@ -234,3 +234,99 @@ test('the one moving car goes all round the campus and is never held up for good
     assert.ok(squares.size > 15, `seed ${seed} only saw ${squares.size} squares of 50 m`)
   }
 })
+
+const marks = read('data/landmarks.json')
+const structure = (id) => {
+  const { x, z } = marks.structures.find((item) => item.id === id)
+  return [x, z]
+}
+const asOnCampus = (seed) =>
+  createTraffic(life, { seed, kinds: ['car'], convoy: { count: 3, from: structure('main-gate'), via: structure('globe-obelisk') } })
+const between = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+
+test('drivers brake and pull away gently, and the wheels never slide sideways', () => {
+  const traffic = asOnCampus(3)
+  let hard = 0
+  let samples = 0
+  for (let step = 0; step < 240 * 30; step += 1) {
+    const before = traffic.vehicles.map(({ x, z, heading, along }) => ({ x, z, heading, along }))
+    traffic.step(1 / 30)
+    traffic.vehicles.forEach((v, i) => {
+      const was = before[i]
+      if (Math.hypot(v.x - was.x, v.z - was.z) > 2) return
+      samples += 1
+      if (v.along < -3.5 || v.along > 2.6 || Math.abs(v.along - was.along) > 1) hard += 1
+      const { rearM } = VEHICLE_SPECS[v.kind]
+      const rear = (p) => [p.x - Math.sin(p.heading) * rearM, p.z + Math.cos(p.heading) * rearM]
+      const [a, b] = [rear(was), rear(v)]
+      const middle = was.heading + between(was.heading, v.heading) / 2
+      const aside = Math.abs((b[0] - a[0]) * Math.cos(middle) + (b[1] - a[1]) * Math.sin(middle))
+      assert.ok(aside < 0.004, `${v.id} slid ${aside} m aside`)
+      assert.ok(Math.abs(between(was.heading, v.heading)) * 30 < 0.9, `${v.id} whipped round`)
+    })
+  }
+  assert.ok(hard / samples < 0.002, `${hard} of ${samples}`)
+})
+
+test('indicators show the side before a turn begins, and go out after it', () => {
+  const traffic = asOnCampus(5)
+  const past = traffic.vehicles.map(() => [])
+  let turns = 0
+  let lit = 0
+  for (let step = 0; step < 300 * 30; step += 1) {
+    traffic.step(1 / 30)
+    traffic.vehicles.forEach((v, i) => {
+      past[i].push({ heading: v.heading, signal: v.signal, x: v.x, z: v.z })
+      if (v.signal) lit += 1
+      const then = past[i][past[i].length - 1 - 90]
+      if (!then || step % 90) return
+      const turned = between(then.heading, v.heading)
+      if (Math.abs(turned) < 1 || Math.hypot(v.x - then.x, v.z - then.z) > 40) return
+      turns += 1
+      assert.equal(then.signal || past[i][past[i].length - 60].signal, Math.sign(turned), `${v.id} at ${v.x.toFixed(0)}, ${v.z.toFixed(0)}`)
+    })
+  }
+  assert.ok(turns > 10, `${turns}`)
+  assert.ok(lit < 300 * 30 * traffic.vehicles.length * 0.5, 'indicators on for most of the time')
+})
+
+test('nobody drives against a one-way road', () => {
+  const oneway = life.edges.filter((edge) => edge.oneway && edge.lengthM > 50)
+  const traffic = asOnCampus(2)
+  let along = 0
+  for (let step = 0; step < 300 * 30; step += 1) {
+    traffic.step(1 / 30)
+    if (step % 10) continue
+    for (const v of traffic.vehicles) {
+      for (const edge of oneway) {
+        edge.points.slice(1).forEach((b, i) => {
+          const a = edge.points[i]
+          const long = Math.hypot(b[0] - a[0], b[1] - a[1])
+          if (long < 20 || segmentDistance([v.x, v.z], a, b) > 1.3) return
+          // Away from the junctions at both ends.
+          const at = ((v.x - a[0]) * (b[0] - a[0]) + (v.z - a[1]) * (b[1] - a[1])) / long
+          if (at < 9 || at > long - 9) return
+          along += 1
+          assert.ok(Math.cos(between(Math.atan2(b[0] - a[0], a[1] - b[1]), v.heading)) > 0.9, `${v.id} at ${v.x.toFixed(0)}, ${v.z.toFixed(0)}`)
+        })
+      }
+    }
+  }
+  assert.ok(along > 100, `${along}`)
+})
+
+test('drivers slow down for someone who stands beside the lane, without stopping', () => {
+  const traffic = createTraffic(straight, { seed: 4, kinds: ['car'] })
+  const car = traffic.vehicles[0]
+  for (let i = 0; i < 60; i += 1) traffic.step(1 / 30)
+  const ahead = Math.cos(car.heading) > 0 ? -1 : 1
+  const people = [{ x: car.x + 1.75, z: car.z + ahead * 40 }]
+  let passing = Infinity
+  for (let i = 0; i < 15 * 30; i += 1) {
+    traffic.step(1 / 30, { people })
+    if (Math.abs(car.z - people[0].z) < 2) passing = Math.min(passing, car.speed)
+    assert.ok(car.speed > 0 || i < 5)
+  }
+  assert.ok(passing < 3.6 && passing > 2, `${passing}`)
+  assert.ok(car.speed > 5)
+})

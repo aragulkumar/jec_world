@@ -13,6 +13,12 @@ test.use({ viewport: { width: 960, height: 600 } })
 
 const life = async (page: Page) => (await snapshot(page)).life!
 
+/** Resolves once traffic and people have moved for this long in their own time, however fast the machine draws. */
+async function moving(page: Page, seconds: number) {
+  const until = (await life(page)).seconds + seconds
+  await page.waitForFunction((end) => window.__JEC_WORLD__!.snapshot().life!.seconds >= end, until)
+}
+
 async function openLow(page: Page) {
   await openCampus(page)
   const detail = page.getByTestId('toggle-quality')
@@ -40,7 +46,7 @@ async function aheadOfTraffic(page: Page, tried: string[], metres: number): Prom
   const times = (id: string) => tried.filter((other) => other === id).length
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const first = (await life(page)).traffic
-    await frames(page, 4)
+    await moving(page, 0.25)
     const found: { id: string; kind: string; point: Point }[] = []
     for (const [index, now] of (await life(page)).traffic.entries()) {
       const dx = now.position[0] - first[index].position[0]
@@ -75,14 +81,16 @@ function clearance([x, z]: Point, [vx, vz]: number[], [fx, fz]: Point, kind: str
  * Watches the traffic until a vehicle stands close in front of the player, whose body is `points()`.
  * `closest` is the smallest clearance seen, negative once a vehicle is over one of them.
  */
-async function waitForStop(page: Page, points: () => Promise<Point[]>, tries = 60) {
+async function waitForStop(page: Page, points: () => Promise<Point[]>, seconds = 24) {
   let previous = (await life(page)).traffic
   /** which way each vehicle faces, known once it has been seen moving */
   const facing = new Map<string, Point>()
   let closest = Infinity
-  for (let i = 0; i < tries; i += 1) {
-    await frames(page, 3)
-    const now = (await life(page)).traffic
+  const until = (await life(page)).seconds + seconds
+  for (let time = 0; time < until; ) {
+    await moving(page, 0.12)
+    const { traffic: now, seconds: at } = await life(page)
+    time = at
     const body = await points()
     for (const [index, vehicle] of now.entries()) {
       const dx = vehicle.position[0] - previous[index].position[0]
@@ -116,7 +124,7 @@ test('traffic and people move, and stay out of buildings and on the campus', asy
   const walked = first.people.map(() => 0)
   let previous = first
   for (let i = 0; i < 40; i += 1) {
-    await frames(page, 6)
+    await moving(page, 0.15)
     const now = await life(page)
     for (const [index, { id, position }] of now.traffic.entries()) {
       expect(inBuilding(position), `${id} in a building at ${position}`).toBe(false)

@@ -73,7 +73,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
           onNear={drive?.onNear}
         />
       )}
-      {driving && <Driver drive={drive} store={life} buildings={structures} lighting={lighting} from={startPoint} />}
+      {driving && <Driver drive={drive} store={life} buildings={structures} from={startPoint} />}
       {/* May hold the camera in place of its owners; all below look at where it is then. */}
       <DebugBridge />
       <Life store={life} lighting={lighting} quality={quality} mode={mode} />

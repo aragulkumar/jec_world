@@ -8,27 +8,18 @@ import { Cast } from './cast'
 import { FRAME_ORDER } from './frameOrder'
 import type { FleetVehicle, LifeStore } from './store'
 import { SunPatches } from './sunPatches'
-import { VehicleRenderer } from './VehicleRenderer'
+import { Vehicles } from '../vehicles/vehicles'
 
-const DETAIL_M: Record<Quality, number> = { high: 220, low: 90 }
-/** Triangles the vehicles may use, with whoever sits in them; cast.ts has the budget of those on foot. */
-const VEHICLE_BUDGET: Record<Quality, number> = { high: 90_000, low: 12_000 }
 /** In overview, movement is only worth drawing from this close, and then at an easy pace. */
 const CLOSE_VIEW_M = 260
 const IDLE_FRAME_MS = 80
 
 /** Draw calls and triangles of vehicles, people and their shade. */
-function drawn(roots: THREE.Object3D[], { mesh: people, triangles }: Cast['people']) {
-  const total = people.visible ? { calls: 1, triangles } : { calls: 0, triangles: 0 }
-  for (const root of roots) {
-    root.traverse((object) => {
-      const mesh = object as THREE.InstancedMesh
-      if (!mesh.isInstancedMesh || !mesh.visible || mesh.count === 0) return
-      total.calls += 1
-      total.triangles += ((mesh.geometry.index ?? mesh.geometry.getAttribute('position')).count / 3) * mesh.count
-    })
+function drawn(vehicles: Vehicles, { mesh }: SunPatches, { people }: Cast) {
+  return {
+    calls: vehicles.drawn.calls + (people.mesh.visible ? 1 : 0) + (mesh.visible ? 1 : 0),
+    triangles: vehicles.drawn.triangles + (people.mesh.visible ? people.triangles : 0) + mesh.count * 2,
   }
-  return total
 }
 
 interface LifeProps {
@@ -40,14 +31,14 @@ interface LifeProps {
 
 export function Life({ store, lighting, quality, mode }: LifeProps) {
   const invalidate = useThree((state) => state.invalidate)
-  const vehicles = useMemo(() => new VehicleRenderer(80), [])
+  const vehicles = useMemo(() => new Vehicles(), [])
   useEffect(() => () => vehicles.dispose(), [vehicles])
   const cast = useMemo(() => new Cast(), [])
   useEffect(() => () => cast.dispose(), [cast])
   const sunPatches = useMemo(() => new SunPatches(200), [])
   useEffect(() => () => sunPatches.dispose(), [sunPatches])
   const view = useMemo(() => ({ frustum: new THREE.Frustum(), matrix: new THREE.Matrix4(), sphere: new THREE.Sphere() }), [])
-  const clock = useRef({ last: 0, timer: 0 })
+  const clock = useRef({ last: 0, timer: 0, ran: 0 })
   useEffect(() => invalidate(), [invalidate, lighting, mode, quality])
 
   // A hidden tab stops asking for frames, so ask again when it comes back.
@@ -68,7 +59,8 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
       vehicles: store.fleet.map(({ id, kind, x, z }) => ({ id, kind, position: [x, z] })),
       traffic: (store.quiet ? [] : store.traffic).map(({ id, kind, x, z }) => ({ id, kind, position: [x, z] })),
       people: (store.quiet ? [] : store.people).map(({ x, z }) => [x, z]),
-      drawn: drawn([vehicles.group, sunPatches.mesh], cast.people),
+      seconds: clock.current.ran,
+      drawn: drawn(vehicles, sunPatches, cast),
     })
     runtimeState.quiet = (quiet) => {
       store.quiet = quiet
@@ -89,7 +81,10 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
       (mode !== 'orbit' || camera.position.distanceTo(runtimeState.target) < CLOSE_VIEW_M) &&
       !document.hidden &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (animate) store.step(dt)
+    if (animate) {
+      store.step(dt)
+      clock.current.ran += dt
+    }
 
     view.frustum.setFromProjectionMatrix(view.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     const inView = (x: number, z: number, radius: number) => {
@@ -113,15 +108,16 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
     })
     const traffic = new Set<FleetVehicle>(store.quiet ? [] : store.traffic)
     vehicles.update([...store.fleet, ...traffic], {
-      viewer: camera.position,
-      detailM: DETAIL_M[quality],
+      camera: camera as THREE.PerspectiveCamera,
+      heightPx: size.height,
+      quality,
       dark: lighting === 'dusk' || lighting === 'night',
+      now: now / 1000,
       dt,
       cast,
       sunPatches,
       ridden: (vehicle) => vehicle === store.driving || traffic.has(vehicle),
       inView,
-      budget: VEHICLE_BUDGET[quality],
       lead: store.driving,
     })
     const settled = !store.player || cast.student(store.player)

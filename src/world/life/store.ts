@@ -8,7 +8,7 @@ import { life } from '../../data/life'
 import { landmarks, landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { createCrowd, type CrowdPerson, type Seat } from '../../sim/crowd'
-import { createTraffic } from '../../sim/traffic'
+import { createTraffic, type TrafficVehicle } from '../../sim/traffic'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
 import { facadeFor } from '../facade'
 import type { Wall } from '../walkCamera'
@@ -32,12 +32,20 @@ export interface FleetVehicle extends VehicleBody {
   /** front wheel angle, right positive */
   steer: number
   braking: boolean
+  /** indicators: -1 left, 1 right */
+  signal: -1 | 0 | 1
+  /** m/s² forwards and to the right, for the springs */
+  along: number
+  aside: number
 }
 
+/** What a vehicle that stands still has in common with every other. */
+export const STANDING = { speed: 0, steer: 0, braking: false, signal: 0, along: 0, aside: 0 } as const
+
 export const PAINTS: Record<VehicleKind, string[]> = {
-  car: ['#c8352e', '#2e6fb5', '#e8e6df', '#8f969c', '#2f8f78', '#e09a1f'],
-  bicycle: ['#1f6fae', '#b3372f', '#33805a'],
-  motorbike: ['#b3261e', '#1f1f24', '#1d4f91', '#6b6f75'],
+  car: ['#a52a26', '#2a4a73', '#e3e1d9', '#92979b', '#3b474e', '#8c5a2b'],
+  bicycle: ['#23577f', '#8f2f29', '#2f6a4c'],
+  motorbike: ['#9c231d', '#1c1c20', '#1f4678', '#6b6f75'],
   rickshaw: ['#f4aa12'],
   bus: ['#f7a816'],
 }
@@ -47,22 +55,18 @@ const TRAFFIC: VehicleKind[] = ['car']
 /** College buses that come in from the gate one behind the other (invented). */
 const CONVOY_BUSES = 3
 
-const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value))
-
-/** Copies a simulated vehicle onto the one that is drawn, adding what only shows. */
-function follow(shown: FleetVehicle, body: VehicleBody, dt: number) {
-  const spec = VEHICLE_SPECS[body.kind]
-  const turned = Math.atan2(Math.sin(body.heading - shown.heading), Math.cos(body.heading - shown.heading))
-  // A stuck vehicle is sometimes moved elsewhere; that is not steering.
-  const moved = Math.hypot(body.x - shown.x, body.z - shown.z) > 5
-  if (dt > 0) {
-    shown.steer = moved || body.speed < 0.5 ? 0 : clamp(Math.atan(((turned / dt) * spec.wheelbaseM) / body.speed), spec.maxSteer)
-    shown.braking = body.speed < 0.2 || body.speed < shown.speed - 0.4 * dt
-  }
-  shown.x = body.x
-  shown.z = body.z
-  shown.heading = body.heading
+/** Copies a simulated vehicle onto the one that is drawn, `share` of the way from its last place to the present one. */
+function follow(shown: FleetVehicle, body: TrafficVehicle, share: number) {
+  const { last } = body
+  shown.x = last.x + (body.x - last.x) * share
+  shown.z = last.z + (body.z - last.z) * share
+  shown.heading = last.heading + Math.atan2(Math.sin(body.heading - last.heading), Math.cos(body.heading - last.heading)) * share
   shown.speed = body.speed
+  shown.steer = body.steer
+  shown.braking = body.braking
+  shown.signal = body.signal
+  shown.along = body.along
+  shown.aside = body.aside
 }
 
 /** Static obstacles: walls, landmarks, trunks, posts, furniture. */
@@ -140,9 +144,7 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
     x: spot.x,
     z: spot.z,
     heading: spot.heading,
-    speed: 0,
-    steer: 0,
-    braking: false,
+    ...STANDING,
   }))
   const world: CollisionWorld = { boundary: base.boundary, polygons: base.polygons, circles: base.circles.slice() }
   // Vehicles move, so the crowd learns of them as it goes and is only walled in by what stands still.
@@ -152,13 +154,17 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
     seed: 11,
     kinds: TRAFFIC,
     convoy: gate && { count: CONVOY_BUSES, from: [gate.x, gate.z], via: obelisk && [obelisk.x, obelisk.z] },
+    clear: (x, z, radius) => !base.circles.some((post) => Math.hypot(post.x - x, post.z - z) < post.r + radius),
     canRelocate: (from, to) => !store.onScreen(from.x, from.z) && !store.onScreen(to.x, to.z),
   })
-  const traffic: FleetVehicle[] = sim.vehicles.map((body, index) => ({
-    ...body,
-    colour: PAINTS[body.kind][(index + 1) % PAINTS[body.kind].length],
-    steer: 0,
-    braking: false,
+  const traffic: FleetVehicle[] = sim.vehicles.map(({ id, kind, x, z, heading }, index) => ({
+    id,
+    kind,
+    colour: PAINTS[kind][(index + 1) % PAINTS[kind].length],
+    x,
+    z,
+    heading,
+    ...STANDING,
   }))
 
   const store: LifeStore = {
@@ -196,7 +202,7 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
       // Traffic heeds the player's vehicle, any vehicle left on a road, and people.
       const onRoad = fleet.filter((vehicle) => vehicle === store.driving || groundLevel(vehicle.x, vehicle.z) >= ROAD_Y)
       sim.step(dt, { player, vehicles: onRoad, people: crowd.people })
-      sim.vehicles.forEach((body, index) => follow(traffic[index], body, dt))
+      sim.vehicles.forEach((body, index) => follow(traffic[index], body, sim.share))
       crowd.step(dt, { player, vehicles: [...fleet, ...traffic] })
     },
     personAhead(body) {
@@ -235,10 +241,10 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
         nearestRoadPose(life, point) ?? { x: point[0], z: point[1], heading: 0 }
       let vehicle = store.find(id)
       if (!vehicle) {
-        vehicle = { id, kind, colour: PAINTS[kind][0], speed: 0, steer: 0, braking: false, ...pose }
+        vehicle = { id, kind, colour: PAINTS[kind][0], ...STANDING, ...pose }
         fleet.push(vehicle)
       }
-      Object.assign(vehicle, pose, { speed: 0, steer: 0 })
+      Object.assign(vehicle, pose, STANDING)
       return vehicle
     },
     near([x, z]) {
