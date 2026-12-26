@@ -90,7 +90,8 @@ vec3 facadeTint(float pick) { return pick < 0.72 ? mix(vec3(0.8, 0.93, 1.0), vec
 /** What a flat pane mirrors: the sky above whatever stands around, its outline ragged like tree tops. */
 vec3 facadeMirror(vec3 dir) {
   float turn = atan(dir.z, dir.x);
-  float ragged = 0.16 * macroAt(vec2(turn * 0.9, 0.31)).y + 0.05 * macroAt(vec2(turn * 4.0, 0.77)).x;
+  // Seen from so near that the finest level is right; only some pixels get here, so none can be found from its neighbours.
+  float ragged = 0.16 * textureLod(surfaceMaps, vec3(turn * 0.9, 0.31, 0.0), 0.0).y + 0.05 * textureLod(surfaceMaps, vec3(turn * 4.0, 0.77, 0.0), 0.0).x;
   vec4 toward = quarters(dir) / max(dot(dir.xz, dir.xz), 0.0001);
   float line = 0.03 + ragged * 0.7 + 0.85 * dot(toward, around.rim);
   // Mostly trees and the shaded sides of other buildings, and the ground in front of them.
@@ -357,11 +358,10 @@ if (facadeName > 0) {
 
   float joint = facadeOpening.extra.y;
   if (joint > 0.0) {
-    float pixel = max(fwidth(vPlace.y), 0.0002);
-    float line = facadeShare(vPlace.y, joint, 0.0, 0.012, pixel);
+    float line = facadeShare(vPlace.y, joint, 0.0, 0.012, wallFoot.y);
     diffuseColor.rgb *= 1.0 - 0.6 * line;
     float off = (fract(vPlace.y / joint + 0.5) - 0.5) * joint;
-    wallSlope.y += sign(off) * edgeRound(abs(off) - 0.012, 0.014, pixel) * 0.8;
+    wallSlope.y += sign(off) * edgeRound(abs(off) - 0.012, 0.014, wallFoot.y) * 0.8;
     // Metal panels: each reflects a little differently and is smoother than plaster.
     wallGloss += 0.35;
     diffuseColor.rgb *= 0.97 + 0.06 * hash21(vec2(floor(vPlace.y / joint + 0.5), 4.0));

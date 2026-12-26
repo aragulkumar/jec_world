@@ -1,0 +1,370 @@
+{
+  "set": "regression",
+  "before": "#9",
+  "after": "this PR",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "01-aerial.jpg",
+      "title": "High-altitude aerial view",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.29,
+      "changedPixelsPercent": 0.6,
+      "specks": [
+        250,
+        249
+      ],
+      "calls": [
+        50,
+        48
+      ],
+      "triangles": [
+        136937,
+        138939
+      ]
+    },
+    {
+      "file": "02-campus.jpg",
+      "title": "Medium-distance campus overview",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.13,
+      "changedPixelsPercent": 0.1,
+      "specks": [
+        196,
+        197
+      ],
+      "calls": [
+        45,
+        43
+      ],
+      "triangles": [
+        136894,
+        138896
+      ]
+    },
+    {
+      "file": "03-street.jpg",
+      "title": "Street-level walking perspective",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.02,
+      "changedPixelsPercent": 0,
+      "specks": [
+        42,
+        42
+      ],
+      "calls": [
+        71,
+        69
+      ],
+      "triangles": [
+        411989,
+        416115
+      ]
+    },
+    {
+      "file": "04-facade.jpg",
+      "title": "Close-up building facade",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.06,
+      "changedPixelsPercent": 0,
+      "specks": [
+        43,
+        43
+      ],
+      "calls": [
+        41,
+        39
+      ],
+      "triangles": [
+        173512,
+        175730
+      ]
+    },
+    {
+      "file": "05-entrance.jpg",
+      "title": "Building entrance",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.07,
+      "changedPixelsPercent": 0.1,
+      "specks": [
+        9,
+        8
+      ],
+      "calls": [
+        44,
+        42
+      ],
+      "triangles": [
+        227750,
+        229968
+      ]
+    },
+    {
+      "file": "06-road.jpg",
+      "title": "Road and vehicle interaction",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.06,
+      "changedPixelsPercent": 0.1,
+      "specks": [
+        28,
+        34
+      ],
+      "calls": [
+        67,
+        65
+      ],
+      "triangles": [
+        394667,
+        398793
+      ]
+    },
+    {
+      "file": "07-vegetation.jpg",
+      "title": "Vegetation close-up",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.07,
+      "changedPixelsPercent": 0.3,
+      "specks": [
+        298,
+        297
+      ],
+      "calls": [
+        44,
+        43
+      ],
+      "triangles": [
+        399208,
+        403408
+      ]
+    },
+    {
+      "file": "08-golden-hour.jpg",
+      "title": "Golden-hour lighting",
+      "conditions": "desktop, golden, high",
+      "changePercent": 0.03,
+      "changedPixelsPercent": 0,
+      "specks": [
+        29,
+        30
+      ],
+      "calls": [
+        51,
+        49
+      ],
+      "triangles": [
+        200781,
+        202999
+      ]
+    },
+    {
+      "file": "09-night.jpg",
+      "title": "Night lighting",
+      "conditions": "desktop, night, high",
+      "changePercent": 0.01,
+      "changedPixelsPercent": 0,
+      "specks": [
+        4,
+        4
+      ],
+      "calls": [
+        48,
+        46
+      ],
+      "triangles": [
+        238386,
+        240172
+      ]
+    },
+    {
+      "file": "10-phone.jpg",
+      "title": "Mobile viewport",
+      "conditions": "phone, day, low",
+      "changePercent": 0.06,
+      "changedPixelsPercent": 0,
+      "specks": [
+        21,
+        22
+      ],
+      "calls": [
+        56,
+        55
+      ],
+      "triangles": [
+        153706,
+        155366
+      ]
+    },
+    {
+      "file": "11-avenue.jpg",
+      "title": "Avenue",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.06,
+      "changedPixelsPercent": 0.2,
+      "specks": [
+        57,
+        57
+      ],
+      "calls": [
+        45,
+        44
+      ],
+      "triangles": [
+        363148,
+        367348
+      ]
+    },
+    {
+      "file": "12-gate.jpg",
+      "title": "Gate",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.03,
+      "changedPixelsPercent": 0,
+      "specks": [
+        174,
+        174
+      ],
+      "calls": [
+        57,
+        55
+      ],
+      "triangles": [
+        195967,
+        198185
+      ]
+    },
+    {
+      "file": "13-sports.jpg",
+      "title": "Sports ground",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.08,
+      "changedPixelsPercent": 0.4,
+      "specks": [
+        21,
+        23
+      ],
+      "calls": [
+        61,
+        59
+      ],
+      "triangles": [
+        250532,
+        254658
+      ]
+    },
+    {
+      "file": "14-dusk.jpg",
+      "title": "Low sun",
+      "conditions": "desktop, dusk, high",
+      "changePercent": 0.03,
+      "changedPixelsPercent": 0,
+      "specks": [
+        15,
+        15
+      ],
+      "calls": [
+        75,
+        73
+      ],
+      "triangles": [
+        347757,
+        351883
+      ]
+    },
+    {
+      "file": "15-lake.jpg",
+      "title": "Water",
+      "conditions": "desktop, day, high",
+      "changePercent": 0,
+      "changedPixelsPercent": 0,
+      "specks": [
+        7,
+        7
+      ],
+      "calls": [
+        34,
+        34
+      ],
+      "triangles": [
+        257076,
+        257508
+      ]
+    },
+    {
+      "file": "16-group.jpg",
+      "title": "People",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.04,
+      "changedPixelsPercent": 0,
+      "specks": [
+        32,
+        32
+      ],
+      "calls": [
+        40,
+        39
+      ],
+      "triangles": [
+        266472,
+        268764
+      ]
+    },
+    {
+      "file": "17-buses.jpg",
+      "title": "Vehicles",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.02,
+      "changedPixelsPercent": 0,
+      "specks": [
+        20,
+        20
+      ],
+      "calls": [
+        66,
+        64
+      ],
+      "triangles": [
+        372227,
+        376353
+      ]
+    },
+    {
+      "file": "18-phone-street.jpg",
+      "title": "Phone, street",
+      "conditions": "phone, day, low",
+      "changePercent": 0.02,
+      "changedPixelsPercent": 0,
+      "specks": [
+        4,
+        4
+      ],
+      "calls": [
+        53,
+        51
+      ],
+      "triangles": [
+        152237,
+        153823
+      ]
+    },
+    {
+      "file": "19-phone-night.jpg",
+      "title": "Phone, night",
+      "conditions": "phone, night, low",
+      "changePercent": 0.01,
+      "changedPixelsPercent": 0,
+      "specks": [
+        0,
+        0
+      ],
+      "calls": [
+        33,
+        31
+      ],
+      "triangles": [
+        82285,
+        84071
+      ]
+    }
+  ],
+  "card": "NVIDIA RTX 4060 Laptop"
+}

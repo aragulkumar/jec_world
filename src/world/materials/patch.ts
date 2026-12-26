@@ -91,11 +91,9 @@ Detail detailAt(vec2 p, float layer, float tileM) {
 }
 
 /** Way in which a value that changes evenly over a flat face grows, along the face's own axes. */
-vec2 growth(vec2 at, float value) {
-  vec2 px = dFdx(at);
-  vec2 py = dFdy(at);
+vec2 growth(vec2 px, vec2 py, float dx, float dy) {
   float turn = px.x * py.y - px.y * py.x < 0.0 ? -1.0 : 1.0;
-  vec2 way = vec2(dFdx(value) * py.y - dFdy(value) * px.y, dFdy(value) * px.x - dFdx(value) * py.x) * turn;
+  vec2 way = vec2(dx * py.y - dy * px.y, dy * px.x - dx * py.x) * turn;
   return way / max(length(way), 1e-9);
 }`
 

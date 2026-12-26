@@ -43,9 +43,10 @@ varying vec3 vWay;
 
 /**
  * Buildings some kilometres off: how much of this pixel they cover, and how pale they are. They stand in
- * groups, most of them blocks of flats, few of them towers, on lots \`wide\` metres across.
+ * groups, most of them blocks of flats, few of them towers, on lots \`wide\` metres across. \`pixel\` is how
+ * much of a turn and of the height one pixel spans.
  */
-vec2 skyline(float turn, float up, float far, float wide, float seed) {
+vec2 skyline(float turn, float up, vec2 pixel, float far, float wide, float seed) {
   float place = turn * 6.2831853 * far / wide;
   float lot = floor(place);
   vec3 pick = fract(sin((lot + seed) * vec3(12.9898, 78.233, 37.719)) * 43758.5453);
@@ -55,12 +56,11 @@ vec2 skyline(float turn, float up, float far, float wide, float seed) {
   tall *= step(0.3, fract(pick.y * 7.7)) * built;
   // Trees and low houses fill the gaps.
   float low = 4.0 + 9.0 * town.r;
-  float soft = max(fwidth(place), 0.0001);
+  float soft = max(pixel.x * 6.2831853 * far / wide, 0.0001);
   float across = abs(place - lot - 0.5 - (pick.z - 0.5) * 0.2);
   float body = clamp((0.2 + 0.2 * pick.x - across) / soft + 0.5, 0.0, 1.0);
   vec2 top = (vec2(tall, low) - cameraPosition.y) / far;
-  float rise = max(fwidth(up), 0.0003);
-  vec2 cover = clamp((top - up) / rise + 0.5, 0.0, 1.0) * vec2(body, 1.0);
+  vec2 cover = clamp((top - up) / max(pixel.y, 0.0003) + 0.5, 0.0, 1.0) * vec2(body, 1.0);
   return vec2(max(cover.x, cover.y), cover.x * (0.55 + 0.45 * pick.y));
 }
 
@@ -92,14 +92,16 @@ void main() {
   }
   if (up > 0.0) color = cloudsOver(color, level, crisp(cloudsAt(level), level));
 
+  float turn = atan(way.x, -way.z) * 0.15915494 + 0.5;
+  // Where the turn starts again from 0 it would seem to jump, so there it is taken from the opposite side.
+  vec2 pixel = vec2(min(fwidth(turn), fwidth(fract(turn + 0.5))), fwidth(way.y));
   if (abs(way.y) < 0.035) {
-    float turn = atan(way.x, -way.z) * 0.15915494 + 0.5;
     // Walls that face the viewer are lit when the sun stands behind him.
     vec2 flat_ = normalize(way.xz);
     vec3 walls = groundLight * 0.1 + sunLight * 0.13 * max(-dot(flat_, sunWay.xz), 0.0);
     for (int k = 0; k < rows; k += 1) {
       float far = k == 0 ? 7400.0 : 3900.0;
-      vec2 row = skyline(turn, way.y, far, k == 0 ? 46.0 : 34.0, 5.0 + 36.0 * float(k));
+      vec2 row = skyline(turn, way.y, pixel, far, k == 0 ? 46.0 : 34.0, 5.0 + 36.0 * float(k));
       color = mix(color, mix(groundLight * vec3(0.022, 0.026, 0.018), walls, row.y), row.x * exp(-airLoss * far));
     }
   }

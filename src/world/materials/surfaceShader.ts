@@ -75,12 +75,14 @@ float wallFree = min(min(vPanel.x > 0.0 ? vPanel.x : 9.0, vPanel.y > 0.0 ? vPane
   float radius = clamp(0.3 * min(vPanel.x + vPanel.z > 0.0 ? vPanel.x + vPanel.z : 1.0, vPanel.y + vPanel.w > 0.0 ? vPanel.y + vPanel.w : 1.0), 0.006, 0.03);
   vec4 dx = dFdx(vPanel);
   vec4 dy = dFdy(vPanel);
+  vec2 px = dFdx(wallAt);
+  vec2 py = dFdy(wallAt);
   if (wallFree < radius) {
     vec4 pixel = abs(dx) + abs(dy);
-    if (vPanel.x > 0.0 && vPanel.x < radius) wallSlope += growth(wallAt, vPanel.x) * edgeRound(vPanel.x, radius, pixel.x);
-    if (vPanel.y > 0.0 && vPanel.y < radius) wallSlope += growth(wallAt, vPanel.y) * edgeRound(vPanel.y, radius, pixel.y);
-    if (vPanel.z > 0.0 && vPanel.z < radius) wallSlope += growth(wallAt, vPanel.z) * edgeRound(vPanel.z, radius, pixel.z);
-    if (vPanel.w > 0.0 && vPanel.w < radius) wallSlope += growth(wallAt, vPanel.w) * edgeRound(vPanel.w, radius, pixel.w);
+    if (vPanel.x > 0.0 && vPanel.x < radius) wallSlope += growth(px, py, dx.x, dy.x) * edgeRound(vPanel.x, radius, pixel.x);
+    if (vPanel.y > 0.0 && vPanel.y < radius) wallSlope += growth(px, py, dx.y, dy.y) * edgeRound(vPanel.y, radius, pixel.y);
+    if (vPanel.z > 0.0 && vPanel.z < radius) wallSlope += growth(px, py, dx.z, dy.z) * edgeRound(vPanel.z, radius, pixel.z);
+    if (vPanel.w > 0.0 && vPanel.w < radius) wallSlope += growth(px, py, dx.w, dy.w) * edgeRound(vPanel.w, radius, pixel.w);
   }
   vec4 near = vec4(lessThan(vPanel, vec4(0.0))) * exp(min(vPanel, 0.0) / 0.2);
   wallSky *= 1.0 - 0.4 * max(max(near.x, near.y), max(near.z, near.w)) - 0.12 * min(1.0, dot(near, vec4(0.5)));

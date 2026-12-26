@@ -18,7 +18,7 @@ By default the browser draws in software, which works everywhere and is slow. `E
 
 `pnpm test` runs the data check, data tests, build and Playwright suite together.
 
-Pictures for the realism programme come from ten fixed viewpoints: `pnpm qa:audit` (see [`REALISM.md`](REALISM.md)). `pnpm qa:bench` measures frame time and memory, `pnpm qa:compare` puts two builds side by side from the same cameras and measures how far they are apart, `pnpm qa:load` measures a cold start (`--net 10` over a connection of 10 Mbit/s), and `pnpm qa:opening` shows what a visitor sees second by second.
+Pictures for the realism programme come from ten fixed viewpoints: `pnpm qa:audit` (see [`REALISM.md`](REALISM.md)). `pnpm qa:bench` measures frame time and memory, `pnpm qa:compare` puts two builds side by side from the same cameras and measures how far they are apart (for a regression check on every kind of card there is: `--set regression --gpu gl,vulkan --max-change 1 --max-specks 40`), `pnpm qa:load` measures a cold start (`--net 10` over a connection of 10 Mbit/s), and `pnpm qa:opening` shows what a visitor sees second by second.
 
 ## Full suite, 2026-12-25 (name labels, dock and walk start)
 

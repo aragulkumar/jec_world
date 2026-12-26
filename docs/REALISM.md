@@ -369,7 +369,9 @@ Start and regression pairs from identical cameras: [`compare/8-performance`](../
 | GPU memory | 167 → 167 MB | 56 → 56 MB |
 | JavaScript heap | 22.8 → 23.2 MB | 22.3 → 22.6 MB |
 
-Nothing visible changed: over 19 views the largest difference is 0.29 % of full brightness.
+Nothing visible changed: over 19 views on each of two graphics cards the largest difference is 0.29 % of full brightness, and no view has more than 6 more pixels that stand alone ([Intel](../reports/visual-qa/realism/compare/8-performance/regression-intel.json), [RTX](../reports/visual-qa/realism/compare/8-performance/regression-rtx.json)).
+
+That was not so at first. The rounded edges of surfaces took derivatives behind a condition, where GLSL leaves them undefined, and Intel's compiler returned leftovers: [black dots along the edges of roofs](../reports/visual-qa/realism/compare/8-performance/edges-intel.jpg), 1,373 lone pixels in the campus view instead of 195. The comparison had only been made on the RTX card. `pnpm qa:compare` now takes several cards (`--gpu gl,vulkan`) and counts lone pixels (`--max-specks`).
 
 **Tried and left out.** Uploading textures in turns over several pictures, and shaders compiled for 16 lanes: neither gave a gain that could be measured.
 

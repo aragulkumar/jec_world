@@ -92,9 +92,14 @@ vec3 groundUp = vUp;
   vec3 told = diffuseColor.rgb;
   bool natural = ${is('open', 'land', 'lawn', 'water', 'marsh', 'shore')};
   bool upright = abs(vUp.y) < 0.5;
+  // Derivatives are taken here for all that follows; behind a condition they are undefined.
+  vec2 px = dFdx(groundAt);
+  vec2 py = dFdy(groundAt);
+  vec2 laidX = dFdx(vLaid.xy);
+  vec2 laidY = dFdy(vLaid.xy);
   /** metres of ground in one pixel, the long way */
-  float pixel = max(length(dFdx(groundAt)), length(dFdy(groundAt)));
-  vec2 laidPixel = max(fwidth(vLaid.xy), vec2(0.0004));
+  float pixel = max(length(px), length(py));
+  vec2 laidPixel = max(abs(laidX) + abs(laidY), vec2(0.0004));
   /** 1 beside the viewer, 0 where single blotches and grains can no longer be told apart */
   float near = 1.0 - smoothstep(0.12, 0.55, pixel);
   /** the same for the grain of the surface maps, whose repeat would show from above */
@@ -228,7 +233,9 @@ vec3 groundUp = vUp;
     groundRough += (fine.rough - 1.0) * 0.3;
     /** how much soil lies on it */
     float dust = 0.0;
+    /** how much grass comes up through it, and its blades */
     float grown = 0.0;
+    Detail blades = Detail(vec2(0.0), 1.0, 1.0);
 
     if (upright) {
       // Rain and soil darken the sides of slabs. One too thin to see takes after the top, or it would show as a row of dots.
@@ -284,7 +291,7 @@ vec3 groundUp = vUp;
         if (pixel < 0.02) {
           // The rims are rounded. The place in the pattern changes evenly across a joint, which the distance to it does not.
           vec2 rim = smoothstep(0.03, 0.006, off) * step(wide * 0.5, off) * sign(cell + 0.5 - grid) * smoothstep(0.012, 0.004, laidPixel) * 0.5;
-          groundSlope += growth(groundAt, vLaid.x) * rim.x + growth(groundAt, vLaid.y) * rim.y;
+          groundSlope += growth(px, py, laidX.x, laidY.x) * rim.x + growth(px, py, laidX.y, laidY.y) * rim.y;
         }
         if (covers) {
           // Two holes to lift each cover by, and every tenth one an iron grating.
@@ -302,7 +309,7 @@ vec3 groundUp = vUp;
             // Here and there a slab has cracked: a line that wanders across it from edge to edge.
             float turn = (other - 0.5) * 1.6;
             vec2 from = vLaid.xy - (cell + 0.5 + (vec2(hash21(cell + 5.1), hash21(cell + 9.7)) - 0.5) * 0.5) * bay;
-            float wander = (macroAt(groundAt / 2.9).x - 0.5) * 0.42;
+            float wander = (macroOnce(groundAt / 2.9, pixel / 2.9).x - 0.5) * 0.42;
             float split = abs(dot(from, vec2(cos(turn), sin(turn))) + wander);
             float open = lineOn(split, 0.003 + 0.004 * small.y, pixel) * smoothstep(0.3, 0.45, small.w + 0.2);
             diffuseColor.rgb *= 1.0 - 0.6 * open - 0.1 * exp(-split / 0.02) * near;
@@ -344,6 +351,7 @@ vec3 groundUp = vUp;
       // Lines of lime are scuffed by whoever runs over them.
       diffuseColor.rgb = mix(diffuseColor.rgb, CLAY, smoothstep(0.5, 0.65, told.b) * (0.12 + 0.62 * smoothstep(0.42, 0.62, small.x * 0.5 + middle.y * 0.5 + (fine.tone - 1.0) * 0.4)));
       grown = smoothstep(0.52, 0.72, broad.y * 0.55 + middle.x * 0.35 + small.y * 0.1) * groundWear * 0.75;
+      blades = detailAt(groundAt, ${SURFACE.turf.toFixed(1)}, 1.3);
       dust = smoothstep(1.0, 0.0, -edge + ragged * 1.4) * 0.6;
     }
 
@@ -352,7 +360,6 @@ vec3 groundUp = vUp;
     groundRough += 0.1 * dust;
     if (grown > 0.0) {
       // Grass comes up through bare ground that nobody rolls.
-      Detail blades = detailAt(groundAt, ${SURFACE.turf.toFixed(1)}, 1.3);
       groundGrass = smoothstep(0.1, 0.7, grown + (blades.tone - 1.0) * 0.5 * near);
       groundTall = 0.12 * groundGrass;
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.225, 0.19, 0.088), vec3(0.11, 0.135, 0.045), middle.w) * mix(1.0, blades.tone, 0.9 * near), groundGrass);
