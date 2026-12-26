@@ -44,6 +44,8 @@ export const COLORS = {
   track: '#8b6550',
   // The campus roads are pale concrete, and the tracks round the sports grounds dusty sand.
   concrete: '#adaba3',
+  // Crushed stone and its dust before the main gate, pressed firm by wheels.
+  stoneDust: '#9a9284',
   sandTrack: '#a39482',
   footway: '#a89f8b',
   trackLine: '#8b6550',

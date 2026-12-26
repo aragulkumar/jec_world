@@ -22,6 +22,8 @@ export const lightUniforms = {
   airLoss: { value: new THREE.Vector3() },
   /** the clear sky, see scattering.ts */
   skyMap: { value: null as THREE.Texture | null },
+  /** lift of the deepest shades by the film curve */
+  filmOpened: { value: 0 },
   /** how clearly stars show */
   stars: { value: 0 },
 

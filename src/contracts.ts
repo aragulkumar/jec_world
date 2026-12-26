@@ -90,6 +90,8 @@ export interface LifeData {
   parking: { id: string; kind: VehicleKind; x: number; z: number; heading: number }[]
   /** standing or sitting groups on open ground */
   gatherings: { x: number; z: number; count: number; pose: 'stand' | 'sit' }[]
+  /** the two who watch the main gate, and the way they face */
+  guards: { x: number; z: number; heading: number }[]
 }
 
 export interface CampusSceneProps {
@@ -219,7 +221,7 @@ export interface SiteDetails {
   spawn: { x: number; z: number; heading: number }
 }
 
-/* ---- data/landmarks.json (measured from the owner's video, see docs/VIDEO-SURVEY.md) ---- */
+/* ---- data/landmarks.json (measured from the owner's video and pictures, see docs/VIDEO-SURVEY.md) ---- */
 export interface LandmarkSurface {
   id: string
   kind: 'turf' | 'path' | 'concrete' | 'clay' | 'gravel' | 'earth' | 'cricket' | 'sports-turf'
@@ -227,7 +229,7 @@ export interface LandmarkSurface {
 }
 export interface LandmarkStructure {
   id: string
-  kind: 'gate' | 'letters' | 'platform' | 'flagpole' | 'obelisk' | 'pavilion' | 'channel' | 'shed' | 'net' | 'goal'
+  kind: 'gate' | 'letters' | 'platform' | 'flagpole' | 'obelisk' | 'pavilion' | 'channel' | 'shed' | 'net' | 'goal' | 'board' | 'post' | 'shelter'
   x: number
   z: number
   /** the way the front faces, same convention as WalkStatus */
@@ -238,6 +240,9 @@ export interface LandmarkStructure {
   depthM: number
   heightM: number
   text?: string
+  /** letters only: their paint, red if left out, and the height of the plinth they stand on */
+  color?: string
+  plinthM?: number
   flag?: 'india' | 'college'
   /** flag length and height */
   flagM?: [number, number]
@@ -251,7 +256,7 @@ export interface LandmarkStructure {
 }
 export interface LandmarkLine {
   id: string
-  kind: 'net-fence' | 'mesh-fence' | 'white-wall' | 'post-wall' | 'palm-median'
+  kind: 'net-fence' | 'mesh-fence' | 'white-wall' | 'post-wall' | 'palm-median' | 'green-wall' | 'bar-fence' | 'kerb'
   points: Vec2[]
   heightM: number
   widthM?: number

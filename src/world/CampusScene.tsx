@@ -10,6 +10,7 @@ import { Flora } from './flora/Flora'
 import { Grass } from './flora/Grass'
 import { GroundLayers } from './GroundLayers'
 import { LabelProjector } from './LabelProjector'
+import { GateLeaves } from './landmarks/GateLeaves'
 import { Landmarks } from './landmarks/Landmarks'
 import { Driver } from './life/Driver'
 import { Life } from './life/Life'
@@ -49,6 +50,7 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
       <Surroundings boundary={campus.boundary} quality={quality} />
       <GroundLayers campus={campus} buildings={structures} quality={quality} />
       <Landmarks campus={campus} quality={quality} />
+      <GateLeaves store={life} quality={quality} mode={mode} />
       <BuildingMassing buildings={structures} selectedId={selectedId} quality={quality} />
       <Scenery campus={campus} buildings={structures} lighting={lighting} quality={quality} />
       <Picker onSelect={onSelect} />

@@ -131,6 +131,7 @@ test('those who walk together stay together, and nobody moves in jerks', () => {
 test('whoever sits on a bench stays on it', () => {
   const crowd = createCrowd(life, obstacles, { walkers: 0, gatherings: false, seats: [{ x: 170, z: 25, heading: 1, heightM: 0.47, bench: 0 }, { x: 170.6, z: 25.3, heading: 1, heightM: 0.47, bench: 0 }] })
   for (let i = 0; i < 300; i += 1) crowd.step(1 / 30, { player: [170, 26] })
-  assert.deepEqual(crowd.people.map(({ x, z, pose, seatM }) => [x, z, pose, seatM]), [[170, 25, 'sit', 0.47], [170.6, 25.3, 'sit', 0.47]])
-  assert.ok(crowd.people.every((p) => p.busy !== null || p.look !== undefined))
+  const seated = crowd.people.filter(({ guard }) => guard === undefined)
+  assert.deepEqual(seated.map(({ x, z, pose, seatM }) => [x, z, pose, seatM]), [[170, 25, 'sit', 0.47], [170.6, 25.3, 'sit', 0.47]])
+  assert.ok(seated.every((p) => p.busy !== null || p.look !== undefined))
 })

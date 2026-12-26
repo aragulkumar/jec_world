@@ -11,13 +11,13 @@
  * grass grows on them (ground/overhead.ts).
  */
 import * as THREE from 'three'
-import { surroundings } from '../../data/surroundings'
 import { COLORS } from '../config'
 import { SURROUND_M } from '../light/state'
 import { KIND_COUNT, KIND_STEPS, kindIndex, type KindName } from '../materials/kinds'
 import { patchMaterial } from '../materials/patch'
 import { SURFACE } from '../materials/surfaceMaps'
 import { surfaceUniforms } from '../materials/surfaceShader'
+import { COUNTRY_GLSL } from './country'
 import { GROUND_MAP_GLSL, groundMapUniforms } from './groundMap'
 import { RIPPLE_GLSL } from './ripples'
 
@@ -31,8 +31,6 @@ export const groundUniforms = {
   fromAbove: { value: 0 },
 }
 
-/** Width of the soft edge where the map of the surroundings runs out. */
-const FADE_M = 260
 /** From where the land melts into the haze for good, and where it ends. */
 const MELT_M = 7000
 export const HORIZON_M = 13000
@@ -42,7 +40,6 @@ const vec3 = (color: string) => {
   const { r, g, b } = new THREE.Color(color)
   return `vec3(${[r, g, b].map((value) => value.toFixed(4)).join(', ')})`
 }
-const { minX, maxX, minZ, maxZ } = surroundings.meta.extent
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec4 laid;
@@ -61,9 +58,11 @@ varying vec4 vLaid;
 varying vec3 vUp;
 ${GROUND_MAP_GLSL}
 ${RIPPLE_GLSL}
+${COUNTRY_GLSL}
 
 const vec3 SAND = ${vec3(COLORS.sandTrack)};
 const vec3 CLAY = ${vec3(COLORS.clay)};
+const vec3 STONE = ${vec3(COLORS.gravel)};
 const vec3 WATER = vec3(0.02, 0.027, 0.02);
 
 /** Share of a pixel covered by a line whose middle runs \`off\` metres away. */
@@ -112,6 +111,8 @@ vec3 groundUp = vUp;
   vec4 middle = macroOnce((groundAt + (broad.xy - 0.5) * 13.0) / 31.0 + 0.4, pixel / 31.0);
   vec4 small = vec4(0.5);
   if (near > 0.0) small = mix(small, macroOnce(vec2(0.6 * groundAt.x + 0.8 * groundAt.y, 0.6 * groundAt.y - 0.8 * groundAt.x) / 5.3 + middle.yx * 0.2, pixel / 5.3), near);
+  // From above tussocks and bushes take the place of tufts, or the land would look brushed on.
+  if (natural && near < 1.0) small += (macroOnce(vec2(0.6 * groundAt.x + 0.8 * groundAt.y, 0.6 * groundAt.y - 0.8 * groundAt.x) / 23.0 + middle.yx * 0.1, pixel / 23.0) - 0.5) * (1.0 - near);
 
   vec4 plan = planAt(groundAt);
   /** metres from the edge of made ground, negative on it */
@@ -119,11 +120,11 @@ vec3 groundUp = vUp;
   float edge = natural ? plan.x : plan.x > 0.8 ? -4.0 : min(plan.x, 0.0);
   float across = 0.0;
   if (${is('asphalt')}) {
-    // Roads outside the campus know their own width.
+    // Roads outside the campus know their own width. Beyond the map main roads run on for a while, others soon end.
     across = abs(vLaid.y - 0.5 * vLaid.w);
-    edge = across - 0.5 * vLaid.w;
-    vec2 past = abs(groundAt - vec2(${((minX + maxX) / 2).toFixed(1)}, ${((minZ + maxZ) / 2).toFixed(1)})) - vec2(${((maxX - minX) / 2 - FADE_M).toFixed(1)}, ${((maxZ - minZ) / 2 - FADE_M).toFixed(1)});
-    edge += 3.0 * smoothstep(0.4, 1.0, length(max(past, 0.0)) / ${FADE_M.toFixed(1)});
+    float gone = pastMap(groundAt);
+    gone = vLaid.w > 6.5 ? smoothstep(1150.0, 1650.0, gone) : smoothstep(120.0, 430.0, gone);
+    edge = across - 0.5 * vLaid.w + (0.5 * vLaid.w + 1.5) * gone;
   }
   /** metres by which an edge wanders to and fro */
   float ragged = (small.x - 0.5) * 0.9 + (middle.y - 0.5) * 0.8;
@@ -163,6 +164,9 @@ vec3 groundUp = vUp;
     float trodden = smoothstep(1.7, 0.15, edge + ragged * 0.7);
     float foot = exp(-plan.z / 0.4) * (1.0 - beyond);
 
+    /** 1 beyond the shore of a marsh or a lake */
+    float side = 1.0;
+    bool marshy = false;
     vec3 soil = mix(vec3(0.205, 0.147, 0.094), vec3(0.355, 0.276, 0.195), clamp(dry, 0.0, 1.0));
     if (${is('land', 'lawn')}) {
       float green = clamp((told.g - told.r) * 14.0 + 0.5, 0.0, 1.0);
@@ -171,8 +175,13 @@ vec3 groundUp = vUp;
       sandy = 0.0;
       litter = 0.0;
     } else if (${is('marsh', 'shore')}) {
-      thrive += 0.7;
-      soil = vec3(0.075, 0.062, 0.042);
+      side = ${is('shore')} ? smoothstep(0.35, -0.35, vLaid.y + ragged * 2.6) : 1.0;
+      marshy = ${is('marsh')} || groundWear > 0.5;
+      // The map ends in the middle of the marsh. Nothing of that line should show.
+      float still = marshy ? smoothstep(-8.0, -45.0, pastMap(groundAt) + (broad.y - 0.5) * 130.0 + (middle.x - 0.5) * 40.0) : 1.0;
+      side *= still;
+      thrive += 0.7 * still;
+      soil = mix(soil, vec3(0.075, 0.062, 0.042), still);
       sandy = 0.0;
     }
     soil *= 0.86 + 0.28 * middle.x;
@@ -191,6 +200,15 @@ vec3 groundUp = vUp;
     groundGrass = smoothstep(-0.26, 0.32, thrive + (blades.tone - 1.0) * 0.6);
     float fresh = smoothstep(0.1, 0.9, 0.45 + thrive * 0.45 + (middle.y - 0.5) * 1.1 - (dry - 0.55) * 0.5);
     vec3 grass = mix(vec3(0.225, 0.19, 0.088), vec3(0.092, 0.127, 0.038), fresh);
+    /** how deep the pools of a marsh are */
+    float pools = 0.0;
+    if (marshy) {
+      // Beds of reed, pale where they have dried, and dark sedge at the water.
+      grass = mix(grass, vec3(0.185, 0.155, 0.078), 0.7 * side * smoothstep(0.38, 0.68, broad.w * 0.45 + middle.w * 0.3 + small.w * 0.25));
+      grass *= 1.0 + (small.y - 0.5) * 0.9 * side;
+      pools = side * smoothstep(0.5, 0.66, broad.x * 0.6 + middle.x * 0.2 + small.x * 0.2 + (broad.z - 0.5) * 0.2);
+      grass = mix(grass, vec3(0.055, 0.074, 0.031), 0.8 * smoothstep(0.0, 0.5, pools));
+    }
     if (${is('land', 'lawn')}) grass = mix(grass, told, 0.3);
     openColor = mix(soil * mix(1.0, earth.tone, groundFine.w), grass * mix(1.0, blades.tone, 0.9), groundGrass);
     openSlope = mix(earth.slope * (1.0 - 0.6 * rut), blades.slope, groundGrass) * 0.8 * near;
@@ -198,19 +216,97 @@ vec3 groundUp = vUp;
     groundTall = 0.34 * groundGrass * groundGrass * mix(0.3, 1.0, smoothstep(0.38, 0.62, middle.y * 0.6 + broad.x * 0.4));
     if (${is('lawn')}) groundTall *= 0.3;
 
-    if (beyond > 0.0 && pixel > 0.4) {
-      // Far off, roofs and yards show as pale patches between the green. Made up, and too far away to tell.
-      vec4 country = macroOnce(groundAt / 5200.0 + 0.21, pixel / 5200.0);
-      float off = smoothstep(700.0, 1500.0, length(groundAt));
-      openColor = mix(openColor, vec3(0.33, 0.31, 0.27), 0.6 * off * smoothstep(0.53, 0.68, country.y) * smoothstep(0.45, 0.62, middle.w * 0.4 + broad.w * 0.6));
+    /** 1 in the ponds beyond the map */
+    float pond = 0.0;
+    if (${is('open')} && beyond > 0.0 && pixel > 0.4) {
+      // Nothing is known of the land beyond the map: towns, trees and fields are made up, see country.ts.
+      float past = pastMap(groundAt);
+      float made = smoothstep(-90.0, 30.0, past);
+      if (made > 0.0) {
+        vec3 eye = normalize(cameraPosition - vPlace);
+        /** metres of ground that something a metre tall hides from the viewer */
+        float hidden = min(sqrt(1.0 - eye.y * eye.y) / max(eye.y, 0.02), 30.0);
+        /** by how much shade falls away from the sun, for a metre of height */
+        vec2 lean = sunWay.xz / max(sunWay.y, 0.35);
+        float built = smoothstep(-10.0, 60.0, past);
+        float town = townAt(groundAt) * built;
+        float settled = min(town * 1.6, 1.0);
+        pond = pondAt(groundAt + (middle.xy - 0.5) * 34.0) * built;
+        vec2 street = streetsAt(groundAt);
+        float fine = 1.0 - smoothstep(1.8, 5.0, pixel);
+
+        // Fields between hedges.
+        vec2 plot = street / vec2(118.0, 71.0);
+        plot.x += 0.37 * floor(plot.y);
+        vec2 field = floor(plot);
+        vec2 rim = (0.5 - abs(plot - field - 0.5)) * vec2(118.0, 71.0);
+        float crop = hash21(field + 3.5);
+        float tilled = smoothstep(0.05, 0.4, swell(groundAt / 610.0 + 1.7)) * (1.0 - settled) * made;
+        vec3 sown = crop < 0.36 ? vec3(0.1, 0.13, 0.043) : crop < 0.68 ? vec3(0.245, 0.2, 0.11) : vec3(0.195, 0.147, 0.098);
+        openColor = mix(openColor, sown * (0.8 + 0.4 * middle.x), 0.62 * tilled);
+        openColor *= 1.0 - 0.5 * tilled * smoothstep(3.5 + pixel, 0.0, min(rim.x, rim.y) + middle.z * 5.0 - 2.0) * smoothstep(0.35, 0.6, middle.y);
+
+        // Lots with a house each, along streets of trodden sand.
+        if (town > 0.0) {
+          openColor = mix(openColor, vec3(0.25, 0.217, 0.165) * (0.7 + 0.6 * middle.y), 0.75 * settled);
+          vec2 lot;
+          vec2 from;
+          lotAt(street, lot, from);
+          vec2 house = houseOn(lot, town);
+          float share = 0.32 * town;
+          float roof = 0.0;
+          if (house.x > 0.0) {
+            vec2 rest = clamp((house - abs(from)) / pixel + 0.5, 0.0, 1.0);
+            roof = rest.x * rest.y;
+            vec2 fall = turned(lean) * 5.0;
+            rest = clamp((house + abs(fall) * 0.5 - abs(from + fall * 0.5)) / pixel + 0.5, 0.0, 1.0);
+            openColor *= 1.0 - 0.6 * rest.x * rest.y * fine;
+          }
+          float paint = hash21(lot + 71.0);
+          vec3 top = paint > 0.88 ? vec3(0.3, 0.135, 0.085) : paint > 0.82 ? vec3(0.17, 0.24, 0.31) : mix(vec3(0.25, 0.235, 0.21), vec3(0.5, 0.48, 0.44), fract(paint * 7.7));
+          top = mix(vec3(0.36, 0.33, 0.285) * (0.7 + 0.6 * small.x), top, fine);
+          // From low down one house hides the ground behind it, and in the end all of it.
+          float seen = 1.0 - (1.0 - mix(share, roof, fine)) * exp(-share * 0.5 * max(hidden - 1.5, 0.0));
+          openColor = mix(openColor, top, seen);
+        }
+
+        // Trees, each with its shade.
+        float wood = max((0.1 + 0.62 * smoothstep(-0.05, 0.6, swell(groundAt / 240.0 + vec2(4.0, 1.0)))) * (1.0 - 0.75 * tilled), 0.34 * settled) * made;
+        float share = 0.3 * min(wood * 1.7, 1.0);
+        float crown = 0.0;
+        float one = 0.5;
+        if (fine > 0.0) {
+          // Two sets at different angles, so that no rows show.
+          for (int k = 0; k < 2; k += 1) {
+            float room = k == 0 ? 13.0 : 17.0;
+            vec2 grove = (k == 0 ? groundAt : vec2(0.8 * groundAt.x - 0.6 * groundAt.y, 0.6 * groundAt.x + 0.8 * groundAt.y)) / room;
+            vec2 cell = floor(grove);
+            float pick = hash21(cell + 0.5);
+            if (hash21(cell + 31.7) > wood * 1.7) continue;
+            float wide = mix(2.0, 4.6, fract(pick * 7.3));
+            vec2 from = (grove - cell - 0.5 - (vec2(pick, fract(pick * 17.0)) - 0.5) * (1.0 - 2.0 * wide / room)) * room;
+            vec2 light = k == 0 ? sunWay.xz : vec2(0.8 * sunWay.x - 0.6 * sunWay.z, 0.6 * sunWay.x + 0.8 * sunWay.z);
+            wide += (middle.z - 0.5) * 2.4;
+            openColor *= 1.0 - 0.6 * fine * clamp((wide - length(from + light / max(sunWay.y, 0.35) * 3.6)) / pixel + 0.5, 0.0, 1.0);
+            float leaves = clamp((wide - length(from)) / pixel + 0.5, 0.0, 1.0);
+            // The side towards the sun is brighter.
+            if (leaves > crown) one = clamp(pick * 0.6 + 0.2 + 0.35 * dot(from, light) / wide, 0.0, 1.0);
+            crown = max(crown, leaves);
+          }
+        }
+        float seen = 1.0 - (1.0 - mix(share, crown, fine)) * exp(-share * 0.7 * max(hidden - 1.5, 0.0));
+        openColor = mix(openColor, mix(vec3(0.062, 0.09, 0.032), vec3(0.105, 0.13, 0.048), mix(middle.w, one, fine)), seen * (1.0 - pond));
+      }
     }
 
     /** 1 under water */
-    float wet = ${is('water')} ? 1.0 : 0.0;
-    if (${is('marsh')}) wet = smoothstep(0.55, 0.6, broad.x * 0.45 + middle.x * 0.45 + small.x * 0.1);
-    if (${is('shore')}) wet = smoothstep(0.35, -0.35, vLaid.y + ragged * 2.6);
+    float wet = ${is('water')} ? 1.0 : pond;
+    // Rafts of floating plants cover part of the pools.
+    if (marshy) wet = smoothstep(0.3, 0.8, pools - 0.8 * smoothstep(0.45, 0.68, middle.y * 0.45 + small.y * 0.55));
+    else if (${is('shore')}) wet = side;
     if (wet > 0.0) {
-      openColor = mix(openColor * mix(1.0, 0.55, min(1.0, wet * 3.0)), WATER, smoothstep(0.3, 1.0, wet));
+      // Shallow water over mud is brown.
+      openColor = mix(openColor * mix(1.0, 0.55, min(1.0, wet * 3.0)), marshy ? vec3(0.04, 0.042, 0.029) : WATER, smoothstep(0.3, 1.0, wet));
       groundGrass *= 1.0 - wet;
       groundTall *= 1.0 - wet;
       vec3 ripple = ripples(groundAt, pixel, ${is('water')} ? 0.0 : 1.0, normalize(cameraPosition - vPlace));
@@ -350,6 +446,19 @@ vec3 groundUp = vUp;
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, SAND, 0.45), worn * 0.7);
       // Lines of lime are scuffed by whoever runs over them.
       diffuseColor.rgb = mix(diffuseColor.rgb, CLAY, smoothstep(0.5, 0.65, told.b) * (0.12 + 0.62 * smoothstep(0.42, 0.62, small.x * 0.5 + middle.y * 0.5 + (fine.tone - 1.0) * 0.4)));
+      if (${is('gravel')}) {
+        // Wheels press the stone dust firm and pale. Beside their tracks crushed stone lies loose, in drifts.
+        float rut = smoothstep(0.75, 0.2, abs(plan.w - 0.8));
+        float loose = smoothstep(0.45, 0.6, middle.x * 0.5 + broad.y * 0.25 + small.x * 0.25) * (1.0 - 0.9 * rut);
+        diffuseColor.rgb = mix(diffuseColor.rgb, told * (1.0 + 0.1 * rut), 0.35 + 0.3 * rut);
+        Detail stones = Detail(vec2(0.0), 1.0, 1.0);
+        if (near > 0.0) stones = detailAt(groundAt + 7.7, ${SURFACE.asphalt.toFixed(1)}, 2.7);
+        float lump = clamp((stones.tone - 0.84) * 3.0, 0.0, 1.0);
+        // Between the stones it is dark.
+        vec3 stone = STONE * mix(0.9, 0.3 + 0.62 * stones.tone, close);
+        diffuseColor.rgb = mix(diffuseColor.rgb, stone, loose * 0.85);
+        groundSlope = mix(groundSlope, stones.slope * near, loose * lump);
+      }
       grown = smoothstep(0.52, 0.72, broad.y * 0.55 + middle.x * 0.35 + small.y * 0.1) * groundWear * 0.75;
       blades = detailAt(groundAt, ${SURFACE.turf.toFixed(1)}, 1.3);
       dust = smoothstep(1.0, 0.0, -edge + ragged * 1.4) * 0.6;

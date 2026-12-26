@@ -154,7 +154,8 @@ export function patchMaterial<T extends THREE.Material>(material: T, ...patches:
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, ...patches.map((patch) => patch.uniforms))
     let { vertexShader, fragmentShader } = shader
-    vertexShader = place(vertexShader, 'common', `varying vec3 vPlace;\n${all('vertexPars')}`)
+    // What is lit point by point, as grass is, needs the shade of moving things too.
+    vertexShader = place(vertexShader, 'common', `${detailDefines.fine ? '#define FINE_POINTS\n' : ''}varying vec3 vPlace;\n${all('vertexPars')}`)
     vertexShader = place(vertexShader, 'beginnormal_vertex', all('vertexNormal'))
     vertexShader = place(vertexShader, 'begin_vertex', all('vertexShape'))
     vertexShader = place(vertexShader, 'project_vertex', `${PLACE_MAIN}\n${all('vertexMain')}`)

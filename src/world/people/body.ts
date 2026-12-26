@@ -266,7 +266,7 @@ export interface Cut {
   legs: 'straight' | 'slim' | 'loose'
 }
 
-/** What students wear. */
+/** What students wear, and at the end what the guards do. */
 export const CUTS: Cut[] = [
   { build: 'broad', top: 'shirt', sleeves: 'half', legs: 'straight' },
   { build: 'broad', top: 'tucked', sleeves: 'long', legs: 'straight' },
@@ -275,6 +275,8 @@ export const CUTS: Cut[] = [
   { build: 'slight', top: 'kurta', sleeves: 'rolled', legs: 'slim' },
   { build: 'slight', top: 'kurta', sleeves: 'half', legs: 'loose' },
   { build: 'slight', top: 'tee', sleeves: 'half', legs: 'slim' },
+  // The guards at the gate.
+  { build: 'broad', top: 'tucked', sleeves: 'half', legs: 'straight' },
 ]
 
 /** Upper body in a shirt, from the waist to the neck: chest and back of a man and of a woman. */
@@ -559,8 +561,8 @@ export function body(cut: Cut, detail: Detail): THREE.BufferGeometry {
 
 /* ---- hair ---- */
 
-export type HairStyle = 'crop' | 'swept' | 'tail' | 'plait' | 'loose' | 'bun'
-export const HAIR_STYLES: HairStyle[] = ['crop', 'swept', 'tail', 'plait', 'loose', 'bun']
+export type HairStyle = 'crop' | 'swept' | 'tail' | 'plait' | 'loose' | 'bun' | 'cap'
+export const HAIR_STYLES: HairStyle[] = ['crop', 'swept', 'tail', 'plait', 'loose', 'bun', 'cap']
 
 /** Where hair ends on the forehead, before the ear and in the neck. */
 const HAIRLINE: Record<HairStyle, [front: number, side: number, back: number, thick: number]> = {
@@ -570,10 +572,40 @@ const HAIRLINE: Record<HairStyle, [front: number, side: number, back: number, th
   plait: [1.69, 1.598, 1.535, 0.014],
   loose: [1.69, 1.585, 1.5, 0.02],
   bun: [1.69, 1.6, 1.552, 0.013],
+  cap: [1.665, 1.622, 1.552, 0.007],
+}
+
+/** A peaked cap over short hair, in the colour of the bag: nobody who wears one carries any. */
+function cap(weave: Weave, detail: Detail) {
+  const rigid = [BONE.head, BONE.head, 0] as const
+  weave.tube(
+    kept(detail, [
+      [2, 1.644, 0.0815, 0.097, 0.1065], [1, 1.672, 0.0825, 0.0965, 0.1065], [0, 1.7, 0.0775, 0.0885, 0.0985],
+      [1, 1.727, 0.0645, 0.07, 0.08], [0, 1.747, 0.042, 0.044, 0.053], [2, 1.758, 0, 0, 0, 0, -0.008],
+    ]),
+    by(detail, [22, 12, 7, 5]),
+    { slot: SLOT.bag, skin: rigid, shade: (_x, y) => 0.8 + 0.2 * smooth(1.644, 1.69, y) },
+  )
+  // The peak bends down at both sides; it is seen from above and from below.
+  const steps = by(detail, [10, 6, 3, 2])
+  const wide = 1.02
+  for (const side of [1, -1]) {
+    const angles = Array.from({ length: steps + 1 }, (_, step) => side * wide * (1 - (2 * step) / steps))
+    weave.ribbon(angles.map(() => point(0, 0, 0)), point(0, 0, 1), { slot: SLOT.bag, skin: rigid, shade: () => (side > 0 ? 1 : 0.55) }, (p, step) => {
+      const angle = angles[step]
+      const front = p.z > 0
+      const bow = (angle / wide) ** 2
+      p.set(
+        Math.sin(angle) * (front ? 0.086 : 0.0815),
+        1.65 - 0.017 * bow - (front ? 0.014 : 0) - (side > 0 ? 0 : 0.003),
+        Math.cos(angle) * 0.0965 + (front ? 0.07 * (1 - bow) ** 0.6 : 0),
+      )
+    })
+  }
 }
 
 export function hair(style: HairStyle, detail: Detail): THREE.BufferGeometry {
-  const weave = new Weave(HAIRLINE[style][3] && (style === 'crop' || style === 'swept') ? 'broad' : 'slight')
+  const weave = new Weave(style === 'crop' || style === 'swept' || style === 'cap' ? 'broad' : 'slight')
   const [front, beside, back, thick] = HAIRLINE[style]
   const sides = by(detail, [22, 10, 6, 5])
   const rows = by(detail, [8, 4, 2, 2])
@@ -603,7 +635,8 @@ export function hair(style: HairStyle, detail: Detail): THREE.BufferGeometry {
     shade: (_x, y) => 0.7 + 0.3 * smooth(1.55, 1.68, y),
   })
   if (detail === 3) return weave.geometry()
-  if (style === 'tail' || style === 'plait') {
+  if (style === 'cap') cap(weave, detail)
+  else if (style === 'tail' || style === 'plait') {
     const long = style === 'plait'
     const [top, end, z] = long ? [1.575, 1.12, -0.106] : [1.6, 1.27, -0.118]
     const steps = by(detail, [long ? 14 : 8, 4, 2, 1])

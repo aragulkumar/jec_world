@@ -13,6 +13,7 @@ import { footMaterial } from './flora/footShade'
 import { grassMaterial } from './flora/grassShader'
 import { groundMaterial } from './ground/groundShader'
 import { PLAN, planBrushes } from './ground/groundMap'
+import { filigreeMaterial } from './landmarks/gateLeaf'
 import { netMaterial } from './landmarks/Landmarks'
 import { clothMaterial, clothShade, sprayMaterial } from './landmarks/motionShaders'
 import { sunPatchMaterial } from './life/sunPatches'
@@ -97,6 +98,7 @@ function kits(quality: Quality): Kits {
         batch(vehicles.solid, true),
         many(vehicles.shade),
         many(sunPatchMaterial(), false),
+        many(filigreeMaterial(blank), false),
       ],
       shadows: [one(shadow(surface))],
     },

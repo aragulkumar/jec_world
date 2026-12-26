@@ -8,6 +8,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import type { CampusData, Structure } from '../../data/campus'
+import { pastMap } from '../ground/country'
 import { shadeState } from '../light/shade'
 import { usePainted } from '../usePainted'
 import { breeze } from '../wind'
@@ -112,7 +113,8 @@ function build(plants: Plant[], quality: Quality) {
   const materials = floraMaterials(fine)
   const grown = fine ? shapes : SHAPES.map(({ name, variant }, index) => grow(SPECIES[name], variant, false, index + 1).geometry())
   const grove = new Grove(grown, materials.near, materials.nearShade, most)
-  const seen = plants.filter(({ small }) => !small)
+  // Phones do without the trees at the edge of the map.
+  const seen = plants.filter(({ small, x, z }) => !small && (fine || pastMap(x, z) < -190))
   const far = new THREE.Mesh(farGeometry(seen), materials.far)
   far.name = 'plants-far'
   far.castShadow = true

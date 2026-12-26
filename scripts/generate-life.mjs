@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Road graph from the mapped roads, plus ESTIMATED parking spots and gatherings.
+ * Road graph from the mapped roads, plus ESTIMATED parking spots, gatherings and guards.
  * Walks, groups and the places where vehicles stand follow the owner's campus video
  * (data/landmarks.json); nothing about parked vehicles or people is surveyed. Which
  * vehicles stand inside is the owner's rule: the college's buses and two cars.
@@ -282,7 +282,7 @@ export function buildLife() {
     return group
   })
 
-  return { nodes, edges, parking, gatherings }
+  return { nodes, edges, parking, gatherings, guards: marks.life.guards }
 }
 
 function main() {

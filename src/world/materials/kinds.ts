@@ -45,6 +45,10 @@ const KIND = {
   water: { layer: SURFACE.plaster, tileM: 1.3, relief: 0.35, tone: 0, rough: 0.07, metal: 0, ageing: 0 },
   /** boards of benches */
   wood: { layer: SURFACE.plaster, tileM: 0.4, relief: 0.25, tone: 0.9, rough: 0.66, metal: 0, ageing: 0.5 },
+  /** a wall hung with artificial leaves */
+  leaves: { layer: SURFACE.turf, tileM: 0.9, relief: 1, tone: 1, rough: 0.95, metal: 0, ageing: 0 },
+  /** plaster of the buildings round the campus, with rows of plain windows that nobody has counted */
+  windows: { layer: SURFACE.plaster, tileM: 1.7, relief: 0.4, tone: 0.7, rough: 0.92, metal: 0, ageing: 1 },
   /** of things that move: anything with a grain would swim through it */
   feather: { layer: SURFACE.plaster, tileM: 1, relief: 0, tone: 0, rough: 0.95, metal: 0, ageing: 0 },
 

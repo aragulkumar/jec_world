@@ -101,8 +101,9 @@ float wallFree = min(min(vPanel.x > 0.0 ? vPanel.x : 9.0, vPanel.y > 0.0 ? vPane
 
 /** colour of the face before stains */
 vec3 wallPaint = diffuseColor.rgb;
-vec4 wallBroad = macroAt(wallAt / 27.0 + wallOut.xz * 1.7);
-vec4 wallClose = macroAt(wallAt / 6.1 + 0.37);
+// Roofs are seen whole from above, where a repeat every few metres would show.
+vec4 wallBroad = macroAt(wallAt / (wallUpright ? 27.0 : 97.0) + wallOut.xz * 1.7);
+vec4 wallClose = macroAt(wallAt / (wallUpright ? 6.1 : 23.0) + 0.37);
 if (wallTable.z > 0.0 && !wallUpright && wallOut.y > 0.0) {
   // Level faces: broad blots where water stands, dust that dries paler.
   float pool = smoothstep(0.42, 0.78, wallBroad.x * 0.65 + wallClose.y * 0.35);
@@ -130,6 +131,32 @@ if (wallTable.z > 0.0 && !wallUpright && wallOut.y > 0.0) {
 
 // Edges lose their paint first.
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.39, 0.35), clamp(smoothstep(0.035, 0.0, wallFree) * smoothstep(0.62, 0.8, wallClose.x) * (0.25 + wallWear) * wallTable.z, 0.0, 0.7));`
+
+/** Metres from window to window, and from floor to floor. */
+const BAY_M = [3.1, 3.2]
+
+/**
+ * Windows on the walls of buildings outside the campus, whose real ones are not known. From close by each
+ * is a dark pane, some with a lamp behind it after dark; where they get finer than a pixel their mean remains.
+ * Leaves behind `wallShine`, the light that comes out of them.
+ */
+const PLAIN_WINDOWS = /* glsl */ `
+vec3 wallShine = vec3(0.0);
+if (int(wallKind) == ${kindIndex('windows')} && wallUpright) {
+  vec2 bay = vec2(wallAt.x, vPlace.y + 0.6) / vec2(${BAY_M.map((metres) => metres.toFixed(2)).join(', ')});
+  vec2 cell = floor(bay);
+  vec2 off = abs(bay - cell - vec2(0.5, 0.56)) * vec2(${BAY_M.map((metres) => metres.toFixed(2)).join(', ')});
+  vec2 inside = clamp((vec2(0.72, 0.68) - off) / wallFoot + 0.5, 0.0, 1.0);
+  float finer = smoothstep(0.3, 0.8, max(wallFoot.x / ${BAY_M[0].toFixed(2)}, wallFoot.y / ${BAY_M[1].toFixed(2)}));
+  float pane = mix(inside.x * inside.y, 0.2, finer);
+  float pick = hash21(cell + floor(wallOut.xz * 5.0) * 7.0 + 0.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.05, 0.055) * (0.6 + 0.9 * pick), pane * 0.9);
+  // A ledge above each keeps the rain off and throws a shade.
+  diffuseColor.rgb *= 1.0 - 0.3 * (1.0 - finer) * inside.x * clamp((0.16 - abs(off.y - 0.76)) / wallFoot.y + 0.5, 0.0, 1.0) * step(0.56, bay.y - cell.y);
+  wallGloss += 0.6 * pane;
+  float lit = mix(step(pick, roomLamps.x * 0.8), roomLamps.x * 0.8, finer);
+  wallShine = vec3(1.0, 0.8, 0.5) * (pane * lit * roomLamps.y * 0.75 * (0.6 + 0.8 * fract(pick * 31.0)));
+}`
 
 /** Paint and plaster never send back more than this, however white they look. */
 export const SURFACE_LIMIT = /* glsl */ `
@@ -163,7 +190,7 @@ export function surfaceMaterial(light: Pick<THREE.MeshStandardMaterialParameters
     vertexMain: SURFACE_VERTEX_MAIN,
     fragmentPars: SURFACE_PARS,
     sun: SURFACE_SUN,
-    color: `${SURFACE_AXES}${SURFACE_COLOR}${SURFACE_LIMIT}\ntotalEmissiveRadiance *= wallPaint * lampLevel;`,
+    color: `${SURFACE_AXES}${SURFACE_COLOR}${PLAIN_WINDOWS}${SURFACE_LIMIT}\ntotalEmissiveRadiance = totalEmissiveRadiance * wallPaint * lampLevel + wallShine;`,
     rough: SURFACE_ROUGH,
     metal: SURFACE_METAL,
     normal: SURFACE_NORMAL,

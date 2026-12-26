@@ -14,7 +14,7 @@ export interface PersonLook {
   /** second colour of a pattern, the scarf, the band of the card and the soles */
   trim: string
   /** cloth of the top */
-  pattern: 'plain' | 'stripes' | 'checks' | 'print'
+  pattern: 'plain' | 'stripes' | 'checks' | 'print' | 'badge'
   carries: 'none' | 'book'
   bagKind: 'none' | 'rucksack' | 'satchel'
   scarf: boolean
@@ -90,6 +90,27 @@ export function personLook(index: number): PersonLook {
     scarf,
     card,
     size: woman ? 0.89 + roll(8) * 0.08 : 0.95 + roll(8) * 0.09,
+  }
+}
+
+/** The two at the main gate, dressed as in the owner's pictures: a blue polo shirt with a small white emblem, dark trousers, a cap, a card. */
+export function guardLook(index: number): PersonLook {
+  return {
+    ...personLook(index + 3),
+    cut: CUTS.length - 1,
+    hairStyle: 'cap',
+    top: '#203f97',
+    trousers: '#1b1c21',
+    skin: SKINS[1 + (index % 2)],
+    bag: index % 2 ? '#c9d2e4' : '#202126',
+    shoes: '#141416',
+    trim: '#23252c',
+    pattern: 'badge',
+    carries: 'none',
+    bagKind: 'none',
+    scarf: false,
+    card: true,
+    size: 0.98 + (index % 2) * 0.03,
   }
 }
 

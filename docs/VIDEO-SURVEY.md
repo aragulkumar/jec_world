@@ -28,10 +28,23 @@ Tower and level counts are used for drawing only. `floors` in `data/buildings.js
 
 ## Grounds
 
-- **Main gate** (1.8, 50.6, 52.8, 55.0, 60.2): white ribbed pillars, flat white beam, red block letters JEPPIAAR facing out, two openings with tall black gates with gold ornaments, a dark door in the centre pillar and in the north pillar, planters by the north door, small lamps under the letters. An older still at 73.0 shows yellow letters; the drone clips show red.
+- **Main gate** (1.8, 50.6, 52.8, 55.0, 60.2; now modelled after the street pictures below): white ribbed pillars, flat white beam, red block letters JEPPIAAR facing out, two openings with tall black gates with gold ornaments, a dark door in the centre pillar and in the north pillar, planters by the north door, small lamps under the letters. An older still at 73.0 shows yellow letters; the drone clips show red.
 - **Avenue** (4.0, 46.6, 50.6, 55.0): two pale concrete carriageways, a grass median with royal palms about 5 m apart, kerbs striped dark green and cream, a low white wall with dark posts on the north, a hedge fence and wild green on the south. Outside the gate, a solar lamp with panels like petals.
 - **Plaza** (12.5, 14.0, 16.8, 20.5, 21.8, 34.3, 58.0, 61.6, 63.5): bands of green turf and pale stone. White dome on columns with square pergola frames on a stepped white platform, steps on the west; a sloping water channel with a line of jets, white tiles and yellow-green shrubs; a tall tapered pale-blue tiled obelisk with a wire globe; a dark stone platform with steps, red letters JEPPIAAR facing east, and a tall mast with the Indian flag. Low dark kerb walls, trees in square planters along both long sides, slim two-arm lamps.
 - **Sports** (24.6, 28.5, 29.4, 32.6, 33.2, 36.4): striped football turf with white markings and a tall net fence, metal-roofed shelters on its north side, three red clay courts, blue and teal practice nets, a grass practice area with a white screen wall, bare ground.
+
+## Main gate, from two street pictures
+
+On 2026-12-26 the owner supplied two Google Street View pictures of the gate (taken April 2026), one from the front and one from the side. They are private references like the video. Where they differ from the video they are followed, because they are newer. Sizes were worked out from both views together: about 0.3 m on the gate itself, about 1 m further out.
+
+- **Gate:** piers clad in white ribbed sheet, a flat canopy reaching out like wings, red letters on it, small lamps along its edge, a lamp under the beam of the northern opening.
+- **Leaves:** black iron with 20 bars, gilded lattice at both edges, rings in the middle and under the curved top rail, a medallion, curls along the top. The southern pair and one northern leaf are shut, the other northern leaf stands open outwards.
+- **Rooms:** a guard room in the middle pier with a barred door and a window at the back; stools and a white plastic chair beside it. In the northern pier a second room up two steps, with flower pots.
+- **Before the gate:** grey gravel, loose between the wheel tracks. South: a verge with a kerb, a board with the courses on offer and a red board of the National Cadet Corps. In the middle a tall white pole on a green and white base. North: a wall of artificial green with the orange letters #JEPPIAAR EDUCITY, a black gate to the bus yard, motorbikes in a row.
+- **Inside, north of the drive:** a vaulted shelter of white tubes, partly roofed.
+- **People:** two guards in blue polo shirts with a small white emblem and a card, dark trousers and caps.
+- **Left out:** telephone numbers and emblems on the boards; the auto-rickshaw, the car and all but eight of the motorbikes (the owner's vehicle rules); faces.
+- **Invented:** that the leaves are swung open for whoever comes, and what the guards do.
 
 ## Planting
 

@@ -160,13 +160,10 @@ export function outsideTrees(boundary: Vec2[]): Tree[] {
     ...surroundings.roads.flatMap((road) => lines(road.points, road.kind === 'footway' ? 4 : 9)),
     ...surroundings.railways.flatMap((rail) => lines(rail.points, 9)),
   ]
-  // Densest beside the campus, thinning towards the faded edge of the extract.
+  // Densest beside the campus, thinning towards the edge of the map, from where on trees are painted (ground/country.ts).
   const centreFalloff = (x: number, z: number) => 1 - Math.min(0.75, Math.hypot(x / 900, z / 620) * 0.6)
-  // Stop short of the soft edge: trees do not fade, so they would float in the haze.
-  const { minX, maxX, minZ, maxZ } = surroundings.meta.extent
-  const inset = 190
   return scatter(
-    { minX: minX + inset, maxX: maxX - inset, minZ: minZ + inset, maxZ: maxZ - inset },
+    surroundings.meta.extent,
     10.5,
     (x, z) => (clump(x, z, 120) > 0.47 ? 0.95 : 0.1) * centreFalloff(x, z),
     (x, z) => !blocked(keepOut, x, z),
