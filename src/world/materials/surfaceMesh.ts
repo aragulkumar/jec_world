@@ -66,7 +66,7 @@ export class SurfaceMesh {
   private readonly normals = new Stack(Int8Array, 8192)
   private readonly colors = new Stack(Uint16Array, 8192)
   private readonly panels = new Stack(Float32Array, 8192)
-  private readonly indices = new Stack(Uint32Array, 4096)
+  private indices = new Stack(Uint32Array, 4096)
 
   /** Vertices so far. */
   protected get vertices() {
@@ -212,6 +212,57 @@ export class SurfaceMesh {
     for (let index = 0; index < count; index += 1) this.indices.data[at + index] = first + (order?.getX(index) ?? index)
   }
 
+  /** Adds the corner halfway between two others and tells its number. */
+  protected between(a: number, b: number): number {
+    const added = this.vertices
+    halfway(this.positions, 3, a, b)
+    halfway(this.normals, 4, a, b)
+    halfway(this.colors, 4, a, b)
+    halfway(this.panels, 4, a, b)
+    return added
+  }
+
+  /**
+   * Cuts large faces up until no side is longer than `most` allows where its middle lies. Whether a side is halved depends
+   * on nothing but the side, so faces that meet along it still do.
+   */
+  protected cutUp(most: (x: number, z: number) => number) {
+    const { positions, indices: { data: before, size } } = this
+    const pieces = new Stack(Uint32Array, size * 2)
+    const middles = new Map<number, number>()
+    /** Length of a side that is too long, 0 for any other. */
+    const excess = (a: number, b: number) => {
+      const { data: at } = positions
+      const [ax, ay, az, bx, by, bz] = [at[a * 3], at[a * 3 + 1], at[a * 3 + 2], at[b * 3], at[b * 3 + 1], at[b * 3 + 2]]
+      const length = Math.sqrt((bx - ax) ** 2 + (by - ay) ** 2 + (bz - az) ** 2)
+      return length > most((ax + bx) / 2, (az + bz) / 2) ? length : 0
+    }
+    const middle = (a: number, b: number) => {
+      const side = Math.min(a, b) * 2 ** 26 + Math.max(a, b)
+      let found = middles.get(side)
+      if (found === undefined) middles.set(side, (found = this.between(a, b)))
+      return found
+    }
+    /** Halves the longest side first; otherwise the pieces would be thin, and thirty times as many. */
+    const cut = (a: number, b: number, c: number) => {
+      const [ab, bc, ca] = [excess(a, b), excess(b, c), excess(c, a)]
+      const longest = Math.max(ab, bc, ca)
+      if (longest === 0) {
+        const at = pieces.add(3)
+        pieces.data[at] = a
+        pieces.data[at + 1] = b
+        pieces.data[at + 2] = c
+      } else if (longest === ab) {
+        const m = middle(a, b)
+        cut(a, m, c)
+        cut(m, b, c)
+      } else if (longest === bc) cut(b, c, a)
+      else cut(c, a, b)
+    }
+    for (let corner = 0; corner < size; corner += 3) cut(before[corner], before[corner + 1], before[corner + 2])
+    this.indices = pieces
+  }
+
   /**
    * Sorts the triangles from high to low, for layers of ground seen from above: what lies under another
    * is then found hidden before it is shaded. Of two at one height the later one goes first, so a
@@ -260,6 +311,13 @@ export class SurfaceMesh {
     geometry.boundingSphere = sphereAround(this.positions)
     return geometry
   }
+}
+
+/** Adds what lies halfway between two corners to a row with `each` numbers for every corner. */
+export function halfway(row: Stack<Float32Array> | Stack<Uint16Array> | Stack<Int8Array>, each: number, a: number, b: number) {
+  const at = row.add(each)
+  const { data } = row
+  for (let index = 0; index < each; index += 1) data[at + index] = (data[a * each + index] + data[b * each + index]) / 2
 }
 
 /** Numbers of half the size. Nearly all of them say that there is no edge. */

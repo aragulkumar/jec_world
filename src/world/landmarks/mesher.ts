@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three'
 import type { Finish } from '../materials/kinds'
-import { NO_EDGES, SurfaceMesh, type Edges, type Point } from '../materials/surfaceMesh'
+import { halfway, NO_EDGES, SurfaceMesh, type Edges, type Point } from '../materials/surfaceMesh'
 import { Stack } from '../stack'
 
 export type { Point } from '../materials/surfaceMesh'
@@ -51,6 +51,14 @@ export interface Laying {
   bay: Readonly<Flat>
 }
 const NO_SLABS: Laying = { along: [1, 0], from: [0, 0], bay: [0, 0] }
+
+/**
+ * How long a side of level ground may be: this much on the campus, and more the farther away from it. Where the processor
+ * draws, a triangle that reaches from far behind the viewer to far ahead comes out too high or too low there by more than
+ * the thickness of a road, and the land hides what lies on it.
+ */
+const SIDE_M = 60
+const longestSide = (x: number, z: number) => SIDE_M + 0.5 * Math.max(0, Math.sqrt(x * x + z * z) - 480)
 
 /** A corner turned into the world, used again for the next one: `SurfaceMesh` keeps the numbers, not the lists. */
 const turned: Point = [0, 0, 0]
@@ -119,6 +127,13 @@ export class Mesher extends SurfaceMesh {
       const at = this.extra.add(3) // first, for it may take a new array
       this.extra.data.set(this.motion, at)
     }
+  }
+
+  protected override between(a: number, b: number): number {
+    if (this.data.laid) halfway(this.slabs, 4, a, b)
+    if (this.data.uv) halfway(this.uvs, 2, a, b)
+    if (this.data.motion) halfway(this.extra, 3, a, b)
+    return super.between(a, b)
   }
 
   /** A triangle, counter-clockwise seen from outside. */
@@ -306,7 +321,10 @@ export class Mesher extends SurfaceMesh {
   }
 
   geometry(): THREE.BufferGeometry {
-    if (this.data.laid) this.highestFirst()
+    if (this.data.laid) {
+      this.cutUp(longestSide)
+      this.highestFirst()
+    }
     const casting = this.data.shadowsFrom ? this.lowLast(this.data.shadowsFrom) : undefined
     const geometry = this.pack(this.data.bare, this.data.laid)
     if (casting !== undefined) geometry.userData.casting = casting
