@@ -1,0 +1,43 @@
+{
+  "gpu": "gl",
+  "runs": 3,
+  "mbits": null,
+  "builds": {
+    "dist-p8": {
+      "desktop": {
+        "interfaceMs": 81,
+        "firstPictureMs": 2860,
+        "completeMs": 5142,
+        "scriptMs": 3043
+      },
+      "phone": {
+        "interfaceMs": 210,
+        "firstPictureMs": 3721,
+        "completeMs": 5859,
+        "scriptMs": 4833
+      },
+      "kilobytes": {
+        "plain": 1851,
+        "gzip": 586
+      }
+    },
+    "dist-p7": {
+      "desktop": {
+        "interfaceMs": 99,
+        "firstPictureMs": 4326,
+        "completeMs": 5991,
+        "scriptMs": 5477
+      },
+      "phone": {
+        "interfaceMs": 253,
+        "firstPictureMs": 6930,
+        "completeMs": 8613,
+        "scriptMs": 7832
+      },
+      "kilobytes": {
+        "plain": 1853,
+        "gzip": 587
+      }
+    }
+  }
+}

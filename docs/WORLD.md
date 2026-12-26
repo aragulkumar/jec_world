@@ -76,6 +76,14 @@ All light comes from one worked-out state, `Light` in `light/light.ts`, for each
 - `stage.ts` (mounted by `Picture.tsx`) draws the scene into a picture of its own on high detail, finds dark corners from its depth, and puts both on the screen. A material's alpha tells it how much of a pixel is soft light. Phones draw straight to the screen.
 - The film curve and the exposure are in `lightShader.ts` and `Daylight.tsx`. Colours in the data are shares of reflected light, not screen colours: white paint is about 0.8, concrete 0.4, grass 0.1.
 
+## Start and frame rate
+
+- **Bytes:** the interface and the maps are the first script, without three.js; the 3D view is the second and is asked for at once.
+- **Shaders** (`shaders.ts`, `ShaderStart.tsx`): a stand-in object for every program is compiled while the scene is still being built. No picture is drawn before its programs are ready: first the plan of the campus with its trees, then the buildings, then, one piece at a time, what is only seen from close by. **A new material or a new kind of mesh needs a stand-in there**; `tests/e2e/loading.spec.ts` fails without it. A change of detail level is shown once its shaders are ready.
+- **Textures** are painted with the first picture that needs them (`usePainted.ts`), also after a lost graphics context.
+- **Programs are shared:** all walls, landmarks and street furniture use one surface material, single pieces go through `Instances` for the same reason.
+- **Resolution** (`src/sim/resolution.ts`, `Pace.tsx`): when pictures take longer than 25 ms on average while something moves, the pixel ratio goes down in steps, never below 0.85, and back up where that does not help or once there is time to spare. With `?debug` it is fixed; `&adapt` lets it change.
+
 ## Sky, wind and water
 
 Weather is made up; only its colours follow from the worked-out light.
