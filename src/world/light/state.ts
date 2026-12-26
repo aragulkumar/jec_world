@@ -50,6 +50,11 @@ export const lightUniforms = {
   /** share of rooms with their lamps on, and how bright those are */
   roomLamps: { value: new THREE.Vector2() },
 
+  /** headlamps that are on, see beams.ts */
+  beams: { value: 0 },
+  beamFrom: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+  beamWay: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
+
   /** 1 keeps the share of soft light in the picture's alpha, for the picture stage; 0 leaves it opaque */
   softKept: { value: 0 },
 }

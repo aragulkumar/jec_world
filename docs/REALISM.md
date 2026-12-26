@@ -193,3 +193,47 @@ GPU memory: 157 MB on the desktop profile and 53 MB on the phone profile, about 
 - People far away are posed in every picture, although nobody could tell if it were every second one: phase 8.
 - Beside a passing bus somebody is now and then pushed aside too quickly.
 - The student's usual pace is 3.6 m/s, so they jog. The speed was not changed.
+
+## Phase 5: vehicles
+
+Pictures: [`phase-5`](../reports/visual-qa/realism/phase-5), with [vehicles before and after](../reports/visual-qa/realism/phase-5/11-vehicles-before-after.jpg). Numbers: [`realism-phase-5.json`](../reports/performance/realism-phase-5.json), with phase 4 measured beside it.
+
+**What limited it.** Vehicles were boxes with painted windows. They stayed level when they braked and turned, turned about their middle, reached full speed at once, and followed the corner points of the road graph. Headlamps were a bright patch lying on the ground, and drivers were missing.
+
+**What changed**
+
+- New shapes for car, college bus, auto-rickshaw, motorbike and bicycle, built from outlines at several heights so that sides, bonnet and roof are really curved. Doors have gaps, wheels have rims, tread and wells, lamps have bowls and ribs, and the cabins have seats, a dashboard and a driver behind glass one can look through. They follow no make.
+- Paint, chrome, rubber, cloth and glass each reflect in their own way. Paint gathers dust near the ground.
+- Every wheel stands on the ground under it, through a spring with a damper. Bodies dip when braking, squat when starting, lean out in bends and rock over a kerb. Motorbike and bicycle lean into the bend.
+- The engine has limited power, so speed builds up quickly at first and slowly later. Brakes and steering follow a foot and a hand instead of jumping, and the body swings round its rear axle.
+- Traffic drives along smoothed lanes. It slows for bends, people, parked vehicles and whoever drives ahead, checks the space its body sweeps through, and signals 24 m before it turns. In 100 simulated minutes nothing was touched and nothing got stuck.
+- The avenue is one-way on each side, as in the map.
+- Brake lamps, indicators, reversing lamps and lights inside the buses work. Headlamps light the road, walls and people ahead of them.
+- Every vehicle is drawn in one draw call, its panes in a second.
+
+**Corrected on the way**
+
+- Riders held the bars beside the grips in tight bends, and pedals turned backwards.
+- Wells of the wheels, the bench and the hood of the auto-rickshaw had gaps.
+
+**What it costs**, measured in turn with phase 4:
+
+| Profile | View | Draw calls | Triangles | Processor ms | GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Desktop | Aerial | 63 → 63 | 124,855 → 129,467 | 0.6 → 0.6 | 6.9 → 7.0 |
+| Desktop | Street | 67 → 60 | 266,181 → 264,245 | 1.3 → 1.2 | 7.3 → 7.4 |
+| Desktop | Avenue | 47 → 37 | 190,935 → 163,427 | 0.7 → 0.6 | 8.4 → 8.6 |
+| Desktop | Gate | 78 → 67 | 179,193 → 174,087 | 1.3 → 1.4 | 7.9 → 8.1 |
+| Phone | Aerial | 49 → 49 | 72,073 → 72,865 | 2.1 → 2.3 | 2.4 → 2.4 |
+| Phone | Street | 41 → 41 | 78,671 → 78,679 | 3.2 → 2.9 | 3.3 → 2.5 |
+| Phone | Avenue | 27 → 27 | 57,033 → 66,765 | 2.1 → 2.3 | 1.8 → 1.9 |
+| Phone | Gate | 56 → 51 | 83,159 → 82,491 | 3.2 → 3.0 | 3.0 → 2.5 |
+
+GPU memory is unchanged (157 MB and 53 MB). The JavaScript heap grew by 2.2 MB, because the shapes are also kept in memory. The pictures-per-second column in the file says little: without a frame limit the browser queues pictures until the graphics card falls behind, and a short measurement catches that in one build and not in another.
+
+**Still open**
+
+- Steering wheels of car and bus do not turn, although the driver's hands do.
+- Doors do not open and buses carry no passengers.
+- Headlamps shine through walls, because they cast no shadows of their own.
+- On phones a car right beside the viewer is in full detail, but one a few metres further is angular.

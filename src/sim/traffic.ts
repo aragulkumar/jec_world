@@ -1,18 +1,37 @@
 /**
- * A few vehicles following the road graph on the left (India). Junctions are taken
- * one vehicle at a time, anything in the lane ahead is stopped for, and a vehicle
- * that stays stuck is moved elsewhere, so no deadlock is permanent.
+ * A few vehicles following the road graph on the left (India), one way where the map says so. Drivers
+ * slow down for bends, junctions and people beside the road, keep their distance, signal before they
+ * turn and brake gently. Junctions are taken one vehicle at a time, anything in the lane ahead is
+ * stopped for, and a vehicle that stays stuck is moved elsewhere, so no deadlock is permanent.
+ *
+ * The front axle follows the lane and draws the rear axle after it, as on a real vehicle.
  */
-import type { LifeData, VehicleKind } from '../contracts'
+import type { LifeData, RoadEdge, VehicleKind } from '../contracts'
 import type { Actors } from './actors'
 import { createRandom } from './random'
-import { VEHICLE_SPECS, type VehicleBody } from './vehicle'
+import { VEHICLE_SPECS, type VehicleBody, type VehiclePose } from './vehicle'
 
 const STEP_S = 1 / 30
+/** Room left to whatever stands ahead. */
 const GAP_M = 1.6
-const COMFORT_BRAKE = 3
 const PERSON_RADIUS = 0.35
 const PLAYER_RADIUS = 0.5
+/** People closer to the lane than this make a driver slow down to `CAREFUL`. */
+const BESIDE_M = 0.9
+const CAREFUL = 3
+/** Drivers judge their speed for where they will be this many seconds later. */
+const FORESIGHT_S = 0.5
+/** How fast a foot moves on the pedals, m/s³: letting go or speeding up, and braking. */
+const EASE_IN = 5
+const EASE_BRAKE = 14
+/** Braking harder than this is an emergency and comes at once, m/s². */
+const HARD = 4.5
+/** Metres before a turn at which the indicators go on, and the bend from which it is a turn, radians. */
+const SIGNAL_M = 24
+const SIGNAL_RAD = 0.45
+/** Lanes end this far before a junction, to leave room for a turn. */
+const TURN_ROOM_M = 6.5
+const SPACING_M = 1
 /** Stuck behind other traffic or at a junction. */
 const RELOCATE_TRAFFIC_S = 12
 /** Stuck behind anything, including people and the player. */
@@ -24,27 +43,45 @@ const RETRY_S = 3
 const CONVOY_SPACING_M = 17
 /** A follower further behind than this hurries to close up. */
 const CONVOY_STRAGGLE_M = 24
-const CRUISE: Record<VehicleKind, number> = { car: 7, motorbike: 7.5, rickshaw: 5.5, bicycle: 3.5, bus: 5 }
+/** Speed on a clear, straight road; across a junction; and the sideways pull taken in bends, m/s². */
+const CRUISE: Record<VehicleKind, number> = { car: 7.5, motorbike: 7.5, rickshaw: 5.5, bicycle: 3.5, bus: 5.6 }
+const CROSSING = 4.2
+const SIDEWAYS: Record<VehicleKind, number> = { car: 2.2, motorbike: 2.4, rickshaw: 1.6, bicycle: 1.6, bus: 1.35 }
 const DEFAULT_KINDS: VehicleKind[] = ['car']
 
+/** Points at even distances, with the bend (one over the radius) at each. */
 interface Path {
   xs: number[]
   zs: number[]
-  /** distance along the path at each point */
-  at: number[]
+  bends: number[]
   length: number
   /** junction node this path crosses, or -1 */
   node: number
+  /** how far a connection between two lanes turns, radians, right positive; 0 for a lane */
+  turn: number
   next: Path[]
 }
 
 export interface TrafficVehicle extends VehicleBody {
   id: string
+  /** where it was one step of the simulation earlier, for pictures in between */
+  last: VehiclePose
+  /** front wheel angle, right positive */
+  steer: number
+  /** m/s² forwards and to the right */
+  along: number
+  aside: number
+  braking: boolean
+  /** indicators: -1 left, 1 right */
+  signal: -1 | 0 | 1
 }
 
 interface Driver {
   body: TrafficVehicle
+  /** middle of the rear axle */
+  rear: { x: number; z: number }
   route: Path[]
+  /** how far along route[0] the middle of the vehicle is */
   s: number
   odometer: number
   blockedS: number
@@ -58,122 +95,191 @@ export interface Traffic {
   readonly vehicles: readonly TrafficVehicle[]
   /** vehicles moved because they were stuck */
   readonly relocations: number
+  /** how far the present moment lies between each vehicle's `last` place and its own, 0..1 */
+  readonly share: number
   step(dt: number, actors?: Actors): void
 }
 
-function makePath(points: [number, number][], node: number): Path {
+type Point = [x: number, z: number]
+
+const turnBetween = ([ax, az]: Point, [bx, bz]: Point) => Math.atan2(ax * bz - az * bx, ax * bx + az * bz)
+
+/** Speed from which a driver comes to rest within some metres, braking less and less towards the end. */
+const halt = (gap: number) => (gap > 0 ? 1.67 * gap ** 0.6 : 0)
+/** The same for slowing down to a speed. */
+const slow = (speed: number, gap: number) => Math.hypot(speed, halt(gap))
+
+function makePath(points: Point[], node: number, spacing = SPACING_M): Path {
+  const at = [0]
+  const clean = points.filter(([x, z], i) => i === 0 || Math.hypot(x - points[i - 1][0], z - points[i - 1][1]) > 1e-6)
+  for (let i = 1; i < clean.length; i += 1) at.push(at[i - 1] + Math.hypot(clean[i][0] - clean[i - 1][0], clean[i][1] - clean[i - 1][1]))
+  const length = at[at.length - 1]
+  const count = Math.max(2, Math.round(length / spacing))
   const xs: number[] = []
   const zs: number[] = []
-  const at: number[] = []
-  let length = 0
-  for (const [x, z] of points) {
-    if (xs.length) {
-      const d = Math.hypot(x - xs[xs.length - 1], z - zs[zs.length - 1])
-      if (d < 1e-6) continue
-      length += d
-    }
-    xs.push(x)
-    zs.push(z)
-    at.push(length)
+  for (let k = 0, i = 1; k <= count; k += 1) {
+    const d = (length * k) / count
+    while (i < at.length - 1 && at[i] < d) i += 1
+    const t = Math.min(1, (d - at[i - 1]) / (at[i] - at[i - 1] || 1))
+    xs.push(clean[i - 1][0] + (clean[i][0] - clean[i - 1][0]) * t)
+    zs.push(clean[i - 1][1] + (clean[i][1] - clean[i - 1][1]) * t)
   }
-  return { xs, zs, at, length, node, next: [] }
+  const step = length / count || 1
+  const bends = xs.map((_, i) => {
+    if (i === 0 || i === count) return 0
+    return Math.abs(turnBetween([xs[i] - xs[i - 1], zs[i] - zs[i - 1]], [xs[i + 1] - xs[i], zs[i + 1] - zs[i]])) / step
+  })
+  return { xs, zs, bends, length, node, turn: 0, next: [] }
 }
 
-/** Offsets a centreline to the left of travel and shortens both ends to leave room for turns. */
-function lanePoints(points: [number, number][], offset: number): [number, number][] {
+/** The left lane of a road, or the left part of a one-way road: clear of the junctions at its ends, and with its corners driven round. */
+function makeLane(points: Point[], offset: number): Path {
   const centre = makePath(points, -1)
-  const trim = Math.min(4, centre.length * 0.35)
-  const out = { x: 0, z: 0 }
-  const picks = [trim, ...centre.at.filter((d) => d > trim && d < centre.length - trim), centre.length - trim]
-  return picks.map((d) => {
+  const room = Math.min(TURN_ROOM_M, centre.length * 0.38)
+  const [out, ahead, behind] = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }]
+  const count = Math.max(2, Math.round((centre.length - 2 * room) / SPACING_M))
+  const lane = Array.from({ length: count + 1 }, (_, k): Point => {
+    const d = room + ((centre.length - 2 * room) * k) / count
     pointOn(centre, d, out)
-    const x = out.x
-    const z = out.z
-    pointOn(centre, d + 0.5, out)
-    const ax = out.x
-    const az = out.z
-    pointOn(centre, d - 0.5, out)
-    const length = Math.hypot(ax - out.x, az - out.z) || 1
-    const dx = (ax - out.x) / length
-    const dz = (az - out.z) / length
-    return [x + dz * offset, z - dx * offset]
+    pointOn(centre, d + 0.6, ahead)
+    pointOn(centre, d - 0.6, behind)
+    const long = Math.hypot(ahead.x - behind.x, ahead.z - behind.z) || 1
+    return [out.x + ((ahead.z - behind.z) / long) * offset, out.z - ((ahead.x - behind.x) / long) * offset]
+  })
+  for (let pass = 0; pass < 16; pass += 1) {
+    for (const axis of [0, 1]) {
+      let before = lane[0][axis]
+      for (let i = 1; i < count; i += 1) {
+        const here = lane[i][axis]
+        lane[i][axis] = (before + 2 * here + lane[i + 1][axis]) / 4
+        before = here
+      }
+    }
+  }
+  return makePath(lane, -1)
+}
+
+function pointOn({ xs, zs, length }: Path, s: number, out: { x: number; z: number }): void {
+  const at = Math.max(0, Math.min(xs.length - 1, (s / (length || 1)) * (xs.length - 1)))
+  const i = Math.min(xs.length - 2, Math.floor(at))
+  out.x = xs[i] + (xs[i + 1] - xs[i]) * (at - i)
+  out.z = zs[i] + (zs[i + 1] - zs[i]) * (at - i)
+}
+
+/** The way a path runs at its start or its end. */
+function direction({ xs, zs }: Path, end: boolean): Point {
+  const i = end ? xs.length - 1 : 1
+  const length = Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]) || 1
+  return [(xs[i] - xs[i - 1]) / length, (zs[i] - zs[i - 1]) / length]
+}
+
+/** Whether a circle on the ground is free of posts and trunks. */
+type Clear = (x: number, z: number, radius: number) => boolean
+
+/** Whether a car gets round a path without brushing anything: its rear wheels cut the corner. */
+function carPasses({ xs, zs }: Path, [ax, az]: Point, clear: Clear): boolean {
+  const { wheelbaseM, widthM } = VEHICLE_SPECS.car
+  let [rx, rz] = [xs[0] - ax * wheelbaseM, zs[0] - az * wheelbaseM]
+  return xs.every((x, i) => {
+    const long = Math.hypot(x - rx, zs[i] - rz) || 1
+    const [ux, uz] = [(x - rx) / long, (zs[i] - rz) / long]
+    rx = x - ux * wheelbaseM
+    rz = zs[i] - uz * wheelbaseM
+    return [-0.2, 0.3, 0.7, 1.2].every((share) => clear(rx + ux * share * wheelbaseM, rz + uz * share * wheelbaseM, widthM / 2 + 0.15))
   })
 }
 
-function pointOn(path: Path, s: number, out: { x: number; z: number }): void {
-  const { xs, zs, at } = path
-  let i = 1
-  while (i < at.length - 1 && at[i] < s) i += 1
-  const span = at[i] - at[i - 1] || 1
-  const t = Math.max(0, Math.min(1, (s - at[i - 1]) / span))
-  out.x = xs[i - 1] + (xs[i] - xs[i - 1]) * t
-  out.z = zs[i - 1] + (zs[i] - zs[i - 1]) * t
-}
-
-function direction(path: Path, end: boolean): [number, number] {
-  const n = path.xs.length
-  const [i, j] = end ? [n - 2, n - 1] : [0, 1]
-  const length = Math.hypot(path.xs[j] - path.xs[i], path.zs[j] - path.zs[i]) || 1
-  return [(path.xs[j] - path.xs[i]) / length, (path.zs[j] - path.zs[i]) / length]
-}
-
-function connector(from: Path, to: Path, node: number, uTurn: boolean): Path {
-  const x0 = from.xs[from.xs.length - 1]
-  const z0 = from.zs[from.zs.length - 1]
-  const [ax, az] = direction(from, true)
-  const [bx, bz] = direction(to, false)
-  const reach = uTurn ? 4 : Math.hypot(to.xs[0] - x0, to.zs[0] - z0) * 0.45
-  const points: [number, number][] = []
-  for (let k = 0; k <= 14; k += 1) {
-    const t = k / 14
-    const u = 1 - t
-    points.push([
-      u * u * u * x0 + 3 * u * u * t * (x0 + ax * reach) + 3 * u * t * t * (to.xs[0] - bx * reach) + t * t * t * to.xs[0],
-      u * u * u * z0 + 3 * u * u * t * (z0 + az * reach) + 3 * u * t * t * (to.zs[0] - bz * reach) + t * t * t * to.zs[0],
-    ])
+/** From one lane into the next: an easy bend, or a tighter one further out where something stands at the corner. */
+function connector(from: Path, to: Path, node: number, uTurn: boolean, clear: Clear): Path {
+  const [x0, z0] = [from.xs[from.xs.length - 1], from.zs[from.zs.length - 1]]
+  const long = Math.hypot(to.xs[0] - x0, to.zs[0] - z0)
+  let path = join(from, to, node, uTurn ? 5 : long * 0.41)
+  for (const share of uTurn ? [] : [0.5, 0.6, 0.72, 0.85]) {
+    if (carPasses(path, direction(from, true), clear)) break
+    path = join(from, to, node, long * share)
   }
-  const path = makePath(points, node)
+  path.turn = uTurn ? Math.PI : turnBetween(direction(from, true), direction(to, false))
   path.next.push(to)
   return path
 }
 
-function buildLanes(life: LifeData, area: 'campus' | 'outside' | 'any'): Path[] {
+/** A smooth curve on from the end of one lane to the start of another; it keeps straight on for about `reach` metres. */
+function join(from: Path, to: Path, node: number, reach: number): Path {
+  const [x0, z0] = [from.xs[from.xs.length - 1], from.zs[from.zs.length - 1]]
+  const [x1, z1] = [to.xs[0], to.zs[0]]
+  const [a, b] = [direction(from, true), direction(to, false)]
+  const points = Array.from({ length: 25 }, (_, k): Point => {
+    const t = k / 24
+    const u = 1 - t
+    const bend = (p0: number, p1: number, p2: number, p3: number) => u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3
+    return [bend(x0, x0 + a[0] * reach, x1 - b[0] * reach, x1), bend(z0, z0 + a[1] * reach, z1 - b[1] * reach, z1)]
+  })
+  return makePath(points, node, SPACING_M / 2)
+}
+
+/** Leaves out roads that lead nowhere, where everybody would have to turn round. */
+function through(edges: RoadEdge[]): RoadEdge[] {
+  let left = edges
+  for (;;) {
+    const arms = new Map<number, number>()
+    for (const { a, b } of left) for (const node of [a, b]) arms.set(node, (arms.get(node) ?? 0) + 1)
+    const kept = left.filter(({ a, b }) => (arms.get(a) ?? 0) > 1 && (arms.get(b) ?? 0) > 1)
+    if (kept.length === left.length) return left
+    left = kept
+  }
+}
+
+function buildLanes(life: LifeData, area: 'campus' | 'outside' | 'any', clear: Clear): Path[] {
+  const roads = life.edges.filter((edge) => edge.use === 'vehicle' && (area === 'any' || edge.area === area) && edge.lengthM >= 2)
+  const open = through(roads)
   const starts = life.nodes.map((): Path[] => [])
-  const ends = life.nodes.map((): { lane: Path; reverse: Path }[] => [])
+  const ends = life.nodes.map((): { lane: Path; reverse: Path | null }[] => [])
+  const arms = life.nodes.map(() => 0)
   const lanes: Path[] = []
-  for (const edge of life.edges) {
-    if (edge.use !== 'vehicle' || (area !== 'any' && edge.area !== area) || edge.lengthM < 2) continue
-    const offset = Math.min(edge.widthM / 4, 2.75)
-    const forward = makePath(lanePoints(edge.points, offset), -1)
-    const backward = makePath(lanePoints([...edge.points].reverse(), offset), -1)
-    lanes.push(forward, backward)
-    starts[edge.a].push(forward)
-    starts[edge.b].push(backward)
-    ends[edge.b].push({ lane: forward, reverse: backward })
-    ends[edge.a].push({ lane: backward, reverse: forward })
+  // A lone road is driven up and down.
+  for (const { a, b, points, widthM, oneway } of open.length ? open : roads) {
+    const offset = Math.min(widthM / 4, 2.75)
+    const forward = makeLane(points, oneway ? offset * 0.45 : offset)
+    const backward = oneway ? null : makeLane([...points].reverse(), offset)
+    lanes.push(forward)
+    starts[a].push(forward)
+    ends[b].push({ lane: forward, reverse: backward })
+    arms[a] += 1
+    arms[b] += 1
+    if (!backward) continue
+    lanes.push(backward)
+    starts[b].push(backward)
+    ends[a].push({ lane: backward, reverse: forward })
   }
   ends.forEach((incoming, node) => {
-    const junction = starts[node].length >= 3 ? node : -1
     for (const { lane, reverse } of incoming) {
       const onward = starts[node].filter((out) => out !== reverse)
-      // A dead end (or the edge of the chosen area) turns round.
-      for (const out of onward.length ? onward : [reverse]) lane.next.push(connector(lane, out, junction, out === reverse))
+      if (!onward.length && reverse) onward.push(reverse)
+      for (const out of onward) lane.next.push(connector(lane, out, arms[node] >= 3 ? node : -1, out === reverse, clear))
     }
   })
   return lanes
 }
 
-/** The largest connected part of the lanes: on a road cut off from it, a vehicle would go up and down for ever. */
+/** The largest part of the lanes in which each leads to every other: nobody gets lost in the rest or stuck at its end. */
 function connected(lanes: Path[]): Path[] {
-  const left = new Set(lanes)
-  let largest: Path[] = []
-  for (const lane of left) {
-    left.delete(lane)
-    const part = [lane]
-    for (const { next } of part) for (const turn of next) for (const onward of turn.next) if (left.delete(onward)) part.push(onward)
-    if (part.length > largest.length) largest = part
+  const before = new Map(lanes.map((lane): [Path, Path[]] => [lane, []]))
+  for (const lane of lanes) for (const turn of lane.next) before.get(turn.next[0])?.push(lane)
+  const reach = (from: Path, onward: (lane: Path) => Path[]) => {
+    const found = new Set([from])
+    for (const lane of found) for (const next of onward(lane)) found.add(next)
+    return found
   }
-  return lanes.filter((lane) => largest.includes(lane))
+  let largest = new Set<Path>()
+  const left = new Set(lanes)
+  for (const lane of left) {
+    const back = reach(lane, (at) => before.get(at) ?? [])
+    const part = new Set([...reach(lane, (at) => at.next.map((turn) => turn.next[0]))].filter((at) => back.has(at)))
+    for (const one of part) left.delete(one)
+    if (part.size > largest.size) largest = part
+  }
+  for (const lane of largest) lane.next = lane.next.filter((turn) => largest.has(turn.next[0]))
+  return lanes.filter((lane) => largest.has(lane))
 }
 
 const headingWest = (path: Path) => path.xs[path.xs.length - 1] - path.xs[0] < -path.length * 0.8
@@ -235,6 +341,8 @@ export function createTraffic(
     seed?: number
     kinds?: VehicleKind[]
     area?: 'campus' | 'outside' | 'any'
+    /** Whether a circle on the ground is free of posts and trunks, which turns then keep clear of. */
+    clear?: Clear
     /** May veto moving a stuck vehicle, e.g. when either place is on screen. Not used at start-up. */
     canRelocate?: (from: { x: number; z: number }, to: { x: number; z: number }) => boolean
     /**
@@ -244,14 +352,13 @@ export function createTraffic(
     convoy?: { count: number; from: [number, number]; via?: [number, number] }
   } = {},
 ): Traffic {
-  const { seed = 1, kinds = DEFAULT_KINDS, area = 'campus', canRelocate, convoy } = options
+  const { seed = 1, kinds = DEFAULT_KINDS, area = 'campus', clear = () => true, canRelocate, convoy } = options
   const random = createRandom(seed)
-  const lanes = connected(buildLanes(life, area))
+  const lanes = connected(buildLanes(life, area, clear))
   const owners = new Int16Array(life.nodes.length).fill(-1)
   const probe = { x: 0, z: 0 }
-  const ahead = { x: 0, z: 0 }
-  const behind = { x: 0, z: 0 }
-  const pose = { x: 0, z: 0, heading: 0 }
+  /** where a vehicle would stand, set by `poseAt` */
+  const pose = { x: 0, z: 0, heading: 0, rearX: 0, rearZ: 0, steer: 0 }
   let carry = 0
   let relocations = 0
   let actors: Actors = {}
@@ -262,7 +369,7 @@ export function createTraffic(
   const roundM = round.reduce((sum, path) => sum + path.length, 0)
 
   const fillRoute = ({ route, convoy: member }: Driver) => {
-    while (route.length < 4) {
+    while (route.length < 5) {
       if (member) {
         route.push(round[(member.at + route.length) % round.length])
         continue
@@ -280,53 +387,80 @@ export function createTraffic(
     pointOn(route[i], d, out)
   }
 
-  const poseAt = (driver: Driver, s: number) => {
-    onRoute(driver.route, s, probe)
-    onRoute(driver.route, s + 1.2, ahead)
-    onRoute(driver.route, Math.max(0, s - 1.2), behind)
-    pose.x = probe.x
-    pose.z = probe.z
-    pose.heading = Math.atan2(ahead.x - behind.x, behind.z - ahead.z)
+  /** The front axle runs on the lane, `s` metres along it for the middle of the vehicle; the rear axle is drawn after it. */
+  const poseAt = ({ route, rear, body }: Driver, s: number) => {
+    const { wheelbaseM, rearM } = VEHICLE_SPECS[body.kind]
+    const front = s + wheelbaseM - rearM
+    onRoute(route, front + 0.35, probe)
+    const [wayX, wayZ] = [probe.x, probe.z]
+    onRoute(route, front - 0.35, probe)
+    const toward = Math.atan2(wayX - probe.x, probe.z - wayZ)
+    onRoute(route, front, probe)
+    const [dx, dz] = [probe.x - rear.x, probe.z - rear.z]
+    const long = Math.hypot(dx, dz) || 1
+    const [ux, uz] = [dx / long, dz / long]
+    pose.rearX = probe.x - ux * wheelbaseM
+    pose.rearZ = probe.z - uz * wheelbaseM
+    pose.x = pose.rearX + ux * rearM
+    pose.z = pose.rearZ + uz * rearM
+    pose.heading = Math.atan2(ux, -uz)
+    pose.steer = Math.atan2(Math.sin(toward - pose.heading), Math.cos(toward - pose.heading))
   }
 
-  /** Deepest overlap of a circle with a body's footprint; 0 when apart. */
-  const overlapBody = (x: number, z: number, r: number, body: VehicleBody): number => {
+  /** Metres between the edge of a circle and a body's footprint; negative where they overlap. */
+  const gapTo = (x: number, z: number, r: number, body: VehicleBody): number => {
     const spec = VEHICLE_SPECS[body.kind]
     const radius = spec.widthM / 2
-    const reach = r + spec.lengthM / 2
-    if (Math.abs(body.x - x) > reach + radius || Math.abs(body.z - z) > reach + radius) return 0
     const fx = Math.sin(body.heading)
     const fz = -Math.cos(body.heading)
     const half = spec.lengthM / 2 - radius
     const along = Math.max(-half, Math.min(half, (x - body.x) * fx + (z - body.z) * fz))
-    return Math.max(0, r + radius - Math.hypot(x - body.x - fx * along, z - body.z - fz * along))
+    return Math.hypot(x - body.x - fx * along, z - body.z - fz * along) - r - radius
   }
 
   const PEOPLE = 1
   const TRAFFIC = 2
-  /** What a circle touches: 0, people or the player, or other traffic. */
+  /** What `touching` found, and how fast it moves the way `self` faces. */
+  const found = { what: 0, speed: 0, beside: false }
+  /** What a circle touches: nothing, people or the player with their vehicle, or other traffic. Notes people standing close by, too. */
   const touching = (self: Driver, x: number, z: number, r: number): number => {
-    for (const other of drivers) if (other !== self && overlapBody(x, z, r, other.body) > 0) return TRAFFIC
-    for (const body of actors.vehicles ?? []) if (overlapBody(x, z, r, body) > 0) return PEOPLE
-    const player = actors.player
-    if (player && Math.hypot(player[0] - x, player[1] - z) < r + PLAYER_RADIUS) return PEOPLE
-    for (const person of actors.people ?? []) if (Math.hypot(person.x - x, person.z - z) < r + PERSON_RADIUS) return PEOPLE
+    found.what = 0
+    found.speed = 0
+    found.beside = false
+    const meet = (what: number, body?: VehicleBody) => {
+      found.what = what
+      found.speed = body ? Math.max(0, body.speed * Math.cos(body.heading - self.body.heading)) : 0
+      return what
+    }
+    for (const other of drivers) if (other !== self && gapTo(x, z, r, other.body) < 0) return meet(TRAFFIC, other.body)
+    for (const body of actors.vehicles ?? []) if (gapTo(x, z, r, body) < 0) return meet(PEOPLE, body)
+    const { player } = actors
+    if (player) {
+      const gap = Math.hypot(player[0] - x, player[1] - z) - r - PLAYER_RADIUS
+      if (gap < 0) return meet(PEOPLE)
+      if (gap < BESIDE_M) found.beside = true
+    }
+    for (const person of actors.people ?? []) {
+      const gap = Math.hypot(person.x - x, person.z - z) - r - PERSON_RADIUS
+      if (gap < 0) return meet(PEOPLE)
+      if (gap < BESIDE_M) found.beside = true
+    }
     return 0
   }
 
-  /** Total overlap of this vehicle, at `pose`, with everything else. */
-  const crush = (self: Driver): number => {
+  /** Total overlap of this vehicle, at a place, with everything else. */
+  const crush = (self: Driver, at: VehiclePose): number => {
     const spec = VEHICLE_SPECS[self.body.kind]
     const r = spec.widthM / 2
     const count = Math.ceil((spec.lengthM - spec.widthM) / r) + 1
     let total = 0
     for (let i = 0; i < count; i += 1) {
       const along = (i / Math.max(1, count - 1) - 0.5) * (spec.lengthM - spec.widthM)
-      const x = pose.x + Math.sin(pose.heading) * along
-      const z = pose.z - Math.cos(pose.heading) * along
-      for (const other of drivers) if (other !== self) total += overlapBody(x, z, r, other.body)
-      for (const body of actors.vehicles ?? []) total += overlapBody(x, z, r, body)
-      const player = actors.player
+      const x = at.x + Math.sin(at.heading) * along
+      const z = at.z - Math.cos(at.heading) * along
+      for (const other of drivers) if (other !== self) total += Math.max(0, -gapTo(x, z, r, other.body))
+      for (const body of actors.vehicles ?? []) total += Math.max(0, -gapTo(x, z, r, body))
+      const { player } = actors
       if (player) total += Math.max(0, r + PLAYER_RADIUS - Math.hypot(player[0] - x, player[1] - z))
       for (const person of actors.people ?? []) total += Math.max(0, r + PERSON_RADIUS - Math.hypot(person.x - x, person.z - z))
     }
@@ -343,10 +477,21 @@ export function createTraffic(
 
   /** Sets a driver down `s` metres along its first path, standing still. */
   const settle = (driver: Driver, s: number) => {
+    const { body, route, rear } = driver
     driver.s = s
     driver.blockedS = 0
+    // The rear axle starts on the lane as well, or straight behind the start of it.
+    const { rearM } = VEHICLE_SPECS[body.kind]
+    onRoute(route, Math.max(0, s - rearM), rear)
+    const [dx, dz] = direction(route[0], false)
+    const short = Math.max(0, rearM - s)
+    rear.x -= dx * short
+    rear.z -= dz * short
     poseAt(driver, s)
-    Object.assign(driver.body, { x: pose.x, z: pose.z, heading: pose.heading, speed: 0 })
+    rear.x = pose.rearX
+    rear.z = pose.rearZ
+    Object.assign(body, { x: pose.x, z: pose.z, heading: pose.heading, speed: 0, along: 0, aside: 0, steer: 0, braking: false, signal: 0 })
+    Object.assign(body.last, { x: pose.x, z: pose.z, heading: pose.heading })
   }
 
   /** Puts a driver on a random lane, well clear of everything; a bus of the convoy stays on its round. */
@@ -382,40 +527,35 @@ export function createTraffic(
     return false
   }
 
+  const newDriver = (id: string, kind: VehicleKind, member?: Driver['convoy']): Driver => ({
+    body: { id, kind, x: 1e6, z: 1e6, heading: 0, speed: 0, last: { x: 1e6, z: 1e6, heading: 0 }, steer: 0, along: 0, aside: 0, braking: false, signal: 0 },
+    rear: { x: 1e6, z: 1e6 },
+    route: member ? [round[member.at]] : [],
+    s: 0,
+    odometer: 0,
+    blockedS: 0,
+    holds: [],
+    convoy: member,
+  })
   const drivers: Driver[] = []
 
   // The convoy sets off nose to tail at the gate end of its round, the last bus at the very start.
-  let ahead_: Driver | null = null
+  let inFront: Driver | null = null
   for (let i = 0; round.length && i < (convoy?.count ?? 0); i += 1) {
     const along = ((convoy as { count: number }).count - 1 - i) * CONVOY_SPACING_M + VEHICLE_SPECS.bus.lengthM / 2
     let at = round.length - 1
     while (at > 0 && roundAt[at] > along % roundM) at -= 1
-    const driver: Driver = {
-      body: { id: `convoy-${i + 1}`, kind: 'bus', x: 1e6, z: 1e6, heading: 0, speed: 0 },
-      route: [round[at]],
-      s: 0,
-      odometer: 0,
-      blockedS: 0,
-      holds: [],
-      convoy: { at, follows: ahead_ },
-    }
+    const driver = newDriver(`convoy-${i + 1}`, 'bus', { at, follows: inFront })
     fillRoute(driver)
     settle(driver, (along % roundM) - roundAt[at])
     drivers.push(driver)
-    ahead_ = driver
+    inFront = driver
   }
 
   // Everyone else finds a free place clear of the convoy, and is listed before it.
   const buses = drivers.length
   kinds.forEach((kind, index) => {
-    const driver: Driver = {
-      body: { id: `traffic-${index + 1}`, kind, x: 1e6 + index * 100, z: 1e6, heading: 0, speed: 0 },
-      route: [],
-      s: 0,
-      odometer: 0,
-      blockedS: 0,
-      holds: [],
-    }
+    const driver = newDriver(`traffic-${index + 1}`, kind)
     if (lanes.length && place(driver, index)) drivers.splice(drivers.length - buses, 0, driver)
   })
 
@@ -429,28 +569,52 @@ export function createTraffic(
     const { body, route } = driver
     const spec = VEHICLE_SPECS[body.kind]
     const half = spec.lengthM / 2
-    let target = CRUISE[body.kind]
+    const { speed } = body
+    Object.assign(body.last, { x: body.x, z: body.z, heading: body.heading })
+    let cruise = CRUISE[body.kind]
     const leader = driver.convoy?.follows
-    if (leader && behindBy(driver, leader) > CONVOY_STRAGGLE_M) target *= 1.3
+    if (leader && behindBy(driver, leader) > CONVOY_STRAGGLE_M) cruise *= 1.3
+    /** the speed wanted half a second from now, and what holds it down */
+    let wanted = cruise
     let cause = 0
     let waiting = false
+    const early = speed * FORESIGHT_S
+    const limit = (value: number, why = 0) => {
+      if (value >= wanted) return
+      wanted = value
+      cause = why
+    }
 
-    // Junction ahead: slow down, and wait at the line until it is ours.
+    // Bends and junctions on the way: as fast as the turn allows, seen from as far as braking takes.
+    body.signal = 0
+    const sight = early + (speed * speed) / 3 + 4
+    let toPath = -driver.s
+    for (let i = 0; i < route.length && toPath < Math.max(sight, SIGNAL_M); i += 1) {
+      const { bends, length, node, turn } = route[i]
+      if (body.signal === 0 && Math.abs(turn) > SIGNAL_RAD && toPath < SIGNAL_M) body.signal = turn > 0 ? 1 : -1
+      if (node >= 0) limit(slow(CROSSING, toPath - half - early))
+      const step = length / (bends.length - 1)
+      for (let k = Math.max(0, Math.floor(-toPath / step)); k < bends.length && toPath + k * step < sight; k += 2) {
+        const bend = Math.max(bends[k], bends[k + 1] ?? 0)
+        if (bend > 0.01) limit(slow(Math.max(1.7, Math.sqrt(SIDEWAYS[body.kind] / bend)), toPath + k * step - early - 1))
+      }
+      toPath += length
+    }
+
+    // Junction ahead: wait at the line until it is ours.
     let toNext = route[0].length - driver.s
-    if (route[0].node >= 0) target = Math.min(target, 3.2)
-    for (let i = 1; i < 3; i += 1) {
+    for (let i = 1; i < 4; i += 1) {
       const path = route[i]
-      if (path.node >= 0 || path.length < 12) target = Math.min(target, Math.sqrt(3.2 ** 2 + 2 * COMFORT_BRAKE * Math.max(0, toNext - half)))
       if (path.node >= 0 && owners[path.node] !== index) {
         const line = toNext - half - 0.3
-        if (line < 9) {
+        if (line < 12) {
           if (owners[path.node] === -1 && line > -0.5) {
             owners[path.node] = index
             driver.holds.push({ node: path.node, until: driver.odometer + toNext + path.length + half + 1 })
             continue
           }
           if (line > -0.5) {
-            target = Math.min(target, Math.sqrt(2 * COMFORT_BRAKE * Math.max(0, line)))
+            limit(halt(line - early))
             waiting = line < 0.5
           }
         }
@@ -459,43 +623,53 @@ export function createTraffic(
       toNext += path.length
     }
 
-    // Anything in the lane ahead.
-    const look = (body.speed * body.speed) / (2 * COMFORT_BRAKE) + GAP_M + 3
+    // Anything in the lane ahead, and people right beside it.
+    const look = early + (speed * speed) / 4.4 + GAP_M + 3.5
+    let careful = false
     for (let d = 0.3; d <= look; d += 0.7) {
       onRoute(route, driver.s + half - spec.widthM / 2 + d, probe)
-      const found = touching(driver, probe.x, probe.z, spec.widthM / 2 + 0.02)
-      if (found) {
-        const allowed = Math.sqrt(2 * COMFORT_BRAKE * Math.max(0, d - GAP_M))
-        if (allowed < target) {
-          target = allowed
-          cause = found
-        }
+      if (touching(driver, probe.x, probe.z, spec.widthM / 2 + 0.02)) {
+        limit(slow(found.speed, d - GAP_M - early - found.speed * 0.7), found.what)
         break
+      }
+      if (found.beside && !careful) {
+        careful = true
+        limit(slow(CAREFUL, d - early))
       }
     }
 
-    body.speed = body.speed < target ? Math.min(target, body.speed + spec.accel * 0.5 * STEP_S) : Math.max(target, body.speed - spec.brake * STEP_S)
-    if (body.speed < 0.15 && target < 0.15) body.speed = 0
+    // The foot moves over to the pedal at its own pace, unless it is an emergency.
+    let gain = Math.min((wanted - speed) / FORESIGHT_S, spec.accel * 0.5 * (1 - (speed / (cruise * 1.02)) ** 4))
+    if (gain > -HARD) gain = Math.max(body.along - EASE_BRAKE * STEP_S, Math.min(body.along + EASE_IN * STEP_S, gain))
+    gain = Math.max(-spec.brake, gain)
+    let now = Math.max(0, speed + gain * STEP_S)
+    // Nobody creeps up on a gap of a few centimetres.
+    if (speed < 0.2 && wanted < (speed === 0 ? 0.7 : 0.2)) now = 0
+    body.along = now === 0 ? 0 : (now - speed) / STEP_S
+    body.braking = now === 0 || gain < -0.6
+    body.aside = 0
 
-    if (body.speed > 0) {
-      const s = driver.s + body.speed * STEP_S
-      const current = { x: body.x, z: body.z, heading: body.heading }
-      pose.x = current.x
-      pose.z = current.z
-      pose.heading = current.heading
-      const before = crush(driver)
+    if (now > 0) {
+      const s = driver.s + now * STEP_S
+      const before = crush(driver, body)
       poseAt(driver, s)
-      const after = crush(driver)
+      const after = crush(driver, pose)
       if (after > 0 && after >= before) {
         // Never drive into anything, whatever the look-ahead missed.
         cause = touching(driver, pose.x, pose.z, half) || TRAFFIC
-        body.speed = 0
+        now = 0
+        body.along = 0
+        body.braking = true
       } else {
-        poseAt(driver, s)
+        const turned = Math.atan2(Math.sin(pose.heading - body.heading), Math.cos(pose.heading - body.heading))
+        body.aside = (turned / STEP_S) * now
         body.x = pose.x
         body.z = pose.z
         body.heading = pose.heading
-        driver.odometer += body.speed * STEP_S
+        body.steer = Math.max(-spec.maxSteer, Math.min(spec.maxSteer, pose.steer))
+        driver.rear.x = pose.rearX
+        driver.rear.z = pose.rearZ
+        driver.odometer += now * STEP_S
         driver.s = s
         while (driver.s > route[0].length) {
           driver.s -= route[0].length
@@ -505,6 +679,7 @@ export function createTraffic(
         }
       }
     }
+    body.speed = now
 
     for (let i = driver.holds.length - 1; i >= 0; i -= 1) {
       const hold = driver.holds[i]
@@ -514,10 +689,10 @@ export function createTraffic(
     }
 
     driver.blockedS = body.speed < 0.15 ? driver.blockedS + STEP_S : 0
-    const limit = cause === TRAFFIC || waiting ? RELOCATE_TRAFFIC_S + index : RELOCATE_ANY_S
-    if (driver.blockedS > limit) {
+    const patience = cause === TRAFFIC || waiting ? RELOCATE_TRAFFIC_S + index : RELOCATE_ANY_S
+    if (driver.blockedS > patience) {
       if (place(driver, index, canRelocate)) relocations += 1
-      else if (refused) driver.blockedS = limit - RETRY_S
+      else if (refused) driver.blockedS = patience - RETRY_S
     }
   }
 
@@ -525,6 +700,9 @@ export function createTraffic(
     vehicles: drivers.map((driver) => driver.body),
     get relocations() {
       return relocations
+    },
+    get share() {
+      return Math.max(0, Math.min(1, carry / STEP_S))
     },
     step(dt, next = {}) {
       actors = next

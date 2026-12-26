@@ -55,6 +55,29 @@ test('the vehicle road graph is one connected network that crosses the boundary'
   assert.ok(life.edges.some((edge) => edge.use === 'foot'))
 })
 
+test('one-way roads run as they are mapped: into the campus on the south side of the avenue, out on the north', () => {
+  const mapped = campus.roads.filter((road) => road.oneway === 'yes')
+  assert.ok(mapped.length > 3)
+  const oneway = life.edges.filter((edge) => edge.oneway)
+  for (const edge of oneway) {
+    edge.points.slice(1).forEach((b, i) => {
+      const a = edge.points[i]
+      const middle = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+      const along = mapped.some((road) =>
+        road.points.slice(1).some((d, k) => {
+          const c = road.points[k]
+          return segmentDistance(middle, c, d) < 1 && (b[0] - a[0]) * (d[0] - c[0]) + (b[1] - a[1]) * (d[1] - c[1]) > 0
+        }),
+      )
+      assert.ok(along, `${a} to ${b}`)
+    })
+  }
+  const half = (west) => oneway.filter((edge) => edge.lengthM > 100 && (edge.points.at(-1)[0] < edge.points[0][0]) === west)
+  const northing = (edges) => edges.reduce((sum, edge) => sum + edge.points[0][1] + edge.points.at(-1)[1], 0) / edges.length
+  assert.ok(half(true).length > 0 && half(false).length > 0)
+  assert.ok(northing(half(true)) > northing(half(false)))
+})
+
 test('only the college buses and two cars are parked inside, and eight student bikes outside the gate', () => {
   // The owner's rule goes before the video: no motorbike, bicycle or auto-rickshaw is parked inside.
   const gate = structure('main-gate')

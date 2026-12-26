@@ -3,6 +3,7 @@
  * street lamps, what glossy things mirror, haze, and the film curve. It replaces three's own loop
  * over its lights, so that all of it agrees with the sky that is drawn.
  */
+import { BEAM_GLSL } from './beams'
 import { LAMP_GLSL } from './lamps'
 import { RIM_LAYERS, SURROUND_M } from './state'
 
@@ -50,6 +51,7 @@ uniform float softKept;
 #endif
 
 ${LAMP_GLSL}
+${BEAM_GLSL}
 
 /** What stands around a point: the sine of the skyline to the east, south, west and north, and the light coming up from the ground with the share of crowns overhead. */
 struct Around { vec4 rim; vec4 ground; };
@@ -189,7 +191,7 @@ directLight.direction = normalize((viewMatrix * vec4(sunWay, 0.0)).xyz);
 directLight.color = sunLight * sunOpen;
 RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
 vec3 iblIrradiance = vec3(0.0);
-vec3 irradiance = softLight(placeNormal, around) + lampsAt(vPlace, placeNormal);
+vec3 irradiance = softLight(placeNormal, around) + lampsAt(vPlace, placeNormal) + beamsAt(vPlace, placeNormal);
 #if defined( RE_IndirectSpecular )
   vec3 radiance = mirrored(reflect(normalize(vPlace - cameraPosition), placeNormal), material.roughness, around);
   vec3 clearcoatRadiance = vec3(0.0);

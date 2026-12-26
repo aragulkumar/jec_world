@@ -1,0 +1,359 @@
+{
+  "gpu": "gl",
+  "results": [
+    {
+      "profile": "desktop",
+      "views": [
+        {
+          "view": "aerial",
+          "calls": 63,
+          "triangles": 129467,
+          "cpuMs": 0.6,
+          "cpuP95": 2.1,
+          "gpuMs": 7.03,
+          "gpuP95": 7.33,
+          "fps": 252,
+          "dpr": 1
+        },
+        {
+          "view": "campus",
+          "calls": 55,
+          "triangles": 129290,
+          "cpuMs": 1.2,
+          "cpuP95": 2.5,
+          "gpuMs": 8.11,
+          "gpuP95": 8.88,
+          "fps": 276,
+          "dpr": 1
+        },
+        {
+          "view": "street",
+          "calls": 60,
+          "triangles": 264245,
+          "cpuMs": 1.2,
+          "cpuP95": 2.9,
+          "gpuMs": 7.41,
+          "gpuP95": 8.19,
+          "fps": 162,
+          "dpr": 1
+        },
+        {
+          "view": "avenue",
+          "calls": 37,
+          "triangles": 163427,
+          "cpuMs": 0.6,
+          "cpuP95": 4.1,
+          "gpuMs": 8.57,
+          "gpuP95": 9.17,
+          "fps": 86,
+          "dpr": 1
+        },
+        {
+          "view": "gate",
+          "calls": 67,
+          "triangles": 174087,
+          "cpuMs": 1.4,
+          "cpuP95": 6.4,
+          "gpuMs": 8.06,
+          "gpuP95": 8.72,
+          "fps": 102,
+          "dpr": 1
+        },
+        {
+          "view": "sports",
+          "calls": 61,
+          "triangles": 156031,
+          "cpuMs": 1.3,
+          "cpuP95": 25,
+          "gpuMs": 8.25,
+          "gpuP95": 9.06,
+          "fps": 91,
+          "dpr": 1
+        }
+      ],
+      "idleDrawsPerSecond": 0,
+      "start": {
+        "scriptMs": 5148,
+        "taskMs": 5250
+      },
+      "memoryMB": {
+        "jsHeap": 21.9,
+        "gpuBuffers": 9.4,
+        "gpuTextures": 98.5,
+        "gpuTargets": 39.6,
+        "canvas": 9.9,
+        "gpuTotal": 157.4
+      },
+      "objects": {
+        "geometries": 92,
+        "textures": 42
+      }
+    },
+    {
+      "profile": "phone",
+      "views": [
+        {
+          "view": "aerial",
+          "calls": 49,
+          "triangles": 72865,
+          "cpuMs": 2.3,
+          "cpuP95": 3.6,
+          "gpuMs": 2.39,
+          "gpuP95": 2.5,
+          "fps": 213,
+          "dpr": 1.25
+        },
+        {
+          "view": "campus",
+          "calls": 45,
+          "triangles": 70983,
+          "cpuMs": 3.1,
+          "cpuP95": 4.1,
+          "gpuMs": 2.64,
+          "gpuP95": 2.82,
+          "fps": 188,
+          "dpr": 1.25
+        },
+        {
+          "view": "street",
+          "calls": 41,
+          "triangles": 78679,
+          "cpuMs": 2.9,
+          "cpuP95": 5.6,
+          "gpuMs": 2.53,
+          "gpuP95": 3.52,
+          "fps": 187,
+          "dpr": 1.25
+        },
+        {
+          "view": "avenue",
+          "calls": 27,
+          "triangles": 66765,
+          "cpuMs": 2.3,
+          "cpuP95": 5,
+          "gpuMs": 1.9,
+          "gpuP95": 2.11,
+          "fps": 213,
+          "dpr": 1.25
+        },
+        {
+          "view": "gate",
+          "calls": 51,
+          "triangles": 82491,
+          "cpuMs": 3,
+          "cpuP95": 5.8,
+          "gpuMs": 2.49,
+          "gpuP95": 3.25,
+          "fps": 176,
+          "dpr": 1.25
+        },
+        {
+          "view": "sports",
+          "calls": 45,
+          "triangles": 68178,
+          "cpuMs": 2.7,
+          "cpuP95": 5.6,
+          "gpuMs": 2.7,
+          "gpuP95": 3.29,
+          "fps": 187,
+          "dpr": 1.25
+        }
+      ],
+      "idleDrawsPerSecond": 0,
+      "start": {
+        "scriptMs": 7425,
+        "taskMs": 7660
+      },
+      "memoryMB": {
+        "jsHeap": 21.4,
+        "gpuBuffers": 6.8,
+        "gpuTextures": 28.8,
+        "gpuTargets": 0,
+        "canvas": 17.6,
+        "gpuTotal": 53.3
+      },
+      "objects": {
+        "geometries": 84,
+        "textures": 37
+      }
+    }
+  ],
+  "against": [
+    {
+      "profile": "desktop",
+      "views": [
+        {
+          "view": "aerial",
+          "calls": 63,
+          "triangles": 124855,
+          "cpuMs": 0.6,
+          "cpuP95": 1.8,
+          "gpuMs": 6.89,
+          "gpuP95": 7.17,
+          "fps": 258,
+          "dpr": 1
+        },
+        {
+          "view": "campus",
+          "calls": 58,
+          "triangles": 130118,
+          "cpuMs": 1.2,
+          "cpuP95": 2.5,
+          "gpuMs": 7.98,
+          "gpuP95": 8.61,
+          "fps": 311,
+          "dpr": 1
+        },
+        {
+          "view": "street",
+          "calls": 67,
+          "triangles": 266181,
+          "cpuMs": 1.3,
+          "cpuP95": 2.9,
+          "gpuMs": 7.25,
+          "gpuP95": 8.13,
+          "fps": 201,
+          "dpr": 1
+        },
+        {
+          "view": "avenue",
+          "calls": 47,
+          "triangles": 190935,
+          "cpuMs": 0.7,
+          "cpuP95": 2.1,
+          "gpuMs": 8.38,
+          "gpuP95": 9.22,
+          "fps": 338,
+          "dpr": 1
+        },
+        {
+          "view": "gate",
+          "calls": 78,
+          "triangles": 179193,
+          "cpuMs": 1.3,
+          "cpuP95": 4.2,
+          "gpuMs": 7.93,
+          "gpuP95": 8.54,
+          "fps": 130,
+          "dpr": 1
+        },
+        {
+          "view": "sports",
+          "calls": 62,
+          "triangles": 155845,
+          "cpuMs": 1.2,
+          "cpuP95": 3.1,
+          "gpuMs": 8.1,
+          "gpuP95": 8.91,
+          "fps": 147,
+          "dpr": 1
+        }
+      ],
+      "idleDrawsPerSecond": 0,
+      "start": {
+        "scriptMs": 4016,
+        "taskMs": 4078
+      },
+      "memoryMB": {
+        "jsHeap": 19.7,
+        "gpuBuffers": 9.4,
+        "gpuTextures": 98.5,
+        "gpuTargets": 39.6,
+        "canvas": 9.9,
+        "gpuTotal": 157.3
+      },
+      "objects": {
+        "geometries": 99,
+        "textures": 39
+      }
+    },
+    {
+      "profile": "phone",
+      "views": [
+        {
+          "view": "aerial",
+          "calls": 49,
+          "triangles": 72073,
+          "cpuMs": 2.1,
+          "cpuP95": 3.3,
+          "gpuMs": 2.39,
+          "gpuP95": 2.52,
+          "fps": 231,
+          "dpr": 1.25
+        },
+        {
+          "view": "campus",
+          "calls": 45,
+          "triangles": 70455,
+          "cpuMs": 3,
+          "cpuP95": 4.3,
+          "gpuMs": 2.54,
+          "gpuP95": 2.67,
+          "fps": 192,
+          "dpr": 1.25
+        },
+        {
+          "view": "street",
+          "calls": 41,
+          "triangles": 78671,
+          "cpuMs": 3.2,
+          "cpuP95": 5.7,
+          "gpuMs": 3.29,
+          "gpuP95": 3.47,
+          "fps": 183,
+          "dpr": 1.25
+        },
+        {
+          "view": "avenue",
+          "calls": 27,
+          "triangles": 57033,
+          "cpuMs": 2.1,
+          "cpuP95": 4.6,
+          "gpuMs": 1.8,
+          "gpuP95": 1.89,
+          "fps": 221,
+          "dpr": 1.25
+        },
+        {
+          "view": "gate",
+          "calls": 56,
+          "triangles": 83159,
+          "cpuMs": 3.2,
+          "cpuP95": 5.7,
+          "gpuMs": 3,
+          "gpuP95": 3.38,
+          "fps": 171,
+          "dpr": 1.25
+        },
+        {
+          "view": "sports",
+          "calls": 45,
+          "triangles": 67954,
+          "cpuMs": 2.6,
+          "cpuP95": 5.1,
+          "gpuMs": 2.62,
+          "gpuP95": 3.22,
+          "fps": 207,
+          "dpr": 1.25
+        }
+      ],
+      "idleDrawsPerSecond": 0,
+      "start": {
+        "scriptMs": 5840,
+        "taskMs": 6044
+      },
+      "memoryMB": {
+        "jsHeap": 19.2,
+        "gpuBuffers": 6.6,
+        "gpuTextures": 28.8,
+        "gpuTargets": 0,
+        "canvas": 17.6,
+        "gpuTotal": 53.1
+      },
+      "objects": {
+        "geometries": 89,
+        "textures": 34
+      }
+    }
+  ]
+}

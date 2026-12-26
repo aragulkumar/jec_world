@@ -7,6 +7,8 @@ export interface LifeSnapshot {
   vehicles: { id: string; kind: VehicleKind; position: [number, number] }[]
   traffic: { id: string; kind: VehicleKind; position: [number, number] }[]
   people: [number, number][]
+  /** how long they have been moving in all, in their own time */
+  seconds: number
   /** draw calls and triangles of vehicles, traffic and people in the last frame; the walking student apart */
   drawn: { calls: number; triangles: number }
 }
