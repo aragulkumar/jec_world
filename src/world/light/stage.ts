@@ -136,21 +136,46 @@ vec3 unfilm(vec3 y) {
   return (-b - sqrt(max(b * b - 0.56 * a * y, 0.0))) / (2.0 * a);
 }
 
+float codeAt(ivec2 p) {
+  float d = texelFetch(depth, clamp(p, ivec2(0), ivec2(size) - 1), 0).r;
+  return farCode(range.x * range.y / (range.y - d * (range.y - range.x)));
+}
+
 void main() {
-  vec4 seen = texelFetch(picture, ivec2(gl_FragCoord.xy), 0);
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  vec4 seen = texelFetch(picture, at, 0);
   color = vec4(seen.rgb, 1.0);
   if (fine < 0.5) return;
-  float d = texelFetch(depth, ivec2(gl_FragCoord.xy), 0).r;
-  float here = farCode(range.x * range.y / (range.y - d * (range.y - range.x)));
+  float d = texelFetch(depth, at, 0).r;
+  float here = codeAt(at);
   // Four reads, each the middle of four values, cover the whole pattern; those beyond an edge hardly count.
   vec2 texel = 2.0 / size;
+  vec3 found[4];
   vec3 sum = vec3(0.0);
+  float jump = 0.0;
   for (int k = 0; k < 4; k += 1) {
-    vec3 near = texture(corners, spot + (vec2(k & 1, k >> 1) * 2.0 - 1.0) * texel).rgb;
-    float weight = 1.0 / (0.004 + abs(near.g - here));
-    sum += vec3(near.r, 1.0, near.b) * weight;
+    found[k] = texture(corners, spot + (vec2(k & 1, k >> 1) * 2.0 - 1.0) * texel).rgb;
+    float off = abs(found[k].g - here);
+    jump = max(jump, off);
+    sum += vec3(found[k].r, 1.0, found[k].b) / (0.004 + off);
   }
   sum /= sum.y;
+  if (jump > 0.004) {
+    // A pixel on an outline holds the colours of both sides, but the distance of only one of them. How much of the
+    // other side is in it shows in its colour, and it gets that much of the shade over there.
+    vec4 around = abs(vec4(codeAt(at - ivec2(1, 0)), codeAt(at + ivec2(1, 0)), codeAt(at - ivec2(0, 1)), codeAt(at + ivec2(0, 1))) - here);
+    ivec2 way = max(around.x, around.y) > max(around.z, around.w) ? ivec2(around.x > around.y ? -1 : 1, 0) : ivec2(0, around.z > around.w ? -1 : 1);
+    float there = codeAt(at + way);
+    if (abs(there - here) > 0.004) {
+      vec3 own = texelFetch(picture, clamp(at - way, ivec2(0), ivec2(size) - 1), 0).rgb;
+      vec3 step_ = texelFetch(picture, clamp(at + way, ivec2(0), ivec2(size) - 1), 0).rgb - own;
+      float apart = dot(step_, step_);
+      float share = apart > 0.0006 ? clamp(dot(seen.rgb - own, step_) / apart, 0.0, 1.0) : 0.5;
+      vec3 other = vec3(0.0);
+      for (int k = 0; k < 4; k += 1) other += vec3(found[k].r, 1.0, found[k].b) / (0.004 + abs(found[k].g - there));
+      sum = mix(sum, other / other.y, share);
+    }
+  }
   // The picture is already as the screen wants it, so the shade is bent the same way.
   color.rgb *= pow(mix(1.0, sum.x, seen.a), 0.4545);
   if (sum.z > 0.004) {

@@ -35,6 +35,8 @@ export interface HeldView {
   target: [number, number, number]
   /** vertical, degrees */
   fov?: number
+  /** near plane in metres; 0.5 as on foot if left out */
+  near?: number
 }
 
 declare global {
@@ -73,7 +75,7 @@ export function DebugBridge() {
     camera.position.fromArray(pose.position)
     camera.lookAt(...pose.target)
     camera.fov = pose.fov ?? 50
-    camera.near = 0.5
+    camera.near = pose.near ?? 0.5
     camera.clearViewOffset()
     camera.updateMatrixWorld()
     runtimeState.target.fromArray(pose.target)

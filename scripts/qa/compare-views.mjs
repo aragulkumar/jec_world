@@ -1,10 +1,11 @@
 /**
  * Cameras for side-by-side comparisons, one set for each part of the world. Metres of the campus, as in views.mjs.
- * `light` is the time of day, `phone` the touch screen of 390 × 844 at 2×, `title` what to look at.
+ * `light` is the time of day, `phone` the touch screen of 390 × 844 at 2×, `title` what to look at, `crop` the part
+ * shown of a picture of 1440 × 900 points (390 × 844 on phones): left, top, width, height.
  */
 import { AUDIT_VIEWS, BENCH_VIEWS } from './views.mjs'
 
-/** @typedef {{ name: string, title: string, position: number[], target: number[], fov?: number, light?: 'day' | 'noon' | 'golden' | 'dusk' | 'night', phone?: boolean, quality?: 'high' | 'low' }} CompareView */
+/** @typedef {{ name: string, title: string, position: number[], target: number[], fov?: number, light?: 'day' | 'noon' | 'golden' | 'dusk' | 'night', phone?: boolean, quality?: 'high' | 'low', crop?: number[] }} CompareView */
 
 const view = (name, title, position, target, fov = 50, more = {}) => ({ name, title, position, target, fov, ...more })
 const night = { light: 'night' }
@@ -144,6 +145,33 @@ export const COMPARE_SETS = {
     view('14-flag-shade', 'Shadow of the flag on the grass, night', [62, 2.6, 7], [55.5, 0, 12], 45, night),
     view('15-phone', 'Phone, over the campus', [150, 40, 120], [-10, 4, 10], 60, phone),
     view('16-phone-air', 'Phone, from the air', [-600, 260, -500], [0, 0, 50], 60, phone),
+  ],
+  /** The coherence pass: places taken at random, and what gave each of them away. */
+  final: [
+    view('01-jets', 'Jets of the water channel', [-11, 1.75, 11.2], [-15, 1, 8.4], 45),
+    view('02-channel', 'Water channel, golden hour', [2, 1.7, 8.5], [-20, 1.3, 7.5], 40, golden),
+    view('03-paving', 'Dirt in the joints of the paving', [60, 26, 60], [20, 0, 30]),
+    view('04-paving-near', 'The same at eye level', [30, 1.7, 44], [26, 0, 38], 55),
+    view('05-shore', 'Edge of the strip along the lake', [180, 1.7, -205], [260, 1, -290], 60),
+    view('06-shore-above', 'The same from above', [186, 45, -196], [186, 0, -226], 60),
+    view('07-blades', 'Blades of grass that hung in the air at the wall', [-40.206, 1.7, 266.827], [-36.309, 1.4, 286.443], 60),
+    view('08-blades-court', 'The same under a palm', [21.2, 1.7, -45.8], [12.2, 2.4, -33.8]),
+    view('09-dapple', 'Square blocks of light in the shade of trees', [-247.123, 1.7, 67.377], [-233.564, -0.896, 82.079], 60, { crop: [380, 735, 256, 160] }),
+    view('10-corners', 'Stepped edges of columns and arches', [68.462, 1.7, 62.093], [48.929, -2.772, 66.388], 60, { crop: [300, 150, 256, 160] }),
+    view('11-dashes', 'Dashed dark lines along inner corners', [-22, 5.2, 27], [-36, 7.2, 48], 50, { crop: [980, 320, 256, 160] }),
+    view('12-rooms', 'Rooms behind the arches of the court', [-142.548, 1.7, 271.066], [-124.45, -2.886, 262.554], 60, { crop: [13, 100, 360, 225] }),
+    view('13-trunk', 'Fork and bark', [-171.7, 1.7, 79.3], [-175.43, 2.9, 76.5], 42),
+    view('14-soil', 'Soil and foot of a tree', [-172.596, 1.7, 81.577], [-178.983, -2.333, 62.624], 60),
+    view('15-palms', 'Trunks of the royal palms', [214, 1.8, 26.5], [246, 4.2, 31], 40),
+    view('16-petals', 'Dark dots on blossom', [61.4, 1.7, -227.425], [71.109, 0.381, -244.91], 60, { crop: [960, 380, 330, 206] }),
+    view('17-net', 'Net that ended in open threads', [-79.9, 1.7, 95.6], [-70.8, 0.1, 113.4], 60),
+    view('18-sign-night', 'Letters at night', [82, 1.9, 18], [66, 1.3, 26], 45, night),
+    view('19-road', 'Main road outside, from the east', [800, 60, 140], [60, 0, 20], 45),
+    view('20-road-dusk', 'Main road outside, dusk', [760, 38, 190], [600, 0, 20], 45, dusk),
+    view('21-road-night', 'Main road outside, night', [760, 38, 190], [600, 0, 20], 45, night),
+    view('22-phone-grass', 'Grass on a phone', [-147.7, 1.7, 294.6], [-128.7, -1.3, 288.2], 60, phone),
+    view('23-phone-jets', 'Jets on a phone', [2, 1.7, 8.5], [-20, 1.3, 7.5], 50, phone),
+    view('24-phone-turf', 'Single blades on short turf, on a phone', [30, 1.7, 44], [26, 0, 38], 60, { ...phone, crop: [0, 420, 240, 400] }),
   ],
   /** Must look the same after work on speed alone. */
   regression: [

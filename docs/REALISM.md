@@ -440,3 +440,57 @@ Phones stay within their limits: at most 166,686 of 170,000 triangles and 74 of 
 - The added cost: up to 1 ms of GPU time from the air and 0.3 s at the start. Phase 11 looks for it.
 - Buildings outside share one kind of window.
 - `JEPPIAAR` above the gate is mirrored from inside, as free-standing letters are.
+
+## Phase 10: final pass
+
+The app was looked at the way a visitor does: 24 random places at eye level, seven overall views at four times of day, and films of the camera moving (`pnpm qa:motion` scores jumps between pictures). What gave the model away was fixed. Before/after from identical cameras, small defects enlarged: [`compare/10-final`](../reports/visual-qa/realism/compare/10-final).
+
+| Seen | Cause | Now |
+| --- | --- | --- |
+| Blades of grass hung in the air at walls and under palms | Height read from one texel of the plan, colour as a mean of four | No blade grows where the plan sees a lid (`LID_M`) |
+| Dashed dark lines along columns and piers | The sign of a varying told inner from outer corners; it flips in pixels that a face covers only in part | The kind of each edge is constant over the face (`vInner`) |
+| Stepped edges of columns and roofs against far ground | Shade was taken from the depth of one side of the outline | `codeAt` in the picture stage weighs both sides |
+| Arches cut out like paper, black rooms | Hard choice between wall and room per pixel; unknown rooms got half the light | The rim is blended over one pixel; the floor beside the opening is lit |
+| Square blocks of light in tree shade | Shadow reads stopped early when the first five agreed | Always nine reads; no measurable cost |
+| Dark dots on blossom | The rib of a petal counted as leaf | Ribs of petals stay petals |
+| Straight green edge 4.5 m from every shore | The strip along the water ended at full strength | It slopes and fades into the land |
+| Fountain jets were white cones | Four-sided cones | Spray and foam, fewer triangles |
+| Trunks like turned wood, a collar at every fork | No bark; limbs stuck on | Fissures and blotches, rings on palms, flared limbs, soil at the foot |
+| Letters glowed as one red block at night | Sides as bright as the front | Sides are darker |
+| Nets ended in loose threads | The pattern was cut anywhere | A thread on all four sides |
+| Even, clean paving on the plaza | — | Dirt along the joints in patches, as in the video |
+| An empty four-lane road outside | — | Cars, lorries, buses, lamps: one draw call, moved by its shader. Invented, plain, unlabelled |
+| On phones 2,000 far houses appeared at once at 24 m | A switch by height | They rise between 16 and 34 m |
+| Single blades on a phone's lawns looked like litter | 110 blades to a piece are too few for turf | They stand in tall grass only |
+
+Single pixels that stand out of their surroundings, summed over the 19 regression views: 1,271 → 936 on an RTX 4060, 1,490 → 1,131 on an Intel Iris Xe; over the campus 210 → 73, at the gate 150 → 52.
+
+Cost, measured in turn with phase 9 on an Intel Iris Xe:
+
+| Profile | View | Frame ms | FPS | CPU ms | GPU ms | Draw calls | Triangles |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop | Aerial | 14.2 → 14.0 | 70 → 71 | 0.5 → 0.5 | 8.8 → 8.7 | 57 → 58 | 205,813 → 210,565 |
+| Desktop | Campus | 13.7 → 13.5 | 73 → 74 | 1.2 → 1.1 | 7.9 → 7.8 | 49 → 50 | 203,670 → 208,422 |
+| Desktop | Street | 12.1 → 11.8 | 83 → 85 | 1.4 → 1.3 | 6.1 → 6.2 | 53 → 54 | 312,193 → 317,047 |
+| Desktop | Avenue | 14.0 → 13.4 | 71 → 75 | 0.6 → 0.6 | 8.3 → 7.9 | 37 → 38 | 214,444 → 219,830 |
+| Desktop | Gate | 13.3 → 13.1 | 75 → 76 | 1.5 → 1.5 | 7.3 → 7.3 | 64 → 65 | 241,837 → 246,623 |
+| Desktop | Sports ground | 12.1 → 12.0 | 83 → 83 | 1.5 → 1.5 | 6.5 → 6.5 | 54 → 55 | 223,119 → 227,871 |
+| Phone | Aerial | 7.0 → 6.9 | 143 → 145 | 2.0 → 2.2 | 2.3 → 2.1 | 44 → 45 | 87,809 → 89,911 |
+| Phone | Campus | 7.8 → 7.7 | 128 → 130 | 2.3 → 2.8 | 2.7 → 2.4 | 39 → 40 | 83,867 → 85,969 |
+| Phone | Street | 9.3 → 8.8 | 108 → 114 | 3.0 → 3.0 | 2.5 → 2.3 | 31 → 32 | 84,499 → 86,601 |
+| Phone | Avenue | 8.5 → 7.9 | 118 → 127 | 2.6 → 2.5 | 2.6 → 2.4 | 24 → 25 | 74,325 → 76,603 |
+| Phone | Gate | 10.0 → 10.2 | 100 → 98 | 3.4 → 3.2 | 3.2 → 3.2 | 42 → 43 | 88,694 → 90,796 |
+| Phone | Sports ground | 9.0 → 9.1 | 111 → 110 | 2.9 → 3.2 | 2.5 → 3.1 | 34 → 35 | 73,502 → 75,604 |
+
+| | Desktop | Phone |
+| --- | ---: | ---: |
+| First picture, cold start | 3.13 → 3.24 s | 4.11 → 4.21 s |
+| Complete | 5.49 → 5.49 s | 6.29 → 6.39 s |
+| All scripts, gzip | 602 → 608 KB | 602 → 608 KB |
+| GPU memory | 174 → 174 MB | 58 → 58 MB |
+| JavaScript heap | 24.7 → 24.8 MB | 23.7 → 23.9 MB |
+
+**Still open**
+
+- The outer land has no terrain, and the traffic outside neither overtakes nor turns off.
+- From the ground a phone shows no houses beyond the map.

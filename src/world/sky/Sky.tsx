@@ -108,6 +108,8 @@ void main() {
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // The screen knows 256 steps from dark to bright, too few for so even a slope: noise of one step keeps them from showing as rings.
+  gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
 }`
 
 export const skyMaterial = () =>

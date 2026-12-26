@@ -13,6 +13,7 @@ import { footMaterial } from './flora/footShade'
 import { grassMaterial } from './flora/grassShader'
 import { groundMaterial } from './ground/groundShader'
 import { PLAN, planBrushes } from './ground/groundMap'
+import { highwayMaterial } from './Highway'
 import { filigreeMaterial } from './landmarks/gateLeaf'
 import { netMaterial } from './landmarks/Landmarks'
 import { clothMaterial, clothShade, sprayMaterial } from './landmarks/motionShaders'
@@ -94,7 +95,7 @@ function kits(quality: Quality): Kits {
     },
     campus: {
       seen: [
-        ...[facadeMaterials('#fff').wall, signMaterial(blank), clothMaterial(), sprayMaterial(), netMaterial(blank)].map((material) => one(material)),
+        ...[facadeMaterials('#fff').wall, signMaterial(blank), clothMaterial(), sprayMaterial(), netMaterial(blank), highwayMaterial()].map((material) => one(material)),
         batch(vehicles.solid, true),
         many(vehicles.shade),
         many(sunPatchMaterial(), false),

@@ -131,41 +131,43 @@ vec3 facadeBehind(vec2 local, float side, vec2 cell, vec3 paint, float sunShare,
     }
   }
 
-  // What it meets: the inside of the wall, a pane set into it, or floor, ceiling or back wall of a passage.
-  bool reveal = leave < o.wall.z;
-  bool window = o.wall.w > 0.5 && o.wall.w < 1.5;
-  bool glazed = window || o.wall.w > 2.5;
-  float ceiling = min(o.wall.x, 4.1) - 0.4;
-  float reach = leave;
-  vec3 albedo = o.inner.rgb;
-  if (reveal) {
-    // Jamb, sill or head, its front edge rounded.
-    albedo = n.y > 0.5 ? o.trim.rgb * 0.86 : paint;
-    n = normalize(n + vec3(0.0, 0.0, 1.2 * edgeRound(leave, 0.05, max(foot.x, foot.y))));
-  } else {
-    n = vec3(0.0, 0.0, 1.0);
-    reach = o.wall.z;
-    if (!glazed) {
-      reach += o.inner.w;
-      if (slope.y < 0.0 && -local.y / slope.y < reach) { reach = -local.y / slope.y; n = vec3(0.0, 1.0, 0.0); }
-      if (slope.y > 0.0 && (ceiling - local.y) / slope.y < reach) { reach = (ceiling - local.y) / slope.y; n = vec3(0.0, -1.0, 0.0); }
-    }
-  }
-  vec3 h = vec3(local + slope * reach, reach);
   float shift = side * o.size.w;
   vec3 sunColor = sunLight * RECIPROCAL_PI * sunShare;
-  vec3 sunned = sunColor * facadeSun(vec3(h.x + shift, h.yz), n, sun, o);
-
   float pick = hash21(cell + 17.3);
   float lit = pick < roomLamps.x ? roomLamps.y * (0.55 + 0.9 * hash21(cell + 5.7)) : 0.0;
   vec3 lamp = facadeTint(hash21(floor(cell / vec2(3.0, 1.0)) + 31.0)) * lit;
-  if (reveal) {
-    // The depth of the wall lies in shade.
+
+  // Share of the pixel in which the view line ends on the inside of the wall and does not come out behind it.
+  vec3 rim = facadeRim(local + slope * o.wall.z, o);
+  float share = clamp(rim.x / max(dot(abs(rim.yz), foot), 0.0002) + 0.5, 0.0, 1.0);
+  vec3 jamb = vec3(0.0);
+  if (share > 0.0) {
+    // Jamb, sill or head, its front edge rounded. The depth of the wall lies in shade.
+    leave = min(leave, o.wall.z);
+    vec3 coat = n.y > 0.5 ? o.trim.rgb * 0.86 : paint;
+    n = normalize(n + vec3(0.0, 0.0, 1.2 * edgeRound(leave, 0.05, max(foot.x, foot.y))));
+    vec2 at = local + slope * leave;
     float deep = leave / o.wall.z;
     float open = mix(0.6, 0.22, deep) * (n.y < -0.5 ? 0.62 : 1.0);
-    vec3 light = mix(fromGround, fromSky, clamp(0.5 + 0.5 * n.y + 0.2, 0.0, 1.0)) * open + sunned;
-    return albedo * light + albedo * lamp * 0.2 * deep;
+    vec3 light = mix(fromGround, fromSky, clamp(0.5 + 0.5 * n.y + 0.2, 0.0, 1.0)) * open + sunColor * facadeSun(vec3(at.x + shift, at.y, leave), n, sun, o);
+    jamb = coat * light + coat * lamp * 0.2 * deep;
+    if (share >= 1.0) return jamb;
   }
+
+  // Behind the wall: a pane set into it, or floor, ceiling or back wall of a passage.
+  bool window = o.wall.w > 0.5 && o.wall.w < 1.5;
+  bool glazed = window || o.wall.w > 2.5;
+  float ceiling = min(o.wall.x, 4.1) - 0.4;
+  vec3 albedo = o.inner.rgb;
+  n = vec3(0.0, 0.0, 1.0);
+  float reach = o.wall.z;
+  if (!glazed) {
+    reach += o.inner.w;
+    if (slope.y < 0.0 && -local.y / slope.y < reach) { reach = -local.y / slope.y; n = vec3(0.0, 1.0, 0.0); }
+    if (slope.y > 0.0 && (ceiling - local.y) / slope.y < reach) { reach = (ceiling - local.y) / slope.y; n = vec3(0.0, -1.0, 0.0); }
+  }
+  vec3 h = vec3(local + slope * reach, reach);
+  vec3 sunned = sunColor * facadeSun(vec3(h.x + shift, h.yz), n, sun, o);
 
   if (glazed) {
     float glance = pow(1.0 - clamp(-dot(ray, outward), 0.0, 1.0), 5.0);
@@ -206,7 +208,7 @@ vec3 facadeBehind(vec2 local, float side, vec2 cell, vec3 paint, float sunShare,
       vec3 room = albedo * mix(0.25, 0.5, smoothstep(0.2, 1.0, top)) + (1.0 - cloth) * 0.12;
       vec3 glass = room * light * 0.55 + mirror * open * 1.5 * (0.05 + 0.9 * glance) + lamp * (0.4 + 0.5 * room);
       vec3 frame = o.trim.rgb * light * (0.75 + 0.25 * smoothstep(0.0, 0.05, bar));
-      return mix(glass, frame, wood);
+      return mix(mix(glass, frame, wood), jamb, share);
     }
 
     // Tinted mirror glass, with a thin coat of dust that is thicker in the lower corners of each pane.
@@ -219,7 +221,7 @@ vec3 facadeBehind(vec2 local, float side, vec2 cell, vec3 paint, float sunShare,
     vec2 room = floor(pane / vec2(4.0, 3.0));
     float glow = hash21(room + 23.1) < roomLamps.x ? roomLamps.y * (0.5 + 0.6 * hash21(room + 3.0)) : 0.0;
     glass += facadeTint(hash21(room + 7.0)) * glow * (0.45 + 0.3 * odd) * mix(vec3(1.0), albedo * 2.0, 0.35);
-    return mix(glass, o.trim.rgb * light * 1.2, line);
+    return mix(mix(glass, o.trim.rgb * light * 1.2, line), jamb, share);
   }
 
   // Only the open share of the wall lets daylight in. The back wall sees the sky from low down and
@@ -234,7 +236,8 @@ vec3 facadeBehind(vec2 local, float side, vec2 cell, vec3 paint, float sunShare,
   vec3 light = o.share * (direct * 0.8 + (fromSky + fromGround) * 0.24 + sunColor * bounced);
   float gloss = 0.0;
   if (o.wall.w > 1.5) {
-    light *= 0.5;
+    // A room of which nothing is known: bare walls, light on the floor beside the opening.
+    light *= 1.25;
   } else if (n.z > 0.5) {
     // The back wall has the colour of the front. Rooms open off it, their doors chosen per bay.
     albedo = mix(albedo, paint, 0.65) * 0.86;
@@ -270,7 +273,7 @@ vec3 facadeBehind(vec2 local, float side, vec2 cell, vec3 paint, float sunShare,
   light += sunned;
   vec3 seen = albedo * light + fromSky * gloss * o.share + albedo * lamp * glow;
   if (n.y < -0.5) seen += lamp * 2.2 * (1.0 - smoothstep(0.02, 0.07, abs(tube.z))) * (1.0 - smoothstep(0.55, 0.65, abs(tube.x)));
-  return seen;
+  return mix(seen, jamb, share);
 }`
 
 /** Finish of the wall itself, then the shade of everything that stands out of it. */
@@ -284,7 +287,7 @@ vec2 wallAt = vFacade.z < 0.0 ? vFacade.xy : wallUpright ? vec2(dot(vPlace, wall
 ${SURFACE_COLOR}
 vec3 wallRay = vec3(dot(sunWay, wallAcross), sunWay.y, dot(sunWay, wallOut));
 // The thin shadow of the coping, too narrow for the shadow map.
-if (wallUpright && vPanel.z < 0.0) wallSun *= 1.0 - facadeLedge(-vPanel.z - 0.12, ${PROUD.coping}, wallRay, 0.006 + wallFoot.y * 0.5);
+if (wallUpright && wallInner.z) wallSun *= 1.0 - facadeLedge(-vPanel.z - 0.12, ${PROUD.coping}, wallRay, 0.006 + wallFoot.y * 0.5);
 
 vec2 facadeFoot = max(fwidth(vFacade.xy), vec2(0.0002));
 int facadeName = int(vFacade.w);

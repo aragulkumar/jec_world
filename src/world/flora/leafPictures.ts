@@ -60,7 +60,8 @@ function blade(c: CanvasRenderingContext2D, x: number, y: number, turn: number, 
     c.fillStyle = ink({ ...look, tone: look.tone * (side === lit ? 1.1 : 0.84) })
     c.fill()
   }
-  c.strokeStyle = ink({ tone: look.tone * 1.28, warm: look.warm + 0.06, thin: look.thin * 0.5 })
+  // The rib of a leaf is thicker than the rest of it; that of a petal must not make it a leaf.
+  c.strokeStyle = ink({ tone: look.tone * 1.28, warm: look.warm + 0.06, thin: look.thin < 1 ? look.thin * 0.5 : 1 })
   c.lineWidth = Math.max(0.5, width * 0.07)
   c.beginPath()
   c.moveTo(0, 0)

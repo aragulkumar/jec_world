@@ -269,9 +269,9 @@ export class Mesher extends SurfaceMesh {
     return this
   }
 
-  /** Takes over a ready geometry, moved by (dx, dy, dz) in the local frame. */
-  add(geometry: THREE.BufferGeometry, dx: number, dy: number, dz: number, look: Look): this {
-    this.copy(geometry, dx, dy, dz, finishOf(look))
+  /** Takes over a ready geometry, moved by (dx, dy, dz) in the local frame. `flank` is for the sides of an extruded shape. */
+  add(geometry: THREE.BufferGeometry, dx: number, dy: number, dz: number, look: Look, flank = look): this {
+    this.copy(geometry, dx, dy, dz, finishOf(look), finishOf(flank))
     return this
   }
 

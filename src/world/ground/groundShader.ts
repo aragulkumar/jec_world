@@ -19,7 +19,9 @@ import { SURFACE } from '../materials/surfaceMaps'
 import { surfaceUniforms } from '../materials/surfaceShader'
 import { COUNTRY_GLSL } from './country'
 import { GROUND_MAP_GLSL, groundMapUniforms } from './groundMap'
+import { LAMP_EVERY_M } from './highway'
 import { RIPPLE_GLSL } from './ripples'
+import { SHORE_M } from './shore'
 
 /** Height of grass that the picture from above can tell at most. */
 export const GRASS_TOP_M = 0.5
@@ -68,6 +70,11 @@ const vec3 WATER = vec3(0.02, 0.027, 0.02);
 /** Share of a pixel covered by a line whose middle runs \`off\` metres away. */
 float lineOn(float off, float wide, float pixel) {
   return clamp((0.5 * (wide + pixel) - off) / pixel, 0.0, 1.0) * min(1.0, wide / pixel);
+}
+/** The same for one that fades out to both sides. */
+float smearOn(float off, float wide, float pixel) {
+  float reach = max(wide, pixel);
+  return smoothstep(reach, 0.0, off) * wide / reach;
 }`
 
 /**
@@ -86,6 +93,8 @@ vec2 groundSlope = vec2(0.0);
 float groundRough = groundTable.x;
 float groundGrass = 0.0;
 float groundTall = 0.0;
+/** light of the lamps along the main road outside */
+float groundLamp = 0.0;
 vec3 groundUp = vUp;
 {
   vec3 told = diffuseColor.rgb;
@@ -180,12 +189,14 @@ vec3 groundUp = vUp;
       // The map ends in the middle of the marsh. Nothing of that line should show.
       float still = marshy ? smoothstep(-8.0, -45.0, pastMap(groundAt) + (broad.y - 0.5) * 130.0 + (middle.x - 0.5) * 40.0) : 1.0;
       side *= still;
+      // Damp ground gives way to dry ground little by little, before the strip along the water ends.
+      if (${is('shore')}) still *= smoothstep(${(SHORE_M / 2).toFixed(1)}, ${(SHORE_M / 2 - 1.2).toFixed(1)}, vLaid.y) * smoothstep(${(SHORE_M / 2 - 0.5).toFixed(1)}, 0.4, vLaid.y + ragged * 3.0);
       thrive += 0.7 * still;
       soil = mix(soil, vec3(0.075, 0.062, 0.042), still);
-      sandy = 0.0;
+      sandy *= 1.0 - still;
     }
     soil *= 0.86 + 0.28 * middle.x;
-    soil = mix(soil, vec3(0.12, 0.078, 0.042) * (0.55 + 0.9 * small.w), clamp(litter * 1.1 + (small.x - 0.5) * 0.8 * litter, 0.0, 0.75));
+    soil = mix(soil, vec3(0.12, 0.078, 0.042) * (0.55 + 0.9 * small.y), clamp(litter * 1.1 + (small.x - 0.5) * 0.8 * litter, 0.0, 0.75));
     soil = mix(soil, SAND * (0.7 + 0.26 * middle.x + 0.34 * broad.x) * mix(vec3(0.97, 1.0, 1.04), vec3(1.03, 1.0, 0.94), broad.y), max(sandy * 0.9, trodden * 0.6));
     thrive -= litter * 0.45 + sandy * 1.5 + trodden * 0.42 * (1.0 - sandy);
 
@@ -389,6 +400,18 @@ vec3 groundUp = vUp;
           vec2 rim = smoothstep(0.03, 0.006, off) * step(wide * 0.5, off) * sign(cell + 0.5 - grid) * smoothstep(0.012, 0.004, laidPixel) * 0.5;
           groundSlope += growth(px, py, laidX.x, laidY.x) * rim.x + growth(px, py, laidX.y, laidY.y) * rim.y;
         }
+        if (paved) {
+          // Rain leaves its dirt along the joints: one stretch is dark and broad with it, the next is clean.
+          vec2 seam = floor(grid + 0.5);
+          vec2 kept = vec2(hash21(vec2(seam.x, cell.y) + 3.7), hash21(vec2(cell.x, seam.y) + 41.3));
+          kept = smoothstep(vec2(0.45), vec2(1.05), kept + (middle.x - 0.5) * 1.5 + (broad.y - 0.5) * 1.1);
+          vec4 stain = macroOnce(groundAt / 2.3 + 0.7, pixel / 2.3);
+          // It thins out towards the corners of the slab.
+          kept *= smoothstep(vec2(-0.1), vec2(0.4), off.yx + (stain.x - 0.5) * 0.9);
+          vec2 smear = kept * (0.03 + 0.2 * stain.y);
+          diffuseColor.rgb *= 1.0 - 0.5 * max(smearOn(off.x, smear.x, laidPixel.x) * kept.x, smearOn(off.y, smear.y, laidPixel.y) * kept.y);
+          diffuseColor.rgb *= 1.0 - 0.16 * max(kept.x, kept.y) * smoothstep(0.45, 0.7, stain.x);
+        }
         if (covers) {
           // Two holes to lift each cover by, and every tenth one an iron grating.
           vec2 mid = abs(vLaid.xy - (cell + 0.5) * bay);
@@ -429,6 +452,12 @@ vec3 groundUp = vUp;
       groundRough -= 0.1 * rut;
       dust = smoothstep(1.7, 0.0, -edge + ragged * 1.6) * 0.9;
       dust = max(dust, 0.3 * smoothstep(0.35, 0.0, across) + 0.3 * smoothstep(0.5, 0.75, middle.y));
+      #ifdef FINE_LIGHT
+        if (vLaid.w > 10.5 && lampLevel > 0.0) {
+          vec2 off = vec2(abs(mod(groundAt.y + ${(LAMP_EVERY_M / 2).toFixed(1)}, ${LAMP_EVERY_M.toFixed(1)}) - ${(LAMP_EVERY_M / 2).toFixed(1)}), vLaid.y + 1.5);
+          groundLamp = pow(1.0 + dot(off, off) / 80.0, -1.5) * (1.0 - smoothstep(420.0, 700.0, pastMap(groundAt)));
+        }
+      #endif
     } else if (${is('turf')}) {
       groundGrass = 1.0;
       groundTall = groundTable.w;
@@ -495,6 +524,7 @@ const NORMAL = /* glsl */ `
 normal = normalize(normalize((viewMatrix * vec4(groundUp, 0.0)).xyz) - (viewMatrix * vec4(groundSlope.x, 0.0, groundSlope.y, 0.0)).xyz);`
 
 const LIGHT = /* glsl */ `
+reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.64, 0.3) * (groundLamp * lampLevel * 0.55);
 if (groundGrass > 0.0) {
   vec3 eye = normalize(cameraPosition - vPlace);
   float toward = dot(normalize(eye.xz + 0.0001), normalize(sunWay.xz + 0.0001)) * (1.0 - abs(eye.y));

@@ -97,10 +97,13 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Bays and joints of the roads, slabs of the plaza, rounded corners at junctions | Estimated | 4.5 m bays, 1.2 m slabs, 3.2 m radius. The lines of the roads are the map's. |
 | Tyre bands, stains, cracks, bays cast anew, dust, moss, weeds, soil on the edges | Visual estimate | Character as in the video (pale, dusty concrete with broken edges); no single mark is surveyed. |
 | Covered drain along the south side of the avenue | Estimated | The video shows slabs along the verge; their size, the gratings and that a drain lies under them are guesses. |
+| Dirt in the joints of the plaza paving | Read from the owner's video, places invented | Short dark dashes in patches; see `docs/VIDEO-SURVEY.md`. |
+| Spray and foam of the fountain jets | Visual estimate | The video shows a line of jets; their height follows the model. |
 | Road markings | Left out | The video shows none on the campus roads. |
 | Bare ground under parked cars and buses | Estimated | Goes with the estimated parking spots. |
 | Shores, pools and reed beds of the wetlands | Invented detail | The mapped outline is the middle of the shore; how the waterline wanders is made up. |
 | Buildings outside the campus: floors, windows, lit rooms, colours, roofs | Invented | Only their footprints are mapped. |
+| Cars, lorries, buses and street lamps on the main road outside the campus | Invented | The road and its direction are mapped; traffic is plain, has no labels and never comes to the campus. |
 | Everything beyond the edge of the extract: towns, flats, fields, trees, ponds, roads and railways led on | Invented | Flat country with small towns as round Chennai; no real place is shown. |
 | Terrain elevation | Not present | Ground is flat. |
 

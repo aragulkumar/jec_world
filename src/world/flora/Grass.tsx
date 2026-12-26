@@ -7,7 +7,7 @@ import type { Structure } from '../../data/campus'
 import { siteDetails } from '../../data/siteDetails'
 import { flatGeometry } from '../geometry'
 import { groundMaterial } from '../ground/groundShader'
-import { GROUND_LAYER, Overhead } from '../ground/overhead'
+import { GROUND_LAYER, LID_M, Overhead } from '../ground/overhead'
 import { kindCode } from '../materials/kinds'
 import { usePainted } from '../usePainted'
 import { bladeGeometry, grassMaterial, PIECE_M } from './grassShader'
@@ -76,13 +76,14 @@ class Layer {
 function plant(buildings: Structure[], quality: Quality) {
   const swards = SWARDS[quality]
   const reach = Math.max(...swards.map((sward) => sward.reach))
-  const material = grassMaterial()
+  const material = grassMaterial(quality === 'low')
   const layers = swards.map((sward) => new Layer(sward, material))
   const width = 2 * (reach + SLACK_M)
   const overhead = new Overhead(quality === 'high' ? 512 : 256, width, SLACK_M)
   // Nothing grows under roofs and in water; seen only from above.
-  const covers = flatGeometry([...buildings.flatMap((building) => building.geometry.polygons), ...siteDetails.wetlands.flatMap((wetland) => wetland.polygons)], 1.2)
-  const concrete = Array.from({ length: covers.getAttribute('position').count }, () => [0, 0, 0, kindCode('concrete')]).flat()
+  const covers = flatGeometry([...buildings.flatMap((building) => building.geometry.polygons), ...siteDetails.wetlands.flatMap((wetland) => wetland.polygons)], LID_M)
+  // At their rims their colour runs into that of the lawn, so it is one of soil.
+  const concrete = Array.from({ length: covers.getAttribute('position').count }, () => [0.12, 0.11, 0.06, kindCode('concrete')]).flat()
   covers.setAttribute('color', new THREE.Float32BufferAttribute(concrete, 4))
   const bare = new THREE.Mesh(covers, groundMaterial())
   bare.name = 'grass-keeps-out'

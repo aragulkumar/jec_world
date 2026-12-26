@@ -1,0 +1,464 @@
+{
+  "set": "final",
+  "before": "#11",
+  "after": "this PR",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "01-jets.jpg",
+      "title": "Jets of the water channel",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.48,
+      "changedPixelsPercent": 2.8,
+      "specks": [
+        46,
+        43
+      ],
+      "calls": [
+        42,
+        43
+      ],
+      "triangles": [
+        279435,
+        284255
+      ]
+    },
+    {
+      "file": "02-channel.jpg",
+      "title": "Water channel, golden hour",
+      "conditions": "desktop, golden, high",
+      "changePercent": 0.31,
+      "changedPixelsPercent": 1.4,
+      "specks": [
+        20,
+        19
+      ],
+      "calls": [
+        43,
+        44
+      ],
+      "triangles": [
+        256586,
+        261372
+      ]
+    },
+    {
+      "file": "03-paving.jpg",
+      "title": "Dirt in the joints of the paving",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.33,
+      "changedPixelsPercent": 1.3,
+      "specks": [
+        44,
+        33
+      ],
+      "calls": [
+        72,
+        73
+      ],
+      "triangles": [
+        376231,
+        381493
+      ]
+    },
+    {
+      "file": "04-paving-near.jpg",
+      "title": "The same at eye level",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.25,
+      "changedPixelsPercent": 1,
+      "specks": [
+        17,
+        16
+      ],
+      "calls": [
+        47,
+        48
+      ],
+      "triangles": [
+        307662,
+        312414
+      ]
+    },
+    {
+      "file": "05-shore.jpg",
+      "title": "Edge of the strip along the lake",
+      "conditions": "desktop, day, high",
+      "changePercent": 1.31,
+      "changedPixelsPercent": 8.2,
+      "specks": [
+        343,
+        327
+      ],
+      "calls": [
+        31,
+        32
+      ],
+      "triangles": [
+        326138,
+        332340
+      ]
+    },
+    {
+      "file": "06-shore-above.jpg",
+      "title": "The same from above",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.78,
+      "changedPixelsPercent": 4.7,
+      "specks": [
+        102,
+        29
+      ],
+      "calls": [
+        24,
+        25
+      ],
+      "triangles": [
+        144550,
+        149664
+      ]
+    },
+    {
+      "file": "07-blades.jpg",
+      "title": "Blades of grass that hung in the air at the wall",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.89,
+      "changedPixelsPercent": 10.5,
+      "specks": [
+        2,
+        0
+      ],
+      "calls": [
+        39,
+        40
+      ],
+      "triangles": [
+        329944,
+        334888
+      ]
+    },
+    {
+      "file": "08-blades-court.jpg",
+      "title": "The same under a palm",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.17,
+      "changedPixelsPercent": 0.7,
+      "specks": [
+        505,
+        498
+      ],
+      "calls": [
+        49,
+        50
+      ],
+      "triangles": [
+        279431,
+        284387
+      ]
+    },
+    {
+      "file": "09-dapple.jpg",
+      "title": "Square blocks of light in the shade of trees",
+      "conditions": "desktop, day, high, enlarged 3.8x",
+      "changePercent": 0.24,
+      "changedPixelsPercent": 1.2,
+      "specks": [
+        323,
+        316
+      ],
+      "calls": [
+        53,
+        54
+      ],
+      "triangles": [
+        440450,
+        447502
+      ]
+    },
+    {
+      "file": "10-corners.jpg",
+      "title": "Stepped edges of columns and arches",
+      "conditions": "desktop, day, high, enlarged 3.8x",
+      "changePercent": 0.15,
+      "changedPixelsPercent": 1,
+      "specks": [
+        23,
+        25
+      ],
+      "calls": [
+        67,
+        68
+      ],
+      "triangles": [
+        411777,
+        416971
+      ]
+    },
+    {
+      "file": "11-dashes.jpg",
+      "title": "Dashed dark lines along inner corners",
+      "conditions": "desktop, day, high, enlarged 3.8x",
+      "changePercent": 0.23,
+      "changedPixelsPercent": 1.4,
+      "specks": [
+        43,
+        43
+      ],
+      "calls": [
+        42,
+        43
+      ],
+      "triangles": [
+        206312,
+        211358
+      ]
+    },
+    {
+      "file": "12-rooms.jpg",
+      "title": "Rooms behind the arches of the court",
+      "conditions": "desktop, day, high, enlarged 2.7x",
+      "changePercent": 2.29,
+      "changedPixelsPercent": 19.4,
+      "specks": [
+        1,
+        0
+      ],
+      "calls": [
+        70,
+        71
+      ],
+      "triangles": [
+        389410,
+        394196
+      ]
+    },
+    {
+      "file": "13-trunk.jpg",
+      "title": "Fork and bark",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.65,
+      "changedPixelsPercent": 2.7,
+      "specks": [
+        705,
+        666
+      ],
+      "calls": [
+        48,
+        49
+      ],
+      "triangles": [
+        440776,
+        448644
+      ]
+    },
+    {
+      "file": "14-soil.jpg",
+      "title": "Soil and foot of a tree",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.78,
+      "changedPixelsPercent": 2.2,
+      "specks": [
+        105,
+        83
+      ],
+      "calls": [
+        35,
+        36
+      ],
+      "triangles": [
+        277322,
+        282946
+      ]
+    },
+    {
+      "file": "15-palms.jpg",
+      "title": "Trunks of the royal palms",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.14,
+      "changedPixelsPercent": 0.5,
+      "specks": [
+        316,
+        277
+      ],
+      "calls": [
+        49,
+        50
+      ],
+      "triangles": [
+        468478,
+        475802
+      ]
+    },
+    {
+      "file": "16-petals.jpg",
+      "title": "Dark dots on blossom",
+      "conditions": "desktop, day, high, enlarged 2.9x",
+      "changePercent": 1.24,
+      "changedPixelsPercent": 6.5,
+      "specks": [
+        230,
+        225
+      ],
+      "calls": [
+        37,
+        38
+      ],
+      "triangles": [
+        355770,
+        361870
+      ]
+    },
+    {
+      "file": "17-net.jpg",
+      "title": "Net that ended in open threads",
+      "conditions": "desktop, day, high",
+      "changePercent": 8.15,
+      "changedPixelsPercent": 22.9,
+      "specks": [
+        25,
+        31
+      ],
+      "calls": [
+        56,
+        57
+      ],
+      "triangles": [
+        397271,
+        402351
+      ]
+    },
+    {
+      "file": "18-sign-night.jpg",
+      "title": "Letters at night",
+      "conditions": "desktop, night, high",
+      "changePercent": 0.24,
+      "changedPixelsPercent": 0.8,
+      "specks": [
+        4,
+        3
+      ],
+      "calls": [
+        63,
+        64
+      ],
+      "triangles": [
+        445511,
+        450807
+      ]
+    },
+    {
+      "file": "19-road.jpg",
+      "title": "Main road outside, from the east",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.2,
+      "changedPixelsPercent": 0.6,
+      "specks": [
+        103,
+        44
+      ],
+      "calls": [
+        64,
+        65
+      ],
+      "triangles": [
+        300325,
+        305519
+      ]
+    },
+    {
+      "file": "20-road-dusk.jpg",
+      "title": "Main road outside, dusk",
+      "conditions": "desktop, dusk, high",
+      "changePercent": 0.24,
+      "changedPixelsPercent": 0.7,
+      "specks": [
+        27,
+        8
+      ],
+      "calls": [
+        49,
+        50
+      ],
+      "triangles": [
+        202806,
+        207558
+      ]
+    },
+    {
+      "file": "21-road-night.jpg",
+      "title": "Main road outside, night",
+      "conditions": "desktop, night, high",
+      "changePercent": 0.22,
+      "changedPixelsPercent": 1.1,
+      "specks": [
+        46,
+        48
+      ],
+      "calls": [
+        52,
+        53
+      ],
+      "triangles": [
+        301342,
+        306638
+      ]
+    },
+    {
+      "file": "22-phone-grass.jpg",
+      "title": "Grass on a phone",
+      "conditions": "phone, day, low",
+      "changePercent": 0.48,
+      "changedPixelsPercent": 3.2,
+      "specks": [
+        0,
+        0
+      ],
+      "calls": [
+        35,
+        36
+      ],
+      "triangles": [
+        109886,
+        112196
+      ]
+    },
+    {
+      "file": "23-phone-jets.jpg",
+      "title": "Jets on a phone",
+      "conditions": "phone, day, low",
+      "changePercent": 0.17,
+      "changedPixelsPercent": 0.8,
+      "specks": [
+        29,
+        29
+      ],
+      "calls": [
+        29,
+        30
+      ],
+      "triangles": [
+        83447,
+        85549
+      ]
+    },
+    {
+      "file": "24-phone-turf.jpg",
+      "title": "Single blades on short turf, on a phone",
+      "conditions": "phone, day, low, enlarged 1.6x",
+      "changePercent": 0.46,
+      "changedPixelsPercent": 2.7,
+      "specks": [
+        4,
+        5
+      ],
+      "calls": [
+        29,
+        30
+      ],
+      "triangles": [
+        84682,
+        86784
+      ]
+    }
+  ]
+}

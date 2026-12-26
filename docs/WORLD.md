@@ -82,6 +82,8 @@ All light comes from one worked-out state, `Light` in `light/light.ts`, for each
 - **Bytes:** the interface and the maps are the first script, without three.js; the 3D view is the second and is asked for at once.
 - **Shaders** (`shaders.ts`, `ShaderStart.tsx`): a stand-in object for every program is compiled while the scene is still being built. No picture is drawn before its programs are ready: first the plan of the campus with its trees, then the buildings, then, one piece at a time, what is only seen from close by. **A new material or a new kind of mesh needs a stand-in there**; `tests/e2e/loading.spec.ts` fails without it. A change of detail level is shown once its shaders are ready.
 - **Derivatives** (`dFdx`, `fwidth`, and `texture()` where it picks its own level) are taken before any condition that can differ between neighbouring pixels of one triangle. Behind it GLSL leaves them undefined: one card draws the same picture, another draws dots. `pnpm qa:compare --set regression --gpu gl,vulkan --max-specks 40` finds them.
+- **Edges of faces:** a pixel that a face covers only in part is shaded a little outside it. A value whose sign carries a meaning (which side of a pier, inside or outside a petal) flips there and draws a dashed line. Pass such facts as a value that is constant over the face (`vInner` in `surfaceShader.ts`).
+- **Edges in the picture stage:** the depth of a picture with four samples knows one side of an outline, its colour holds both. `codeAt` in `light/stage.ts` looks at the neighbours before it judges such a pixel.
 - **Textures** are painted with the first picture that needs them (`usePainted.ts`), also after a lost graphics context.
 - **Programs are shared:** all walls, landmarks and street furniture use one surface material, single pieces go through `Instances` for the same reason.
 - **Resolution** (`src/sim/resolution.ts`, `Pace.tsx`): when pictures take longer than 25 ms on average while something moves, the pixel ratio goes down in steps, never below 0.85, and back up where that does not help or once there is time to spare. With `?debug` it is fixed; `&adapt` lets it change.
@@ -105,7 +107,7 @@ Weather is made up; only its colours follow from the worked-out light.
 - The two forms hand over within about five metres, one of them always whole, so nothing pops and nothing shines through.
 - **Light:** leaves let part of the sun through, the inside of a crown is dark, gloss is held low. A soft dark patch lies under every plant.
 - **Wind** (`WIND_PARS` in `floraShader.ts`): gusts that travel over the campus bend whole plants, branches swing, leaves tremble. Shadows stay still, because they are kept from picture to picture. Reduced motion stops the wind.
-- **Grass:** `Grass.tsx` lays pieces of 1.6 m with single blades round the viewer, only for what is in view: 430 bent blades in each piece up to 9 m and 150 plain ones up to 26 m, on phones 110 up to 12 m. The blades take their colour, their height and the level they stand on from a picture of the ground from above (`ground/overhead.ts`), so they fit whatever lies there, and they bend round the student's feet. `flora/wild.ts` places the taller tufts at walls and trunks and the reeds.
+- **Grass:** `Grass.tsx` lays pieces of 1.6 m with single blades round the viewer, only for what is in view: 430 bent blades in each piece up to 9 m and 150 plain ones up to 26 m, on phones 110 up to 12 m. The blades take their colour, their height and the level they stand on from a picture of the ground from above (`ground/overhead.ts`), so they fit whatever lies there, and they bend round the student's feet. Nothing grows where that picture sees a roof or a ledge (`LID_M`). `flora/wild.ts` places the taller tufts at walls and trunks and the reeds.
 
 ## Ground and roads
 
@@ -115,15 +117,17 @@ Everything level on the campus is one mesh with one material, everything outside
 - **Roads** (`roads.ts`): the lines are the map's. Where one crosses the plaza it is part of the paving there: `pads.ts` cuts it at the edge of the apron. A road that runs on through a junction stays one strip with its bays running on, side roads end at its edge, and their corners are rounded with a radius of 3.2 m.
 - **Edges** (`outline.ts`, `edges.ts`): wherever a piece ends above something lower it gets a side, and against open ground a bank of soil 1.15 m wide.
 - **The plan picture** (`groundMap.ts`): four distances for every place of the campus: to the edge of made ground, to sandy ground, to the next wall or kerb, and to the middle of the lane that traffic drives. The graphics card paints it at start and again after a lost context. Distances change evenly, so 0.6 m to a pixel is enough for sharp edges.
-- **The material** (`groundShader.ts`) works out what lies at each place from the kind of the piece, noise of three sizes at different angles, and those four distances:
+- **The material** (`groundShader.ts`) works out what lies at each place from the kind of the piece, noise of three sizes at different angles, and those four distances (the fourth channel of the noise is flat patches with hard rims, good for asphalt repairs, never for a tone seen close by):
   - *Concrete* is cast in bays of 4.5 m, paving in slabs of 1.2 m. No two have the same tone, a few were cast anew, some have a crack. Tyres leave two darker, smoother bands, oil drips between them, dust drifts where no wheel goes. Walls and kerbs keep dirt and moss at their foot.
   - *Open ground* is soil, sand and grass in patches, bare and littered with leaves under trees, worn beside roads and where cars are parked. Sandy tracks have two ruts.
+  - *Paving* of the plaza has dirt in short runs along its joints, as the video shows.
   - *Soil* washes in over every edge, more in one place than in the next.
   - *Gravel* before the main gate is pressed firm by wheels; beside their tracks crushed stone lies loose.
   - *Marsh* is beds of reed and sedge with pools between them, *land beyond the map* fields, hedges, roofs and trees by the lots of `country.ts`.
   - *Clay, turf, asphalt and water* have their own branch. On turf and grass `ground/overhead.ts` tells the single blades how tall they are.
   - Patterns fade out before they get finer than a pixel, and a side too thin to see takes the colour of its top.
-- **Shores** (`shore.ts`): along the outline of ponds and marsh lies a strip 9 m wide in which the waterline wanders.
+- **Shores** (`shore.ts`): along the outline of ponds and marsh lies a strip 9 m wide in which the waterline wanders. It slopes down to the level of the land and takes the look of the land before it ends, so its far edge cannot be seen. Any strip that lies over other ground has to do both.
+- **Main road outside** (`highway.ts`, `Highway.tsx`): cars, lorries, buses and lamps, made up and without labels, one instanced draw call that the vertex shader moves. Nothing of it comes near the campus.
 
 ## People
 

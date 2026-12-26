@@ -62,7 +62,7 @@ void main() {
   // The inside of a crown is dark; seen from afar that is part of its colour.
   float shade = (leafy ? told.r * 2.0 : 1.0) * mix(0.28, 1.0, look.y);
   float code = min(shade / 1.6, 1.0);
-  color.b = look.x < 0.5 ? 0.22 * code : look.x > 1.5 && look.x < 2.5 && told.b > 0.88 ? 0.76 + 0.24 * code : 0.3 + 0.42 * code;
+  color.b = look.x < 0.5 ? 0.22 * code : look.x > 1.5 && look.x < 2.5 && told.b > 0.84 ? 0.76 + 0.24 * code : 0.3 + 0.42 * code;
   vec3 n = normalize(facing);
   n = n.y < 0.0 ? normalize(vec3(n.x, 0.0, n.z) + vec3(0.0001, 0.0, 0.0)) : n;
   color.rg = n.xz * 0.5 + 0.5;

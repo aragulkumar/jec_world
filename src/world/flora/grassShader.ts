@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { canopyView } from '../canopy'
 import { GRASS_TOP_M } from '../ground/groundShader'
-import { OVERHEAD_GLSL, overheadUniforms } from '../ground/overhead'
+import { LID_M, OVERHEAD_GLSL, overheadUniforms } from '../ground/overhead'
 import { LIGHT_PARS, SKY_PARS } from '../light/lightShader'
 import { patchMaterial } from '../materials/patch'
 import { motionClock } from '../wind'
@@ -21,6 +21,10 @@ attribute vec4 habit;
 /** corner of the piece in metres, quarter turns, and the distance at which its blades end */
 attribute vec4 piece;
 uniform vec3 viewerAt;
+/** 1, or less where fewer blades stand: single tall ones would look like shards */
+uniform float grassLength;
+/** height below which no blade stands, in metres: a few on short turf would look like litter */
+uniform float grassLeast;
 uniform float canopyActive;
 uniform vec3 canopyHead;
 varying vec3 vLit;
@@ -41,8 +45,10 @@ const VERTEX_SHAPE = /* glsl */ `
   vec4 seen = textureLod(groundSeen, groundSpot(foot), 0.0);
   float away = distance(viewerAt, vec3(foot.x, 0.0, foot.y));
   float tall = seen.a * ${GRASS_TOP_M.toFixed(2)};
-  float grows = tall * (0.55 + 0.9 * habit.z) * (1.0 - smoothstep(piece.w * 0.72, piece.w, away));
-  if (tall < 0.012 || grows < 0.004) {
+  float grows = tall * grassLength * (0.55 + 0.9 * habit.z) * (1.0 - smoothstep(piece.w * 0.72, piece.w, away));
+  float level = groundLevel(foot);
+  // The height is that of one texel, the colour a mean of four: at the rim of a lid grass still shows in one, but not in the other.
+  if (tall < grassLeast || grows < 0.004 || level > ${(LID_M - 0.1).toFixed(2)}) {
     transformed = vec3(0.0, -50.0, 0.0);
     vLit = vec3(0.0);
   } else {
@@ -62,7 +68,7 @@ const VERTEX_SHAPE = /* glsl */ `
       grows *= 1.0 - 0.8 * near;
       at += normalize(from + 0.001) * near * up * tall * 0.8;
     }
-    vec3 stand = vec3(foot.x, groundLevel(foot), foot.y);
+    vec3 stand = vec3(foot.x, level, foot.y);
     vec3 wind = windAt(stand, stand, up * up, habit.w, 0.0) * (grows * 5.0);
     transformed = vec3(at.x, stand.y + grows * up * (1.0 - 0.35 * bend) - 0.004, at.y) + vec3(across.x, 0.0, across.y) * side * wide * (1.0 - up) + wind;
 
@@ -108,10 +114,11 @@ export function bladeGeometry(count: number, fine: boolean, seed: number): THREE
   return geometry
 }
 
-export function grassMaterial() {
+/** `sparse`: for phones, which draw a quarter of the blades. */
+export function grassMaterial(sparse = false) {
   return patchMaterial(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), {
     key: 'grass',
-    uniforms: { ...overheadUniforms, viewerAt: floraUniforms.viewerAt, uTime: motionClock, canopyActive: canopyView.active, canopyHead: canopyView.head },
+    uniforms: { ...overheadUniforms, grassLength: { value: sparse ? 0.7 : 1 }, grassLeast: { value: sparse ? 0.07 : 0.012 }, viewerAt: floraUniforms.viewerAt, uTime: motionClock, canopyActive: canopyView.active, canopyHead: canopyView.head },
     vertexPars: VERTEX_PARS,
     vertexShape: VERTEX_SHAPE,
     fragmentPars: 'varying vec3 vLit;',
