@@ -6,6 +6,7 @@ import test from 'node:test'
 import { inMultiPolygon, pointInRing } from '../scripts/site-geometry.mjs'
 
 const { createCrowd } = await import('../src/sim/crowd.ts')
+const { createObstacles } = await import('../src/sim/obstacles.ts')
 const { landmarkSolids } = await import('../src/data/landmarks.ts')
 const { createTraffic } = await import('../src/sim/traffic.ts')
 const { VEHICLE_SPECS, vehicleCircles } = await import('../src/sim/vehicle.ts')
@@ -25,6 +26,7 @@ const world = {
     ...life.parking.flatMap(vehicleCircles),
   ],
 }
+const obstacles = createObstacles(world)
 const offBuildings = (p) => pointInRing([p.x, p.z], campus.boundary) && !inMultiPolygon([p.x, p.z], world.polygons)
 const closest = (people) => {
   let best = Infinity
@@ -34,8 +36,20 @@ const closest = (people) => {
   return best
 }
 
+test('the obstacle grid finds the same free places as looking at every trunk and post', () => {
+  let free = 0
+  for (let i = 0; i < 20000; i += 1) {
+    const [x, z] = [((i * 0.754877666) % 1) * 860 - 430, ((i * 0.569840291) % 1) * 740 - 370]
+    const radius = 0.2 + ((i * 0.31) % 1) * 5
+    const expected = !world.circles.some((post) => Math.hypot(post.x - x, post.z - z) < post.r + radius)
+    assert.equal(obstacles.clear(x, z, radius), expected, `${x}, ${z} with ${radius}`)
+    if (expected) free += 1
+  }
+  assert.ok(free > 2000 && free < 19800, `${free} places are free`)
+})
+
 test('ten simulated minutes with traffic: nobody in a building, in a vehicle or on top of another', () => {
-  const crowd = createCrowd(life, world, { seed: 2 })
+  const crowd = createCrowd(life, obstacles, { seed: 2 })
   const traffic = createTraffic(life, { seed: 2 })
   const walkers = crowd.people.slice(0, 40)
   assert.equal(walkers.filter((p) => p.pose === 'walk').length, 40)
@@ -64,7 +78,7 @@ test('ten simulated minutes with traffic: nobody in a building, in a vehicle or 
 })
 
 test('people step aside for the player and a vehicle, and gatherings re-form', () => {
-  const crowd = createCrowd(life, world, { walkers: 0 })
+  const crowd = createCrowd(life, obstacles, { walkers: 0 })
   const person = crowd.people[0]
   const home = { x: person.x, z: person.z, pose: person.pose }
   const player = [person.x + 0.3, person.z]
@@ -80,7 +94,7 @@ test('people step aside for the player and a vehicle, and gatherings re-form', (
 
 test('same seed, same crowd, at any frame rate', () => {
   const run = (frame) => {
-    const crowd = createCrowd(life, world, { seed: 5 })
+    const crowd = createCrowd(life, obstacles, { seed: 5 })
     for (let i = 0; i < Math.round(20 / frame); i += 1) crowd.step(frame)
     return crowd.people.map((p) => [p.x, p.z])
   }
@@ -90,7 +104,7 @@ test('same seed, same crowd, at any frame rate', () => {
 })
 
 test('those who walk together stay together, and nobody moves in jerks', () => {
-  const crowd = createCrowd(life, world, { seed: 3, gatherings: false })
+  const crowd = createCrowd(life, obstacles, { seed: 3, gatherings: false })
   const { people } = crowd
   // The first walkers go in threes and twos; who starts close to someone is in company.
   const company = people.map((a, i) => people.findIndex((b, j) => j !== i && Math.hypot(a.x - b.x, a.z - b.z) < 1.3))
@@ -115,7 +129,7 @@ test('those who walk together stay together, and nobody moves in jerks', () => {
 })
 
 test('whoever sits on a bench stays on it', () => {
-  const crowd = createCrowd(life, world, { walkers: 0, gatherings: false, seats: [{ x: 170, z: 25, heading: 1, heightM: 0.47, bench: 0 }, { x: 170.6, z: 25.3, heading: 1, heightM: 0.47, bench: 0 }] })
+  const crowd = createCrowd(life, obstacles, { walkers: 0, gatherings: false, seats: [{ x: 170, z: 25, heading: 1, heightM: 0.47, bench: 0 }, { x: 170.6, z: 25.3, heading: 1, heightM: 0.47, bench: 0 }] })
   for (let i = 0; i < 300; i += 1) crowd.step(1 / 30, { player: [170, 26] })
   assert.deepEqual(crowd.people.map(({ x, z, pose, seatM }) => [x, z, pose, seatM]), [[170, 25, 'sit', 0.47], [170.6, 25.3, 'sit', 0.47]])
   assert.ok(crowd.people.every((p) => p.busy !== null || p.look !== undefined))

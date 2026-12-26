@@ -16,6 +16,8 @@ export interface Obstacles {
   solid(x: number, z: number): boolean
   /** Pushes `point` clear of nearby walls and circles. */
   resolve(point: { x: number; z: number }, radius: number): void
+  /** Whether a disc on the ground touches none of the circles: trunks, posts, furniture. */
+  clear(x: number, z: number, radius: number): boolean
 }
 
 function inRing(x: number, z: number, ring: Vec2[]): boolean {
@@ -94,6 +96,15 @@ export function createObstacles(world: CollisionWorld): Obstacles {
         point.x += (ox * (reach - distance)) / distance
         point.z += (oz * (reach - distance)) / distance
       }
+    },
+    clear(x, z, radius) {
+      const reach = Math.max(0, radius - MARGIN_M)
+      for (let cx = Math.floor((x - reach) / CELL_M); cx <= Math.floor((x + reach) / CELL_M); cx += 1) {
+        for (let cz = Math.floor((z - reach) / CELL_M); cz <= Math.floor((z + reach) / CELL_M); cz += 1) {
+          for (const item of cells.get(key(cx, cz))?.circles ?? []) if (Math.hypot(item.x - x, item.z - z) < item.r + radius) return false
+        }
+      }
+      return true
     },
   }
 }
