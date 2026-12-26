@@ -1,10 +1,10 @@
 # Before and after
 
-182 pairs. Each half is a screenshot of the running app: same camera, time of day, window and quality. Left the build before a change, right the build with it. Made with `pnpm qa:compare`, this page with `pnpm qa:gallery`; numbers are in [`reports/performance`](../../performance).
+195 pairs. Each half is a screenshot of the running app: same camera, time of day, window and quality. Left the build before a change, right the build with it. Made with `pnpm qa:compare`, without a card with `pnpm qa:processor`, this page with `pnpm qa:gallery`; numbers are in [`reports/performance`](../../performance).
 
 | Part | Pull request | Pairs |
 | --- | --- | ---: |
-| [The whole programme: before it began, and now](#the-whole-programme-before-it-began-and-now) | last of the stack | 26 |
+| [The whole programme: before it began, and now](#the-whole-programme-before-it-began-and-now) | #13 | 26 |
 | [Buildings, landmarks, street furniture](#buildings-landmarks-street-furniture) | #2 | 15 |
 | [Light and shadows](#light-and-shadows) | #4 | 12 |
 | [Plants](#plants) | #5 | 11 |
@@ -16,7 +16,9 @@
 | [Main gate](#main-gate) | #11 | 13 |
 | [Visual check](#visual-check) | #11 | 16 |
 | [Final pass](#final-pass) | #12 | 24 |
-| [Optimisation: two samples in place of four on sharp displays](#optimisation-two-samples-in-place-of-four-on-sharp-displays) | last of the stack | 2 |
+| [Optimisation: two samples in place of four on sharp displays](#optimisation-two-samples-in-place-of-four-on-sharp-displays) | #13 | 2 |
+| [Without a graphics card: the detail the app chooses by itself](#without-a-graphics-card-the-detail-the-app-chooses-by-itself) | none, straight into `main` | 5 |
+| [The camera behind walker and bus](#the-camera-behind-walker-and-bus) | none, straight into `main` | 8 |
 
 ## The whole programme: before it began, and now
 
@@ -593,3 +595,46 @@
 
 **Leaves and lamp on a sharp display** (desktop at 2x, day, high, enlarged 2.0x; 1.1 % of pixels changed; draw calls 51; triangles 516,050)
 ![Leaves and lamp on a sharp display](compare/11-optimisation/21-sharp-leaves.jpg)
+
+## Without a graphics card: the detail the app chooses by itself
+
+**Aerial** (desktop, day, no graphics card; 14 % of pixels changed; 2,214 → 406 ms a picture; draw calls 58 → 54; triangles 210,565 → 97,307)
+![Aerial](compare/12-software/01-aerial.jpg)
+
+**Campus** (desktop, day, no graphics card; 19.1 % of pixels changed; 1,945 → 476 ms a picture; draw calls 50 → 46; triangles 208,422 → 91,982)
+![Campus](compare/12-software/02-campus.jpg)
+
+**Street** (desktop, day, no graphics card; 5.7 % of pixels changed; 2,085 → 475 ms a picture; draw calls 54 → 43; triangles 316,019 → 100,261)
+![Street](compare/12-software/03-street.jpg)
+
+**Gate** (desktop, day, no graphics card; 9.5 % of pixels changed; 2,251 → 477 ms a picture; draw calls 65 → 49; triangles 248,993 → 89,477)
+![Gate](compare/12-software/04-gate.jpg)
+
+**Lake** (desktop, day, no graphics card; 11.7 % of pixels changed)
+![Lake](compare/12-software/05-lake.jpg)
+
+## The camera behind walker and bus
+
+**Pier of the main gate behind the walker** (desktop, day, high, on foot; 87.4 % of pixels changed; draw calls 38; triangles 311,602 → 305,317)
+![Pier of the main gate behind the walker](compare/12-camera/01-gate-pier.jpg)
+
+**Admissions board** (desktop, day, high, on foot; 83.5 % of pixels changed; draw calls 39 → 37; triangles 252,490 → 250,791)
+![Admissions board](compare/12-camera/02-board.jpg)
+
+**Obelisk** (desktop, day, high, on foot; 83.3 % of pixels changed; draw calls 46 → 45; triangles 292,646 → 316,411)
+![Obelisk](compare/12-camera/03-obelisk.jpg)
+
+**White wall of the sports courts** (desktop, day, high, on foot; 80.7 % of pixels changed; draw calls 54; triangles 287,632 → 295,393)
+![White wall of the sports courts](compare/12-camera/04-court-wall.jpg)
+
+**Shelter at the entrance** (desktop, day, high, on foot; 94.9 % of pixels changed; draw calls 39 → 35; triangles 296,287 → 280,703)
+![Shelter at the entrance](compare/12-camera/05-shelter.jpg)
+
+**Compound wall: seen over from higher up** (desktop, day, high, on foot; 62.4 % of pixels changed; draw calls 60; triangles 288,787 → 286,652)
+![Compound wall: seen over from higher up](compare/12-camera/06-compound-wall.jpg)
+
+**Bus that has just passed the main gate** (desktop, day, high, driving the bus; 82 % of pixels changed; draw calls 36; triangles 235,097 → 250,452)
+![Bus that has just passed the main gate](compare/12-camera/07-bus.jpg)
+
+**Pier of the main gate on a phone** (phone, day, low, on foot; 74.5 % of pixels changed; draw calls 21 → 20; triangles 69,711 → 68,992)
+![Pier of the main gate on a phone](compare/12-camera/08-phone.jpg)

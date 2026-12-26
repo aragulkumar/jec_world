@@ -55,6 +55,11 @@ Owner decision, 2026-12-26 (pull requests of the realism work):
 - The branches are `realism/1-buildings`, `realism/2-light` and so on. Each builds on the one before, and the first merges into `feature/next-update`, whose draft pull request into `main` collects them.
 - `main` and the live site stay as they are until the owner says so.
 
+Owner decision, 2026-12-26 (after the merge):
+
+- `kushvinth` merged the realism work, #1 to #13, into `main`, which put it on the live site.
+- The last changes to it (`docs/REALISM.md`, both follow-ups) go straight to `main` once all tests have passed. This is for those changes only; anything later needs the owner's word again.
+
 ## Data truth
 
 - The supplied OSM extract is the only geographic source, except for features measured from the owner's video (`data/landmarks.json`). The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.

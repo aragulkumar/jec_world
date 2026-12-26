@@ -583,3 +583,53 @@ Flame graphs, before and after: start ([before](../reports/performance/flame/sta
 - On a card with memory of its own the saving is smaller, for its driver keeps no shader code in the graphics process.
 - On the desktop profile the buildings begin to rise 0.2 s later than before, since their shaders wait for the first picture.
 - No physical phone has been measured.
+
+## Follow-up: without a graphics card
+
+Every phase was tested and measured on graphics cards. At the end the browser suite ran without one, as promised in phase 2: the browser then works out every pixel in software. 75 of 80 tests passed, and the other five showed what the cards had hidden.
+
+| Seen | Cause | Now |
+| --- | --- | --- |
+| A picture took 4 to 5 times as long as before the programme, the opening 31.1 s | Nothing told the app who draws, so it chose high detail | It knows software renderers by name (`src/ui/webgl.ts`) and starts with low detail, no smoothed edges and at most 720 × 450 pixels. High detail can still be chosen |
+| After a drag the view crept on for half a minute | The overview glided by a share of the way for every picture | It glides by time: at rest after two seconds, with 4 pictures a second as with 60. That helps every slow device |
+| Land showed through the lake | It lay 2 cm below the water, too little for the depth that software works out on large faces | The land leaves out the bed of the pond |
+| On foot whole roads, lawns or the marsh vanished at some places, more so with fewer pixels | The same: a triangle from far behind the viewer to far ahead comes out too high, and the land covers what lies on it | Level ground is cut up (`cutUp`): no side longer than 60 m on the campus, longer farther out; 6,000 more triangles. Compared with a card at 60 random places on foot, more than 2 % of the picture was wrong at 3, now at none |
+
+SwiftShader, window of 1440 × 900, builds in turn (`pnpm qa:processor`, [`realism-software.json`](../reports/performance/realism-software.json), [pairs](../reports/visual-qa/realism/compare/12-software)):
+
+| | Before the programme | Phase 11 | Now |
+| --- | ---: | ---: | ---: |
+| Aerial | 407 ms, 2.5 FPS | 2,214 ms, 0.5 FPS | 406 ms, 2.5 FPS |
+| Campus | 538 ms, 1.9 FPS | 1,945 ms, 0.5 FPS | 476 ms, 2.1 FPS |
+| Street | 541 ms, 1.8 FPS | 2,085 ms, 0.5 FPS | 475 ms, 2.1 FPS |
+| Gate | 622 ms, 1.6 FPS | 2,251 ms, 0.4 FPS | 477 ms, 2.1 FPS |
+| First picture of the opening | 1.2 s | 1.8 s | 1.8 s |
+| Opening over | 12.5 s | 31.1 s | 9.8 s |
+| Detail, pixels | high, 1440 × 900 | high, 1224 × 765 | low, 720 × 450 |
+
+With a card the scene looks as before: of 23 views on an Intel Iris Xe and on an RTX 4060 none has changed by more than 0.06 %. The view from the air changed most, in the lake: the capture tools look with the near plane of someone on foot, and from high up that let the land show through on cards as well.
+
+The browser tests take the machine's card now, if there is one, and no longer draw in software unasked.
+
+**Still open**
+
+- A few pictures a second are what software can do here. Looking round works, walking is not smooth.
+
+## Follow-up: the camera behind walker and vehicle
+
+The camera that follows somebody knew the walls of buildings only. With a pier of the main gate, a board, the obelisk, a shed, the shelter or a white wall behind the walker it stood behind or inside of it, and behind a bus that had just passed the gate it was in the canopy.
+
+| Behind the walker or the vehicle | Now |
+| --- | --- |
+| Landmarks that hide somebody (`landmarkScreens` in `src/data/landmarks.ts`) | The camera stays in front of them, as with buildings. Nets, bars and columns are looked through |
+| Compound wall, 1.94 m | The camera climbs until it sees over the wall, to 37° at most |
+| Canopy of the main gate | The camera ducks under it |
+
+Counted with the real meshes, from every place where somebody can stand, 2 m apart, in 16 directions each (1,214,976 views): head and chest are hidden in 1,566 instead of 5,722, or 0.13 % instead of 0.47 %. Car and bus on all roads: 97 instead of 250 of 46,760. Pictures on foot, on a phone and at the wheel: [pairs](../reports/visual-qa/realism/compare/12-camera) (`pnpm qa:compare --set camera`).
+
+One picture of the browser tests had shown the ground in front of the walker as missing. That was the debug bridge: when it let go of the camera, it put back the near plane of the overview, 17 m. Visitors never saw it; it is mended.
+
+**Still open**
+
+- Pressed against the compound wall, only the hair of the walker shows above it.
+- Trees and portico roofs do not move the camera. Crowns make way instead.

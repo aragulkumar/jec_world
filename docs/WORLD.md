@@ -90,6 +90,7 @@ All light comes from one worked-out state, `Light` in `light/light.ts`, for each
 - **Memory:** a program's shaders are detached once it is linked (`settle` in `shaders.ts`), or the driver keeps their text and code. Shadow maps have no colour plane (`depthOnly`), and on high detail the canvas has no depth or samples of its own, for the scene is drawn into a picture. A texture painted by the page comes from `drawnTexture` (`textures.ts`), which gives the canvas back after the upload and paints again if the graphics context was lost. The shapes of far plants go once their pictures are painted.
 - **What runs for every vertex at the start, or for every body in every picture,** makes no lists or objects, reads arrays by index and compares squares or takes `Math.sqrt`; `Math.hypot` costs about ten times as much. Shape builders write into a `Stack` (`stack.ts`), light values are rows of numbers (`light/state.ts`), and every question about points, lines and outlines goes to `src/data/plane.ts`.
 - **Resolution** (`src/sim/resolution.ts`, `Pace.tsx`): when pictures take longer than 25 ms on average while something moves, the pixel ratio goes down in steps, never below 0.85, and back up where that does not help or once there is time to spare. With `?debug` it is fixed; `&adapt` lets it change.
+- **Without a graphics card** the processor works out every pixel. `src/ui/webgl.ts` tells by the name of the renderer; the app then starts with low detail, smooths no edges and draws no more than 720 × 450 pixels, however large the window. Low detail is drawn straight to the screen whenever the canvas has a depth of its own (`Picture.tsx`).
 
 ## Sky, wind and water
 
@@ -129,7 +130,8 @@ Everything level on the campus is one mesh with one material, everything outside
   - *Marsh* is beds of reed and sedge with pools between them, *land beyond the map* fields, hedges, roofs and trees by the lots of `country.ts`.
   - *Clay, turf, asphalt and water* have their own branch. On turf and grass `ground/overhead.ts` tells the single blades how tall they are.
   - Patterns fade out before they get finer than a pixel, and a side too thin to see takes the colour of its top.
-- **Shores** (`shore.ts`): along the outline of ponds and marsh lies a strip 9 m wide in which the waterline wanders. It slopes down to the level of the land and takes the look of the land before it ends, so its far edge cannot be seen. Any strip that lies over other ground has to do both.
+- **Shores** (`shore.ts`): along the outline of ponds and marsh lies a strip 9 m wide in which the waterline wanders. It slopes down to the level of the land and takes the look of the land before it ends, so its far edge cannot be seen. Any strip that lies over other ground has to do both. The land of the campus leaves out the bed of a pond (`bed`): 2 cm below all of the water it would show through from afar.
+- **Large level faces are cut up** before they are drawn (`cutUp` in `surfaceMesh.ts`, `longestSide` in `mesher.ts`). In software drawing the depth of a triangle that reaches from far behind the viewer to far ahead is off by more than the thickness of a road.
 - **Main road outside** (`highway.ts`, `Highway.tsx`): cars, lorries, buses and lamps, made up and without labels, one instanced draw call that the vertex shader moves. Nothing of it comes near the campus.
 
 ## People
@@ -166,7 +168,9 @@ World units are metres with `+X` east, `+Y` up and `-Z` grid north. Shape outlin
 
 Open ground lies at `Y = 0`, the land outside the boundary at -0.6 m. Made ground lies a little above it: lawns 0.03 m, the running track 0.04 m, courts and artificial grass 0.045 to 0.06 m, roads and paving 0.10 m, the avenue 0.114 m, footways and the drain 0.12 m. Steps of a few millimetres keep pieces that overlap from flickering.
 
-The camera is demand-driven (`frameloop="demand"`), so in overview frames render only while the view changes; walking and driving render every frame because people and traffic keep moving. Looked at closely in overview they move at about 12 frames a second. A hidden tab or a reduced-motion preference stops them. Orbit damping and reset invalidate the demand loop. The near plane follows the orbit distance (2% of distance, clamped 0.5–120 m) so layered ground polygons remain depth-accurate when zoomed far out on a phone.
+The camera is demand-driven (`frameloop="demand"`), so in overview frames render only while the view changes; walking and driving render every frame because people and traffic keep moving. Looked at closely in overview they move at about 12 frames a second. A hidden tab or a reduced-motion preference stops them. Orbit damping and reset invalidate the demand loop. After a drag the overview glides on by time (`GLIDE` in `CameraRig.tsx`), not by a share of the way for every picture, or it would creep on for half a minute where pictures are slow. The near plane follows the orbit distance (2% of distance, clamped 0.5–120 m) so layered ground polygons remain depth-accurate when zoomed far out on a phone.
+
+The cameras behind the walker and the vehicle (`walkCamera.ts`) hang on a boom of a fixed length. A wall that crosses it brings the camera in front of the wall: buildings, and the landmarks that `landmarkScreens` lists. Over walls up to 2 m the walker's camera climbs instead (`pitchOver`), under the canopy of the main gate both duck (`pitchUnder`). What is new and hides somebody belongs in that list; nets, bars and columns do not.
 
 ## What is measured and what is estimated
 
@@ -182,5 +186,5 @@ Full list: [`DATA-PROVENANCE.md`](DATA-PROVENANCE.md).
 - No terrain elevation and no interiors.
 - Traffic vehicles cannot be boarded, their doors do not open and nobody rides along.
 - Traffic has no timetable: the car roams and the convoy goes round and round.
-- The follow camera pulls in for walls, not for trees or portico roofs.
+- The follow camera gets out of the way of walls and landmarks, not of trees or portico roofs.
 - Frame rate on a physical phone has not been measured.

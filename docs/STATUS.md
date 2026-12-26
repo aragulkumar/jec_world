@@ -1,15 +1,15 @@
 # Status
 
-Updated: 2026-12-26
+Updated: 2026-12-27
 
-## Realism programme (one pull request per phase, not merged, not deployed)
+## Realism programme (merged into `main` and live since 2026-12-26)
 
-The owner's directive of 2026-12-26: make the campus as close to a real place as a browser allows, in phases without a stop between them. What each phase changed, measured and left open is in [`REALISM.md`](REALISM.md). Each finished phase is pushed on its own branch, `realism/1-buildings` onwards, as a pull request into the one before; the first goes into `feature/next-update`, whose draft pull request into `main` collects them. `main` and the live site are unchanged.
+The owner's directive of 2026-12-26: make the campus as close to a real place as a browser allows, in phases without a stop between them. What each phase changed, measured and left open is in [`REALISM.md`](REALISM.md). Each finished phase was a pull request of its own, #2 to #13, collected by #1. kushvinth approved and merged them into `main` on 2026-12-26 at 23:10 IST, and Vercel put that build (`69a0cad`) on the live site at once: a merge into `main` is a deployment.
 
 | Phase | State |
 | --- | --- |
 | 1 Buildings, landmarks, street furniture | Done. 90 of 90 data tests and 73 of 73 browser tests passed; the walking test timed out once while three test lanes shared the machine and passed alone. |
-| 2 Light and shadows | Done. 96 of 96 data tests passed. Browser tests on the graphics card (`E2E_GPU=vulkan`): 72 of 73, and the last one after its limit was split into steady pictures and those that redraw shadows. The slow software run follows at the end of the programme. |
+| 2 Light and shadows | Done. 96 of 96 data tests passed. Browser tests on the graphics card (`E2E_GPU=vulkan`): 72 of 73, and the last one after its limit was split into steady pictures and those that redraw shadows. The software run followed at the end of the programme, see the last row. |
 | 3 Plants | Done. 102 of 102 data tests and 73 of 73 browser tests on the graphics card passed; after the last changes to palms and reeds the 13 nearest browser tests ran again and passed. |
 | 4 People | Done. 113 of 113 data tests and 73 of 73 browser tests on the graphics card passed. |
 | 5 Vehicles | Done. 124 of 124 data tests and 73 of 73 browser tests on the graphics card passed. Two traffic tests counted frames and failed on a fast, idle machine; they now wait for simulated time. |
@@ -19,6 +19,7 @@ The owner's directive of 2026-12-26: make the campus as close to a real place as
 | 9 Visual check | Done. The main gate is rebuilt from the owner's two street pictures, and the five most visible defects of the ten audit views are fixed. 156 of 156 data tests and 78 of 78 browser tests on the graphics card passed. |
 | 10 Final pass | Done. The model was looked at from random places and in motion, and what gave it away was fixed. 161 of 161 data tests and 78 of 78 browser tests on the graphics card passed. |
 | 11 Optimisation | Done. The app holds 12 to 19 % less memory on an Intel card and 4 to 16 % less on an RTX, and the first picture of the opening comes about 40 % sooner; nothing else looks different. Pictures and measurements of all phases are gathered in [`reports/visual-qa/realism/README.md`](../reports/visual-qa/realism/README.md). 161 of 161 data tests and 79 of 79 browser tests on the graphics card passed. |
+| 12 Follow-ups, straight into `main` | Without a graphics card pictures come 4 to 5 times as fast as in phase 11, the overview comes to rest by time, no land shows through the lake, and walker and bus are rarely hidden from their camera. 81 of 81 browser tests passed on an Intel Iris Xe, on an RTX 4060 and without a card on `13c72e4`. The cut of the level ground came after that: 166 of 166 data tests and the regression pictures passed on it, the browser suite has not run again. What is open is in [`OPEN-POINTS.md`](OPEN-POINTS.md). |
 
 ## Current state, 2026-12-25
 
