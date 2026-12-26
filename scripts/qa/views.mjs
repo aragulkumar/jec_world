@@ -3,7 +3,7 @@
  * -Z grid north). They never change between runs, so captures and timings can be compared.
  */
 
-/** @typedef {{ name: string, title: string, position: number[], target: number[], fov?: number, light?: 'day' | 'dusk' | 'night', phone?: boolean, ui?: boolean, mode?: 'walk' }} AuditView */
+/** @typedef {{ name: string, title: string, position: number[], target: number[], fov?: number, light?: 'day' | 'noon' | 'golden' | 'dusk' | 'night', phone?: boolean, ui?: boolean, mode?: 'walk' }} AuditView */
 
 /** The ten viewpoints of the visual audit. @type {AuditView[]} */
 export const AUDIT_VIEWS = [
@@ -14,7 +14,7 @@ export const AUDIT_VIEWS = [
   { name: '05-entrance', title: 'Building entrance', position: [-50, 1.8, 14], target: [-57, 4.6, 45], fov: 55 },
   { name: '06-road', title: 'Road and vehicle interaction', position: [120, 2.2, 5], target: [96, 1.2, 1], fov: 50 },
   { name: '07-vegetation', title: 'Vegetation close-up', position: [214, 1.8, 26.5], target: [246, 4.2, 31], fov: 55 },
-  { name: '08-golden-hour', title: 'Golden-hour lighting', position: [66, 9, -4], target: [-60, 6, 34], fov: 50, light: 'dusk' },
+  { name: '08-golden-hour', title: 'Golden-hour lighting', position: [66, 9, -4], target: [-60, 6, 34], fov: 50, light: 'golden' },
   { name: '09-night', title: 'Night lighting', position: [66, 4, 4], target: [-60, 6, 26], fov: 55, light: 'night' },
   { name: '10-phone', title: 'Mobile viewport', position: [150, 40, 120], target: [-10, 4, 10], fov: 60, phone: true, ui: true },
 ]

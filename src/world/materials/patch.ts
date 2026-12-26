@@ -1,11 +1,17 @@
-/** Adds our own code to three's built-in materials at a few named places, and the uniforms they share. */
+/** Adds our own code to three's built-in materials at a few named places and gives all of them the same light. */
 import * as THREE from 'three'
+import { FILM, GLOW_OUT, HAZE_OUT, LIGHT_MAIN, LIGHT_OUT, LIGHT_PARS, SKY_PARS } from '../light/lightShader'
+import { lightUniforms } from '../light/state'
+
+// Every material passes through the same film curve, ours or not.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', FILM)
 
 /**
  * Read by every patched material. The objects themselves are shared, so writing a value here once
  * reaches all of them.
  */
 export const shared = {
+  ...lightUniforms,
   /** see surfaceMaps.ts */
   surfaceMaps: { value: null as THREE.Texture | null },
   /** 1 samples surfaces twice to hide the repeat, 0 once, for phones */
@@ -17,10 +23,12 @@ export interface MaterialPatch {
   key: string
   uniforms?: Record<string, THREE.IUniform>
   vertexPars?: string
+  /** may change `objectNormal`, still in the shape's own space */
+  vertexNormal?: string
+  /** may change `transformed` in the same space */
+  vertexShape?: string
   /** after the position is projected */
   vertexMain?: string
-  /** before the vertex is moved into the world; may change `transformed` and `objectNormal` */
-  vertexShape?: string
   fragmentPars?: string
   /** after the base colour is known; may change `diffuseColor` */
   color?: string
@@ -78,27 +86,70 @@ vec2 growth(vec2 at, float value) {
 
 const place = (source: string, include: string, code: string | undefined, before = false) =>
   code ? source.replace(`#include <${include}>`, before ? `${code}\n#include <${include}>` : `#include <${include}>\n${code}`) : source
+const swap = (source: string, include: string, code = '') => source.replace(`#include <${include}>`, code)
 
-/** Installs the patch. Materials that share a key share one compiled program. */
-export function patchMaterial<T extends THREE.Material>(material: T, patch: MaterialPatch): T {
+/** Where the point stands in the world, for shade, haze and everything laid out in metres. */
+const PLACE_MAIN = /* glsl */ `
+{
+  vec4 placed = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    placed = instanceMatrix * placed;
+  #endif
+  vPlace = (modelMatrix * placed).xyz;
+}`
+
+type Lit = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
+const isLit = (material: THREE.Material): material is Lit =>
+  (material as THREE.MeshStandardMaterial).isMeshStandardMaterial || (material as THREE.MeshLambertMaterial).isMeshLambertMaterial
+
+/** Settings of the detail level, compiled into every material: 1 when shade, water and glass are drawn finely. */
+export const detailDefines = { fine: true }
+const known = new Set<THREE.Material>()
+
+/** Changes the detail level of all patched materials; those in use are compiled again. */
+export function setFineLight(fine: boolean) {
+  if (detailDefines.fine === fine) return
+  detailDefines.fine = fine
+  for (const material of known) material.needsUpdate = true
+}
+
+/**
+ * Installs patches, in the order given. Materials that share keys share one compiled program. Solid and
+ * soft materials get the light of lightShader.ts; those that only show a colour get the haze.
+ */
+export function patchMaterial<T extends THREE.Material>(material: T, ...patches: MaterialPatch[]): T {
+  const all = (part: Exclude<keyof MaterialPatch, 'key' | 'uniforms'>) =>
+    patches.map((patch) => patch[part]).filter(Boolean).join('\n')
+  const lit = isLit(material)
+  const glow = material.blending === THREE.AdditiveBlending
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, patch.uniforms)
+    Object.assign(shader.uniforms, shared, ...patches.map((patch) => patch.uniforms))
     let { vertexShader, fragmentShader } = shader
-    vertexShader = place(vertexShader, 'common', patch.vertexPars)
-    vertexShader = place(vertexShader, 'begin_vertex', patch.vertexShape)
-    vertexShader = place(vertexShader, 'project_vertex', patch.vertexMain)
-    fragmentShader = place(fragmentShader, 'common', SHARED_GLSL)
-    // After the declarations of the lights, which our own lighting reads.
-    fragmentShader = place(fragmentShader, 'shadowmap_pars_fragment', patch.fragmentPars)
-    fragmentShader = place(fragmentShader, 'color_fragment', patch.color)
-    fragmentShader = place(fragmentShader, 'roughnessmap_fragment', patch.rough)
-    fragmentShader = place(fragmentShader, 'metalnessmap_fragment', patch.metal)
-    fragmentShader = place(fragmentShader, 'normal_fragment_maps', patch.normal)
-    fragmentShader = place(fragmentShader, 'aomap_fragment', patch.light)
-    fragmentShader = place(fragmentShader, 'opaque_fragment', patch.output, true)
+    vertexShader = place(vertexShader, 'common', `varying vec3 vPlace;\n${all('vertexPars')}`)
+    vertexShader = place(vertexShader, 'beginnormal_vertex', all('vertexNormal'))
+    vertexShader = place(vertexShader, 'begin_vertex', all('vertexShape'))
+    vertexShader = place(vertexShader, 'project_vertex', `${PLACE_MAIN}\n${all('vertexMain')}`)
+    for (const unused of ['shadowmap_pars_vertex', 'shadowmap_vertex']) vertexShader = swap(vertexShader, unused)
+
+    fragmentShader = place(fragmentShader, 'common', `${detailDefines.fine ? '#define FINE_LIGHT\n' : ''}${SHARED_GLSL}${SKY_PARS}${lit ? '' : `\n${all('fragmentPars')}`}`)
+    if (lit) {
+      fragmentShader = place(fragmentShader, 'lights_pars_begin', LIGHT_PARS)
+      fragmentShader = swap(fragmentShader, 'shadowmap_pars_fragment', all('fragmentPars'))
+      fragmentShader = swap(fragmentShader, 'lights_fragment_begin', LIGHT_MAIN)
+      fragmentShader = swap(fragmentShader, 'lights_fragment_maps')
+    }
+    fragmentShader = place(fragmentShader, 'color_fragment', all('color'))
+    fragmentShader = place(fragmentShader, 'roughnessmap_fragment', all('rough'))
+    fragmentShader = place(fragmentShader, 'metalnessmap_fragment', all('metal'))
+    fragmentShader = place(fragmentShader, 'normal_fragment_maps', all('normal'))
+    fragmentShader = place(fragmentShader, 'aomap_fragment', all('light'))
+    fragmentShader = place(fragmentShader, 'opaque_fragment', all('output'), true)
+    fragmentShader = swap(fragmentShader, 'tonemapping_fragment', lit ? LIGHT_OUT : glow ? GLOW_OUT : HAZE_OUT)
     shader.vertexShader = vertexShader
     shader.fragmentShader = fragmentShader
   }
-  material.customProgramCacheKey = () => patch.key
+  material.customProgramCacheKey = () => `${patches.map((patch) => patch.key).join('+')}|${glow}|${detailDefines.fine}`
+  known.add(material)
+  material.addEventListener('dispose', () => known.delete(material))
   return material
 }

@@ -11,13 +11,13 @@ import { flatGeometry } from './geometry'
 import { Instances } from './Instances'
 import { onLandmark } from './landmarks/keepout'
 import { isPlazaLamp } from './landmarks/plaza'
+import { LAMP_HEIGHT_M } from './light/lamps'
+import { patchMaterial } from './materials/patch'
 import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
 import { lampHeadGeometry, lampPostGeometry } from './streetGeometry'
 import { Streets } from './Streets'
 import { Vegetation } from './Vegetation'
-
-const LAMP_HEIGHT_M = 5
 
 function glowTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
@@ -32,7 +32,7 @@ function glowTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas)
 }
 
-/** Lamps glow with sprites and ground pools after dark; there are no per-lamp lights. */
+/** The posts and heads of the street lamps, and their glow in the haze after dark. What they light up is worked out in light/lamps.ts. */
 function Lamps({ campus, lighting, quality }: { campus: CampusData; lighting: Lighting; quality: Quality }) {
   const resources = useDisposable(
     useMemo(() => {
@@ -45,17 +45,16 @@ function Lamps({ campus, lighting, quality }: { campus: CampusData; lighting: Li
           3,
         ),
       )
-      const additive = { map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }
       return {
         map,
         points,
         post: lampPostGeometry(LAMP_HEIGHT_M, quality === 'high'),
         head: lampHeadGeometry(LAMP_HEIGHT_M, quality === 'high'),
-        pool: new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2),
         metal: surfaceMaterial({ vertexColors: true }, { panel: true }),
-        lens: surfaceMaterial({ vertexColors: true, emissive: '#000000' }, { panel: true, glows: true }),
-        halo: new THREE.PointsMaterial({ ...additive, size: 9, sizeAttenuation: true }),
-        light: new THREE.MeshBasicMaterial({ ...additive, opacity: 0.55 }),
+        lens: surfaceMaterial({ vertexColors: true, emissive: '#ffcf7a', emissiveIntensity: 3 }, { panel: true, glows: true }),
+        halo: patchMaterial(
+          new THREE.PointsMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, size: 5, sizeAttenuation: true }),
+        ),
       }
     }, [quality]),
   )
@@ -64,25 +63,17 @@ function Lamps({ campus, lighting, quality }: { campus: CampusData; lighting: Li
       posts: siteDetails.lamps.map((lamp): InstanceSetup => ({ position: [lamp.x, 0, lamp.z] })),
       // Beside the plaza the landmarks draw two-arm heads instead.
       heads: siteDetails.lamps.filter((lamp) => !isPlazaLamp(campus, lamp)).map((lamp): InstanceSetup => ({ position: [lamp.x, 0, lamp.z] })),
-      pools: siteDetails.lamps.map((lamp): InstanceSetup => ({ position: [lamp.x, 0.34, lamp.z] })),
     }),
     [campus],
   )
-  const glowing = lighting !== 'day'
-  resources.lens.emissive.set(glowing ? '#ffcf7a' : '#000000')
-  resources.halo.opacity = lighting === 'night' ? 1 : 0.55
-  resources.light.opacity = lighting === 'night' ? 0.55 : 0.25
+  const glowing = lighting === 'dusk' || lighting === 'night'
+  resources.halo.opacity = lighting === 'night' ? 0.5 : 0.3
 
   return (
     <group name="lamps">
-      <Instances name="lamp-posts" items={items.posts} geometry={resources.post} material={resources.metal} />
-      <Instances name="lamp-heads" items={items.heads} geometry={resources.head} material={resources.lens} />
-      {glowing && items.pools.length > 0 && (
-        <>
-          <Instances name="lamp-pools" items={items.pools} geometry={resources.pool} material={resources.light} />
-          <points name="lamp-halos" geometry={resources.points} material={resources.halo} dispose={null} />
-        </>
-      )}
+      <Instances name="lamp-posts" items={items.posts} geometry={resources.post} material={resources.metal} castShadow />
+      <Instances name="lamp-heads" items={items.heads} geometry={resources.head} material={resources.lens} castShadow />
+      {glowing && <points name="lamp-halos" geometry={resources.points} material={resources.halo} dispose={null} />}
     </group>
   )
 }
@@ -136,7 +127,7 @@ function Forecourt({ campus, buildings }: { campus: CampusData; buildings: Struc
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
       return {
         geometry,
-        material: new THREE.MeshStandardMaterial({ color: COLORS.concrete, roughness: 1 }),
+        material: patchMaterial(new THREE.MeshStandardMaterial({ color: COLORS.concrete, roughness: 1 })),
       }
     }, [buildings, campus.boundary]),
   )
@@ -149,14 +140,16 @@ function Wetlands() {
       () => [
         ...siteDetails.wetlands.map((wetland) => flatGeometry(wetland.polygons, 0.12)),
         // Offset in depth too: phones view it from kilometres away, where small gaps flicker.
-        new THREE.MeshStandardMaterial({
-          color: '#6d9187',
-          roughness: 0.55,
-          metalness: 0.05,
-          polygonOffset: true,
-          polygonOffsetFactor: -2,
-          polygonOffsetUnits: -8,
-        }),
+        patchMaterial(
+          new THREE.MeshStandardMaterial({
+            // Still, murky water: what is seen in it is mostly the sky.
+            color: '#3a463a',
+            roughness: 0.16,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -8,
+          }),
+        ),
       ],
       [],
     ),

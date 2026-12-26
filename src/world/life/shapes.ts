@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { patchMaterial, type MaterialPatch } from '../materials/patch'
 
 const color = new THREE.Color()
 
@@ -64,25 +65,18 @@ export function tube(points: [number, number, number][], radius: number, hex?: s
   return colored(new THREE.TubeGeometry(curve, segments, radius, sides), hex)
 }
 
-/** The one material for all vehicle bodies and wheels: instance colour reaches only the paint. */
-export function vehicleMaterial(): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.44, metalness: 0.12 })
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aPaint;\nvarying float vMatte;')
-      .replace(
-        '#include <color_vertex>',
-        `#include <color_vertex>
-        #ifdef USE_INSTANCING_COLOR
-          vColor.rgb = color * mix(vec3(1.0), instanceColor.rgb, max(aPaint, 0.0));
-        #endif
-        vMatte = step(aPaint, -0.5);`,
-      )
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vMatte;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.97, vMatte);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - vMatte;')
-  }
-  material.customProgramCacheKey = () => 'vehicle'
-  return material
+const PAINT: MaterialPatch = {
+  key: 'vehicle',
+  vertexPars: 'attribute float aPaint;\nvarying float vMatte;',
+  vertexShape: /* glsl */ `
+#ifdef USE_INSTANCING_COLOR
+  vColor.rgb = color * mix(vec3(1.0), instanceColor.rgb, max(aPaint, 0.0));
+#endif
+vMatte = step(aPaint, -0.5);`,
+  fragmentPars: 'varying float vMatte;',
+  rough: 'roughnessFactor = mix(roughnessFactor, 0.97, vMatte);',
+  metal: 'metalnessFactor *= 1.0 - vMatte;',
 }
+
+/** The one material for all vehicle bodies and wheels: instance colour reaches only the paint. */
+export const vehicleMaterial = () => patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.05 }), PAINT)

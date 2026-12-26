@@ -107,7 +107,8 @@ test('detail toggle changes pixel ratio, shadows and workload, and survives ligh
     await expect(quality(page)).toHaveAttribute('data-quality', 'high')
     const high = await snapshot(page)
     expect(high.dpr).toBeCloseTo(1.75)
-    expect(high.lights.some((light) => light.castShadow)).toBe(true)
+    const texels = (state: typeof high) => state.lights.reduce((sum, light) => sum + (light.shadowMap ?? 0) ** 2, 0)
+    expect(texels(high)).toBeGreaterThan(0)
 
     await quality(page).click()
     await expect(quality(page)).toHaveAttribute('data-quality', 'low')
@@ -115,7 +116,9 @@ test('detail toggle changes pixel ratio, shadows and workload, and survives ligh
     await expect(quality(page)).toHaveAccessibleName('Detail: Low')
     // Low detail caps the pixel ratio at 1.25 (src/ui/SceneView.tsx), within the 1.75 budget.
     await expect.poll(async () => (await snapshot(page)).dpr).toBe(1.25)
-    await expect.poll(async () => (await snapshot(page)).lights.some((light) => light.castShadow)).toBe(false)
+    // Phones have shadows too, from smaller maps.
+    await expect.poll(async () => texels(await snapshot(page))).toBeLessThan(texels(high) / 3)
+    expect(texels(await snapshot(page))).toBeGreaterThan(0)
     await expect.poll(async () => (await snapshot(page)).render.triangles).toBeLessThan(high.render.triangles)
     const low = await snapshot(page)
     await page.screenshot({ path: `${REPORT_DIR}/quality-low.png` })

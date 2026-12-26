@@ -115,7 +115,7 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
     vehicles.update(store.quiet ? store.fleet : [...store.fleet, ...store.traffic], {
       viewer: camera.position,
       detailM: DETAIL_M[quality],
-      dark: lighting !== 'day',
+      dark: lighting === 'dusk' || lighting === 'night',
       dt,
       riderOf: (vehicle) => {
         if (vehicle === store.driving) return { look: STUDENT_LOOK, crowd: player }

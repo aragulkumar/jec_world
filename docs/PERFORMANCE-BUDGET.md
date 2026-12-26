@@ -48,7 +48,7 @@ Low detail meets the phone targets (< 100 draw calls, < 150,000 triangles). Thes
 
 ## Realism programme
 
-Measured with `pnpm qa:bench` before the programme and after each phase; the tables are in [`REALISM.md`](REALISM.md). The phone limits (150,000 triangles, 110 draw calls) stay and are checked by `tests/e2e/budget.spec.ts`.
+Measured with `pnpm qa:bench` before the programme and after each phase; the tables are in [`REALISM.md`](REALISM.md). The phone limits (150,000 triangles, 110 draw calls) stay for what is drawn picture after picture. Since phase 2 phones have shadows; a single picture that draws the kept shadows anew, every few steps, may take up to 170,000 triangles and 130 calls. Both are checked by `tests/e2e/budget.spec.ts`. To compare two builds, measure them in one run: `pnpm qa:bench --against /path/to/older/dist --out reports/performance/<name>.json`.
 
 ## Targets
 

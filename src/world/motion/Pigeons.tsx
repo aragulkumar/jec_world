@@ -9,6 +9,7 @@ import type { Quality } from '../../contracts'
 import { landmarks } from '../../data/landmarks'
 import { GROUND_Y, pigeonFlock } from '../../sim/birds'
 import { SURFACE_Y } from '../landmarks/plaza'
+import { patchMaterial } from '../materials/patch'
 import { useDisposable } from '../resources'
 
 const FRAME_MS = 1000 / 30
@@ -79,7 +80,7 @@ export function Pigeons({ quality }: { quality: Quality }) {
   const centre = useMemo(() => new THREE.Sphere(new THREE.Vector3(...flock.centre), flock.radius), [flock])
   const resources = useDisposable(
     useMemo(() => {
-      const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+      const material = patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
       const body = bodyGeometry()
       const wing = wingGeometry()
       const bodies = new THREE.InstancedMesh(body, material, flock.count)
@@ -88,6 +89,8 @@ export function Pigeons({ quality }: { quality: Quality }) {
       wings.name = 'pigeon-wings'
       // Their bounds move every frame.
       bodies.frustumCulled = wings.frustumCulled = false
+      bodies.castShadow = wings.castShadow = true
+      bodies.userData.moves = wings.userData.moves = true
       return { material, body, wing, bodies, wings }
     }, [flock]),
   )

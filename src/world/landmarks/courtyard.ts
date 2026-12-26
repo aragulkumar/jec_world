@@ -10,13 +10,13 @@ import type { Finish } from '../materials/kinds'
 import type { Mesher } from './mesher'
 import { netting, paint } from './sports'
 
-const SOIL = new THREE.Color('#ac6442')
-const OLIVE = new THREE.Color('#77763a')
-const GREENER = new THREE.Color('#546b2c')
-const BRIGHT = new THREE.Color('#57882e')
-const PITCH_WORN = '#bd8254'
-const PITCH = '#d2ac7e'
-const MAT = '#3f7a48'
+const SOIL = new THREE.Color('#95624a')
+const OLIVE = new THREE.Color('#666442')
+const GREENER = new THREE.Color('#4b5a31')
+const BRIGHT = new THREE.Color('#4a6a30')
+const PITCH_WORN = '#a57a5a'
+const PITCH = '#b49a7a'
+const MAT = '#35603c'
 const STEEL: Finish = { color: '#7d8287', surface: 'steel', wear: 0.4 }
 const BANK: Finish = { color: '#4b4f55', surface: 'paint', wear: 0.3 }
 const STUMP: Finish = { color: '#e9e2c6', surface: 'wood' }

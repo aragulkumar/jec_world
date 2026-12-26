@@ -1,12 +1,13 @@
 /** The phone budget at the busiest places, in total: everything drawn in a frame, scene and movers together. */
 import { expect, test, type Page } from '@playwright/test'
-import { collectProblems, LANDSCAPE, offscreen, openCampus, PHONE, reportDir, snapshot, withContext } from './helpers'
-import { frames } from './walk'
+import { collectProblems, LANDSCAPE, offscreen, openCampus, PHONE, reportDir, withContext } from './helpers'
 import type { HeldView } from '../../src/world/DebugBridge'
 
 const REPORT_DIR = reportDir('budget')
-const MAX_TRIANGLES = 150_000
-const MAX_CALLS = 110
+/** What is drawn picture after picture. */
+const MAX = { triangles: 150_000, calls: 110 }
+/** Now and then one picture also draws the shadows anew that are otherwise kept. */
+const MAX_ONCE = { triangles: 170_000, calls: 130 }
 
 const at = (position: HeldView['position'], target: HeldView['target']): HeldView => ({ position, target })
 /** A low and a raised view of each place, high enough to see past the planting and aimed to take in as much as possible. */
@@ -40,11 +41,28 @@ async function expectAttribution(page: Page, where: string) {
   }
 }
 
-async function measure(page: Page, label: string, results: string[]) {
-  const { render } = await snapshot(page)
-  results.push(`${label} ${render.calls} calls ${render.triangles} triangles`)
-  expect.soft(render.triangles, `${label} triangles`).toBeLessThan(MAX_TRIANGLES)
-  expect.soft(render.calls, `${label} draw calls`).toBeLessThan(MAX_CALLS)
+/** Goes to a view and watches the pictures until the same amount has been drawn for a while. */
+async function measure(page: Page, label: string, view: HeldView | null, results: string[]) {
+  const { calls, triangles, most } = await page.evaluate(async (pose) => {
+    const world = window.__JEC_WORLD__!
+    if (pose) world.view(pose)
+    const most = { calls: 0, triangles: 0 }
+    let last = { calls: 0, triangles: 0 }
+    for (let same = 0, frame = 0; same < 12 && frame < 240; frame += 1) {
+      await new Promise((done) => requestAnimationFrame(done))
+      const { calls, triangles } = world.snapshot().render
+      same = triangles === last.triangles && calls === last.calls ? same + 1 : 0
+      last = { calls, triangles }
+      most.calls = Math.max(most.calls, calls)
+      most.triangles = Math.max(most.triangles, triangles)
+    }
+    return { ...last, most }
+  }, view)
+  results.push(`${label} ${calls} calls ${triangles} triangles (at most ${most.calls}, ${most.triangles})`)
+  expect.soft(triangles, `${label} triangles`).toBeLessThan(MAX.triangles)
+  expect.soft(calls, `${label} draw calls`).toBeLessThan(MAX.calls)
+  expect.soft(most.triangles, `${label} triangles with new shadows`).toBeLessThan(MAX_ONCE.triangles)
+  expect.soft(most.calls, `${label} draw calls with new shadows`).toBeLessThan(MAX_ONCE.calls)
   await expectAttribution(page, label)
 }
 
@@ -56,11 +74,9 @@ for (const [name, options] of [['portrait', PHONE], ['landscape', LANDSCAPE]] as
       const results: string[] = []
       await openCampus(page)
       await expect(page.getByTestId('toggle-quality')).toHaveAttribute('data-quality', 'low')
-      await measure(page, 'overview', results)
+      await measure(page, 'overview', null, results)
       for (const [label, view] of Object.entries(VIEWS)) {
-        await page.evaluate((pose) => window.__JEC_WORLD__!.view(pose), view)
-        await frames(page, 5)
-        await measure(page, label, results)
+        await measure(page, label, view, results)
         if (name === 'portrait') await page.screenshot({ path: `${REPORT_DIR}/${label}.jpg`, quality: 70, scale: 'css' })
       }
       await page.evaluate(() => window.__JEC_WORLD__!.view(null))

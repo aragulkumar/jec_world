@@ -26,17 +26,31 @@ export const TRACK_LINE_WIDTH_M = 3
 
 export const HIGHLIGHT = '#ff9d1c'
 
+/**
+ * Colours are the share of light a surface sends back, as measured charts give it for the material:
+ * aged concrete about 0.4, dusty earth 0.35, dry lawn 0.12, artificial turf 0.09. The light does the rest.
+ */
 export const COLORS = {
-  slabSide: '#5e6f6d',
-  grass: '#7f9450',
+  slabSide: '#5c5a4c',
+  grass: '#526338',
   // The mapped `park` areas are the paved plaza; its turf bands are drawn with the landmarks.
-  park: '#cac9c3',
-  track: '#b96f52',
+  park: '#aaa7a0',
+  track: '#8b6550',
   // The campus roads are pale concrete, and the tracks round the sports grounds dusty sand.
-  concrete: '#c8c7c2',
-  sandTrack: '#c9af92',
-  footway: '#cdbb98',
-  trackLine: '#b96f52',
+  concrete: '#adaba3',
+  sandTrack: '#aa9780',
+  footway: '#a89f8b',
+  trackLine: '#8b6550',
+  // Surfaces drawn with the landmarks.
+  plazaTurf: '#425f30',
+  plazaPath: '#b1aea6',
+  footballTurf: '#385733',
+  footballBand: '#46653a',
+  netTurf: '#35593f',
+  clay: '#9b6748',
+  gravel: '#8b8984',
+  earth: '#ad9e90',
+  cricket: '#7d6440',
   labelBackground: '#183039',
   labelText: '#fffdf7',
 } as const

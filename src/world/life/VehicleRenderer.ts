@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import type { VehicleKind } from '../../contracts'
 import { VEHICLE_SPECS } from '../../sim/vehicle'
 import type { People, PersonLook } from '../people'
+import { patchMaterial } from '../materials/patch'
 import { contactShade } from '../textures'
 import { box, merge, vehicleMaterial } from './shapes'
 import { letteringTexture } from './signs'
@@ -77,15 +78,17 @@ export class VehicleRenderer {
       instanced.name = name
       instanced.frustumCulled = false
       instanced.count = 0
+      instanced.castShadow = !name.endsWith('shade') && !name.endsWith('glass')
+      instanced.userData.moves = true
       keep(instanced)
       this.group.add(instanced)
       return instanced
     }
     const painted = keep(vehicleMaterial())
     const glass = keep(
-      new THREE.MeshStandardMaterial({ color: '#22313d', roughness: 0.1, metalness: 0.6, transparent: true, opacity: 0.55, depthWrite: false }),
+      patchMaterial(new THREE.MeshStandardMaterial({ color: '#22313d', roughness: 0.1, metalness: 0.6, transparent: true, opacity: 0.55, depthWrite: false })),
     )
-    const lettering = keep(new THREE.MeshStandardMaterial({ map: keep(letteringTexture()), alphaTest: 0.4, roughness: 0.5 }))
+    const lettering = keep(patchMaterial(new THREE.MeshStandardMaterial({ map: keep(letteringTexture()), alphaTest: 0.4, roughness: 0.5 })))
     for (const kind of KINDS) {
       const model = VEHICLE_MODELS[kind]()
       const triangles = (geometry?: THREE.BufferGeometry) =>
@@ -99,19 +102,21 @@ export class VehicleRenderer {
       })
     }
     this.wheels = mesh('wheels', wheelGeometry(), painted, capacity * 4)
-    this.lamps = mesh('vehicle-lamps', new THREE.BoxGeometry(1, 1, 0.04), keep(new THREE.MeshBasicMaterial({ toneMapped: false })), capacity * 4)
+    this.lamps = mesh('vehicle-lamps', new THREE.BoxGeometry(1, 1, 0.04), keep(patchMaterial(new THREE.MeshBasicMaterial({ toneMapped: false }))), capacity * 4)
     this.shade = mesh(
       'vehicle-shade',
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       keep(
-        new THREE.MeshBasicMaterial({
-          map: keep(contactShade()),
-          transparent: true,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -4,
-          polygonOffsetUnits: -4,
-        }),
+        patchMaterial(
+          new THREE.MeshBasicMaterial({
+            map: keep(contactShade()),
+            transparent: true,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -4,
+            polygonOffsetUnits: -4,
+          }),
+        ),
       ),
       capacity * 3,
     )

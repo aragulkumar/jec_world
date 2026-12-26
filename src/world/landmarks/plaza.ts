@@ -6,6 +6,7 @@
 import type { CampusData, Vec2 } from '../../data/campus'
 import { landmarks, planters } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
+import { COLORS } from '../config'
 import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
 import { grown, ringDistance } from './replaced'
@@ -108,8 +109,8 @@ function plazaHeading(): number {
 export function buildPlaza(campus: CampusData, solid: Mesher, ground: Mesher, glow: Mesher) {
   for (const surface of landmarks.surfaces) {
     if (!surface.id.startsWith('plaza-')) continue
-    if (surface.kind === 'turf') ground.flat(grown(surface.polygon, 0.12), SURFACE_Y, '#4b8a3d')
-    else ground.flat(surface.polygon, SURFACE_Y + 0.008, '#d6d5cf')
+    if (surface.kind === 'turf') ground.flat(grown(surface.polygon, 0.12), SURFACE_Y, COLORS.plazaTurf)
+    else ground.flat(surface.polygon, SURFACE_Y + 0.008, COLORS.plazaPath)
   }
   for (const run of kerbRuns(campus)) kerb(solid, run)
   for (const [a, b] of kerbRuns(campus, true)) {

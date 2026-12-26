@@ -197,8 +197,15 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
     summon(kind, point) {
       const id = `own-${kind}`
       const others = store.worldWithVehicles(id)
+      const fits = (candidate: VehiclePose) => vehicleFits(others, kind, candidate)
+      // Best with free road in front, so that it can pull away.
+      const open = (candidate: VehiclePose) =>
+        [0, 2.5, 5].every((ahead) =>
+          fits({ ...candidate, x: candidate.x + Math.sin(candidate.heading) * ahead, z: candidate.z - Math.cos(candidate.heading) * ahead }),
+        )
       const pose: VehiclePose =
-        nearestRoadPose(life, point, 'campus', (candidate) => vehicleFits(others, kind, candidate)) ??
+        nearestRoadPose(life, point, 'campus', open) ??
+        nearestRoadPose(life, point, 'campus', fits) ??
         nearestRoadPose(life, point) ?? { x: point[0], z: point[1], heading: 0 }
       let vehicle = store.find(id)
       if (!vehicle) {

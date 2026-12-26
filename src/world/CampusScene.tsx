@@ -2,7 +2,6 @@ import { useEffect, useMemo } from 'react'
 import { unnumberedStructures } from '../data/campus'
 import { runtimeState } from './debug'
 import type { CampusSceneProps } from '../contracts'
-import { Atmosphere } from './Atmosphere'
 import { Beacon } from './Beacon'
 import { BuildingMassing } from './BuildingMassing'
 import { CameraRig } from './CameraRig'
@@ -13,10 +12,13 @@ import { Landmarks } from './landmarks/Landmarks'
 import { Driver } from './life/Driver'
 import { Life } from './life/Life'
 import { createLifeStore } from './life/store'
+import { Daylight } from './light/Daylight'
+import { Picture } from './light/Picture'
 import { SurfaceMaps } from './materials/SurfaceMaps'
 import { Pigeons } from './motion/Pigeons'
 import { Picker } from './Picker'
 import { Scenery } from './Scenery'
+import { Sky } from './Sky'
 import { Surroundings } from './Surroundings'
 import { Walker } from './Walker'
 
@@ -40,11 +42,11 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
   return (
     <>
       <SurfaceMaps quality={quality} />
-      <Atmosphere lighting={lighting} quality={quality} />
-      <Surroundings boundary={campus.boundary} lighting={lighting} />
+      <Sky />
+      <Surroundings boundary={campus.boundary} />
       <GroundLayers campus={campus} />
-      <Landmarks campus={campus} lighting={lighting} quality={quality} />
-      <BuildingMassing buildings={structures} selectedId={selectedId} lighting={lighting} quality={quality} />
+      <Landmarks campus={campus} quality={quality} />
+      <BuildingMassing buildings={structures} selectedId={selectedId} quality={quality} />
       <Scenery campus={campus} buildings={structures} lighting={lighting} quality={quality} />
       <Picker onSelect={onSelect} />
       <CameraRig
@@ -73,9 +75,12 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
       <Life store={life} lighting={lighting} quality={quality} mode={mode} />
       <Pigeons quality={quality} />
       {(walking || driving) && selected && <Beacon building={selected} />}
+      {/* After the camera owners and everything that moves, whose shadows it draws. */}
+      <Daylight campus={campus} buildings={structures} lighting={lighting} quality={quality} />
       {/* After the camera owners, so badges are projected from this frame's camera. */}
       <LabelProjector buildings={buildings} only={walking || driving ? selectedId : undefined} labelElements={labelElements} />
       <DebugBridge />
+      <Picture quality={quality} />
     </>
   )
 }

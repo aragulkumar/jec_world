@@ -3,14 +3,15 @@ import * as THREE from 'three'
 import type { Vec2 } from '../data/campus'
 import { surroundings } from '../data/surroundings'
 import { clump, noise } from './foliage'
+import { patchMaterial } from './materials/patch'
 
 /** Muted field colours: greens, dry grass and bare earth. */
-const FIELDS = ['#7f8a5c', '#8b9163', '#97946a', '#a49a72', '#a08a6c', '#75855a', '#89875f']
-const LAWNS = ['#9aa872', '#a3ae78', '#93a26d', '#adb07f', '#b4ac85']
+export const FIELDS = ['#4b5635', '#5b5f3f', '#6c674c', '#7e745b', '#7a6a57', '#425034', '#59593c']
+export const LAWNS = ['#59653e', '#616942', '#525f3a', '#6e6e4c', '#7e765b']
 
 /** Reeds and floating weed, palest last, and the open water between them. */
-const MARSH = ['#4d6638', '#5a733c', '#657f41', '#758e49', '#8ba053']
-const POOL = '#6d8a8c'
+const MARSH = ['#303f23', '#3a4828', '#43512d', '#4f5c34', '#5f6c3c']
+const POOL = '#4b5552'
 
 /** Wetland as the video shows it south of the University: reeds, weed and a little open water. */
 function drawMarsh(context: CanvasRenderingContext2D) {
@@ -86,7 +87,7 @@ export function landTexture(boundary: Vec2[], width: number): THREE.CanvasTextur
   // Speckle so no plot reads as a flat fill.
   for (let index = 0; index < width * 14; index += 1) {
     context.globalAlpha = 0.13
-    context.fillStyle = noise(index, 1) > 0.5 ? '#3f4a2c' : '#d8ceA4'
+    context.fillStyle = noise(index, 1) > 0.5 ? '#2c3420' : '#9c9478'
     const x = minX + noise(index, 2) * (maxX - minX)
     const z = minZ + noise(index, 3) * (maxZ - minZ)
     const size = 1.5 + noise(index, 4) * 4
@@ -113,7 +114,6 @@ export function landUv(geometry: THREE.BufferGeometry) {
 }
 
 const GRAIN = `
-varying vec3 vGrainPosition;
 varying float vGrainUp;
 float grainHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float grainNoise(vec2 p) {
@@ -127,31 +127,22 @@ float grainNoise(vec2 p) {
  * Mottles the upward faces of a material (ground, roofs, roads). `detail` adds a tiling multiplier
  * texture mapped by world position, which gives blades and grit up close and mips away with distance.
  */
-export function addGrain<T extends THREE.Material>(
+export function addGrain<T extends THREE.MeshStandardMaterial>(
   material: T,
   strength: number,
   detail?: { map: THREE.Texture; tileM: number },
 ): T {
-  material.onBeforeCompile = (shader) => {
-    if (detail) shader.uniforms.detailMap = { value: detail.map }
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGrainPosition;\nvarying float vGrainUp;')
-      .replace(
-        '#include <project_vertex>',
-        '#include <project_vertex>\nvGrainPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGrainUp = objectNormal.y;',
-      )
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${detail ? 'uniform sampler2D detailMap;\n' : ''}${GRAIN}`)
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        if (vGrainUp > 0.5) {
-          float grain = grainNoise(vGrainPosition.xz * 0.16) * 0.6 + grainNoise(vGrainPosition.xz * 1.3) * 0.4;
-          diffuseColor.rgb *= 1.0 + (grain - 0.5) * ${strength.toFixed(3)};
-        ${detail ? `  diffuseColor.rgb *= texture2D(detailMap, vGrainPosition.xz / ${detail.tileM.toFixed(2)}).rgb * 2.0;` : ''}
-        }`,
-      )
-  }
-  material.customProgramCacheKey = () => `grain-${strength}-${detail ? detail.tileM : 0}`
-  return material
+  return patchMaterial(material, {
+    key: `grain-${strength}-${detail ? detail.tileM : 0}`,
+    uniforms: detail && { detailMap: { value: detail.map } },
+    vertexPars: 'varying float vGrainUp;',
+    vertexMain: 'vGrainUp = objectNormal.y;',
+    fragmentPars: `${detail ? 'uniform sampler2D detailMap;\n' : ''}${GRAIN}`,
+    color: /* glsl */ `
+if (vGrainUp > 0.5) {
+  float grain = grainNoise(vPlace.xz * 0.16) * 0.6 + grainNoise(vPlace.xz * 1.3) * 0.4;
+  diffuseColor.rgb *= 1.0 + (grain - 0.5) * ${strength.toFixed(3)};
+  ${detail ? `diffuseColor.rgb *= texture2D(detailMap, vPlace.xz / ${detail.tileM.toFixed(2)}).rgb * 2.0;` : ''}
+}`,
+  })
 }

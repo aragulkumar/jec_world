@@ -13,8 +13,8 @@ const GROUT: Finish = { color: '#a6a299', surface: 'concrete', wear: 0.5 }
 const SIDE: Finish = { color: '#c9c5bb', surface: 'concrete', wear: 0.4 }
 const SOIL: Finish = { color: '#5f4833', surface: 'soil' }
 const WATER: Finish = { color: '#3f6d7e', surface: 'water' }
-const SHRUB: Finish = { color: '#a7bb38', surface: 'leaf' }
-const SHRUB_DARK: Finish = { color: '#8aa531', surface: 'leaf' }
+const SHRUB: Finish = { color: '#6c7e2c', surface: 'leaf' }
+const SHRUB_DARK: Finish = { color: '#576c27', surface: 'leaf' }
 const SPRAY = '#e4f4fa'
 
 const LOW_END_M = 0.34

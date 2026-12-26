@@ -3,7 +3,8 @@ import type { RefObject } from 'react'
 import type { BuildingView, CampusData, Vec2 } from './data/campus'
 
 export type ViewMode = 'orbit' | 'walk' | 'drive'
-export type Lighting = 'day' | 'dusk' | 'night'
+/** Time of day; what each one looks like is in world/light/moments.ts. */
+export type Lighting = 'day' | 'noon' | 'golden' | 'dusk' | 'night'
 export type Quality = 'high' | 'low'
 
 /** Request to fly the orbit camera to a building. A new token re-triggers the same id. */

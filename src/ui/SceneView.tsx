@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber'
-import { NeutralToneMapping } from 'three'
+import { CustomToneMapping } from 'three'
 import type { CampusSceneProps, Quality } from '../contracts'
 import { CampusScene } from '../world/CampusScene'
 
@@ -15,8 +15,9 @@ export default function SceneView({
       shadows="percentage"
       dpr={DPR[scene.quality]}
       camera={{ fov: 38, near: 5, far: 15000, position: [530, 731, 730] }}
-      // Neutral tone mapping keeps paint colours as they are given; the default one bleaches cream walls.
-      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, toneMapping: NeutralToneMapping }}
+      // The film curve is our own, see src/world/light/lightShader.ts. On high detail the picture stage
+      // smooths the edges, so the canvas need not keep four samples of its own.
+      gl={{ antialias: scene.quality === 'low', alpha: true, powerPreference: 'high-performance', stencil: false, toneMapping: CustomToneMapping }}
       aria-label="3D model of the campus. Use the search button for a list of all buildings."
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', () => onContextLost(true))

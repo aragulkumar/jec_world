@@ -52,3 +52,31 @@ export const NextIcon = () => (
     <path d="m9.500 5 7 7-7 7" />
   </Icon>
 )
+/** The sun by its place in the sky: rising, high, sinking and on the horizon. */
+export const MorningIcon = () => (
+  <Icon>
+    <path d="M4 18.500h16M7.500 14.500a4.500 4.500 0 0 1 9 0M12 4v3M5.200 7.700l1.900 1.900M18.800 7.700l-1.900 1.900" />
+  </Icon>
+)
+export const NoonIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="3.800" />
+    <path d="M12 3.500v2.200M12 18.300v2.200M3.500 12h2.200M18.300 12h2.200M6 6l1.500 1.500M16.500 16.500 18 18M18 6l-1.500 1.500M7.500 16.500 6 18" />
+  </Icon>
+)
+export const GoldenIcon = () => (
+  <Icon>
+    <circle cx="12" cy="11" r="3.800" />
+    <path d="M4 19h16M12 3.500v1.500M4.800 11h1.500M17.700 11h1.500M6.900 5.900l1 1M17.100 5.900l-1 1" />
+  </Icon>
+)
+export const SunsetIcon = () => (
+  <Icon>
+    <path d="M4 15.500h16M8 19.500h8M7.500 15.500a4.500 4.500 0 0 1 9 0M12 4v4m0 0-2-2m2 2 2-2" />
+  </Icon>
+)
+export const NightIcon = () => (
+  <Icon>
+    <path d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500Z" />
+  </Icon>
+)
