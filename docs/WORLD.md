@@ -27,13 +27,13 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 | Scenery | Lamps, gates and wetland from `data/generated/site-details.json`, built by `scripts/generate-site-details.mjs`. |
 | Planting | `src/world/flora/`: site trees and shrubs, further trees from a fixed seed (`foliage.ts`), woods outside, wild grass, and single blades on lawns and turf round the viewer. See [Plants](#plants). |
 | Streets | `src/world/Streets.tsx`: dashed centre line, raised yellow and black kerbs, a compound wall along the boundary with closed grille gates where roads meet it, benches and bins (`furniture.ts`, solid in walk mode). Their shapes and those of the lamps and wall are in `streetGeometry.ts`, with a lighter set for low detail. |
-| People | `src/world/people.ts`: one original rounded character with colour, hair and clothing variants (`personLook(index)`), posed in the vertex shader (walking, standing, sitting, riding, pedalling), so each level of detail is one draw call: about 1,700 triangles for the player, 300 for people nearby, 44 for distant ones. |
+| People | `src/world/people/` draws them, `src/sim/gait.ts` works out their steps, `src/sim/crowd.ts` decides where they go. One draw call for everybody, in four levels of detail. See [People](#people). |
 | Surroundings | Unlabelled, non-selectable OpenStreetMap buildings, roads, water, wetland (painted as reeds, weed and pools), green areas and railway from `data/generated/surroundings.json`, fading into the sky at the edge of the extract. |
 | Ground | `src/world/ground/`: one painted patchwork for the land (`land.ts`), and one material for all level surfaces with its own pattern for soil and grass, turf, clay, sand, gravel, asphalt and paving (`groundShader.ts`). |
 | Light and sky | `src/world/light/`: five times of day with the sun where it stands over Chennai, shadows over the whole campus, light sent back by ground and walls, street lamps and lit rooms. `Sky.tsx` draws the worked-out sky, drifting clouds, stars and a faint line of far towers in one call (the towers are illustrative: the campus video shows some on the horizon, their number and places are invented). See [Light](#light). |
 | Walk mode | Original rounded student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. Walking starts in front of the selected building, otherwise near the viewed spot. A crown makes way while the line from the camera to the student runs through it. Benches, bins and trunks are solid; bushes, kerbs and grass are not. The boundary stops the walker at the wall and its gates. |
 | Driving | `src/world/life/`: original car, college bus, auto-rickshaw, motorbike and bicycle. The bus and auto follow the campus video; the name on the bus is painted by the app. Physics from `src/sim/vehicle.ts`, keyboard and touch input, chase camera that avoids walls, brake lamps and a headlight patch after dark. The brake stops and holds; reverse needs a new press. A vehicle stays where it is left, is solid to the walker and brakes rather than drive into a person. |
-| Parking, traffic and crowd | Eight college buses and two cars parked inside and eight student motorbikes outside the main gate, all drivable; one car and a convoy of three college buses driving by themselves (`src/sim/traffic.ts`); about 80 students (`src/sim/crowd.ts`). All invented, within the owner's rule for vehicles inside the campus ([`DATA-PROVENANCE.md`](DATA-PROVENANCE.md)). Vehicles and people are drawn in full near the camera and simplified further off, within a triangle budget on low quality. A stuck traffic vehicle is only moved where nobody can see it. |
+| Parking, traffic and crowd | Eight college buses and two cars parked inside and eight student motorbikes outside the main gate, all drivable; one car and a convoy of three college buses driving by themselves (`src/sim/traffic.ts`); 82 students (`src/sim/crowd.ts`), two of them on a bench. All invented, within the owner's rule for vehicles inside the campus ([`DATA-PROVENANCE.md`](DATA-PROVENANCE.md)). Vehicles and people are drawn in full near the camera and simplified further off, within a triangle budget on low quality. A stuck traffic vehicle is only moved where nobody can see it. |
 | Camera | Orbit controls, fly-to the selected building, framing that stays clear of open panels. |
 | Diagnostics | `?debug` exposes camera, draw counts, mode, walk and drive status, and positions of vehicles, traffic and people with what that layer drew. |
 
@@ -87,6 +87,22 @@ All light comes from one worked-out state, `Light` in `light/light.ts`, for each
 - **Wind** (`WIND_PARS` in `floraShader.ts`): gusts that travel over the campus bend whole plants, branches swing, leaves tremble. Shadows stay still, because they are kept from picture to picture. Reduced motion stops the wind.
 - **Grass:** `Grass.tsx` lays pieces of 1.6 m with single blades round the viewer, only for what is in view: 430 bent blades in each piece up to 9 m and 150 plain ones up to 26 m, on phones 110 up to 12 m. The blades take their colour, their height and the level they stand on from a picture of the ground from above (`ground/overhead.ts`), so they fit whatever lies there, and they bend round the student's feet. `flora/wild.ts` places the taller tufts at walls and trunks and the reeds.
 
+## People
+
+Nobody is modelled after a real person: bodies, clothes and the one plain face are our own shapes, built from rings around the joints in `people/body.ts`.
+
+- **Bodies:** two builds, seven cuts of clothing (shirt, tucked shirt, T-shirt, kurta), six ways to wear the hair, rucksack, satchel, scarf, card on a band, notebook and phone. `people/looks.ts` dresses person number *n* always the same way. Four levels of detail: about 3,900, 1,300, 300 and 80 triangles.
+- **Skeleton:** 20 joints (`people/skeleton.ts`). Arms and legs are bent so that hands and feet reach the place they should be at (two-bone inverse kinematics).
+- **Footsteps** (`sim/gait.ts`): a foot is set down at a place on the ground and stays exactly there until it is lifted. Walking, jogging, running, turning on the spot, side steps and stopping are all made of such steps, so feet never slide. Length and rhythm of the steps follow from the speed and the size of the person.
+- **Posture** (`people/figure.ts`): hips, back, arms and head follow the feet. People shift their weight, look at whoever talks, talk with their hands, fold their arms, check the phone, sit on the ground or on a bench. Everything is reached gradually from what came before.
+- **Drawing** (`people/people.ts`, `peopleShader.ts`): one `BatchedMesh`; the joints of everybody travel to the graphics card in one small picture and the shader poses the bodies. `life/cast.ts` chooses the level of detail by how tall someone is on the screen and keeps all of them within a triangle budget (60,000, on phones 7,000).
+- **Riders** (`life/holds.ts`) sit in the vehicle's frame: hands turn with the bars, one foot goes down when a two-wheeler stands, pedals turn with the wheels.
+- **Shade:** soft patches under body and feet, and where no shadow map shows them (on phones, and far away) a patch in the shape of their shadow (`life/sunPatches.ts`).
+
+**Crowd** (`sim/crowd.ts`): walkers go in threes, twos and alone. Company walks side by side after a common point and waits for stragglers. People keep left, make way early for those who come towards them, walk round groups and parked vehicles, wait for a vehicle before they cross, and now and then stop to talk or to look at a phone. Speeds change gradually. The simulation runs in steps of 1/30 s and is interpolated for every picture. Whoever cannot make way in time is put right at once, which shows as a quick shuffle beside a passing bus.
+
+`ground/level.ts` gives the exact height of road, paving, turf or soil at any place, for feet and wheels alike.
+
 ## Coordinates and layers
 
 World units are metres with `+X` east, `+Y` up and `-Z` grid north. Shape outlines are built in shape-space `(x, -z)` and rotated into the XZ plane. Extrusions rise from `Y = 0`.
@@ -102,7 +118,7 @@ Full list: [`DATA-PROVENANCE.md`](DATA-PROVENANCE.md).
 - **Mapped**: boundary, footprints and courtyards, roads, footways, park, grass and track outlines, two gates, wetland, and the surrounding footprints, roads, water, green areas and railway.
 - **Owner-supplied**: building numbers, available names, supplied floor counts.
 - **Photo-guided**: the look of buildings 13 and 20 (building 20 is an assumption about which block the photos show).
-- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, flowers, grass tufts, lamps, kerbs, road markings, the compound wall and gate grilles, benches, bins, doors, sunshades, stair heads, paving, field patchwork, surface patterns and weathering, vehicles, parking spots, traffic and people, heights of surrounding buildings (a uniform 5 m), floor heights, widths and colours.
+- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, flowers, grass tufts, lamps, kerbs, road markings, the compound wall and gate grilles, benches, bins, doors, sunshades, stair heads, paving, field patchwork, surface patterns and weathering, vehicles, parking spots, traffic, people and what they do, heights of surrounding buildings (a uniform 5 m), floor heights, widths and colours.
 
 ## Current limits
 

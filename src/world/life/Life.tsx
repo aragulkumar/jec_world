@@ -4,26 +4,22 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Lighting, Quality, ViewMode } from '../../contracts'
 import { runtimeState } from '../debug'
-import { createPeople, personLook, STUDENT_LOOK } from '../people'
-import { drawCrowd } from './drawCrowd'
+import { Cast } from './cast'
 import { FRAME_ORDER } from './frameOrder'
-import type { LifeStore } from './store'
+import type { FleetVehicle, LifeStore } from './store'
+import { SunPatches } from './sunPatches'
 import { VehicleRenderer } from './VehicleRenderer'
 
 const DETAIL_M: Record<Quality, number> = { high: 220, low: 90 }
-/** Triangle budgets: on low quality the whole layer and the student stay within a phone's 22k. */
+/** Triangles the vehicles may use, with whoever sits in them; cast.ts has the budget of those on foot. */
 const VEHICLE_BUDGET: Record<Quality, number> = { high: 90_000, low: 12_000 }
-const CROWD: Record<Quality, { nearM: number; farM: number; budget: number }> = {
-  high: { nearM: 90, farM: 450, budget: 40_000 },
-  low: { nearM: 40, farM: 260, budget: 7000 },
-}
 /** In overview, movement is only worth drawing from this close, and then at an easy pace. */
 const CLOSE_VIEW_M = 260
 const IDLE_FRAME_MS = 80
 
-/** Draw calls and triangles of the visible instanced meshes under these objects. */
-function drawn(roots: THREE.Object3D[]) {
-  const total = { calls: 0, triangles: 0 }
+/** Draw calls and triangles of vehicles, people and their shade. */
+function drawn(roots: THREE.Object3D[], { mesh: people, triangles }: Cast['people']) {
+  const total = people.visible ? { calls: 1, triangles } : { calls: 0, triangles: 0 }
   for (const root of roots) {
     root.traverse((object) => {
       const mesh = object as THREE.InstancedMesh
@@ -46,16 +42,11 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
   const invalidate = useThree((state) => state.invalidate)
   const vehicles = useMemo(() => new VehicleRenderer(80), [])
   useEffect(() => () => vehicles.dispose(), [vehicles])
-  // The player is seen from just behind, so gets the rounder figure.
-  const player = useMemo(() => createPeople(1, 'fine'), [])
-  useEffect(() => () => player.dispose(), [player])
-  const full = useMemo(() => createPeople(112, 'coarse'), [])
-  useEffect(() => () => full.dispose(), [full])
-  const silhouettes = useMemo(() => createPeople(112, 'far'), [])
-  useEffect(() => () => silhouettes.dispose(), [silhouettes])
+  const cast = useMemo(() => new Cast(), [])
+  useEffect(() => () => cast.dispose(), [cast])
+  const sunPatches = useMemo(() => new SunPatches(200), [])
+  useEffect(() => () => sunPatches.dispose(), [sunPatches])
   const view = useMemo(() => ({ frustum: new THREE.Frustum(), matrix: new THREE.Matrix4(), sphere: new THREE.Sphere() }), [])
-  // Drivers of the traffic, each always dressed the same.
-  const drivers = useMemo(() => new Map(store.traffic.map((vehicle, index) => [vehicle, personLook(index + 200)])), [store])
   const clock = useRef({ last: 0, timer: 0 })
   useEffect(() => invalidate(), [invalidate, lighting, mode, quality])
 
@@ -77,7 +68,7 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
       vehicles: store.fleet.map(({ id, kind, x, z }) => ({ id, kind, position: [x, z] })),
       traffic: (store.quiet ? [] : store.traffic).map(({ id, kind, x, z }) => ({ id, kind, position: [x, z] })),
       people: (store.quiet ? [] : store.people).map(({ x, z }) => [x, z]),
-      drawn: drawn([vehicles.group, player.mesh, full.mesh, silhouettes.mesh]),
+      drawn: drawn([vehicles.group, sunPatches.mesh], cast.people),
     })
     runtimeState.quiet = (quiet) => {
       store.quiet = quiet
@@ -87,9 +78,9 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
       runtimeState.life = null
       runtimeState.quiet = null
     }
-  }, [full, invalidate, player, silhouettes, store, vehicles])
+  }, [cast, invalidate, store, sunPatches, vehicles])
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera, size }) => {
     const now = performance.now()
     const dt = clock.current.last ? Math.min(0.25, (now - clock.current.last) / 1000) : 0
     clock.current.last = now
@@ -109,36 +100,38 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
     }
     // Stuck traffic may only be moved from and to places that cannot be seen.
     store.onScreen = (x, z) => Math.hypot(x - camera.position.x, z - camera.position.z) < 250 && inView(x, z, 6)
-    player.reset()
-    full.reset()
-    silhouettes.reset()
-    vehicles.update(store.quiet ? store.fleet : [...store.fleet, ...store.traffic], {
+    sunPatches.reset()
+    cast.begin({
+      camera: camera as THREE.PerspectiveCamera,
+      heightPx: size.height,
+      quality,
+      now: now / 1000,
+      moving: animate,
+      inView,
+      shadow: (x, y, z, width, length, heading) => vehicles.shadow(x, y, z, width, length, heading),
+      sunPatches,
+    })
+    const traffic = new Set<FleetVehicle>(store.quiet ? [] : store.traffic)
+    vehicles.update([...store.fleet, ...traffic], {
       viewer: camera.position,
       detailM: DETAIL_M[quality],
       dark: lighting === 'dusk' || lighting === 'night',
       dt,
-      riderOf: (vehicle) => {
-        if (vehicle === store.driving) return { look: STUDENT_LOOK, crowd: player }
-        const look = drivers.get(vehicle)
-        return look ? { look, crowd: full, far: silhouettes } : null
-      },
+      cast,
+      sunPatches,
+      ridden: (vehicle) => vehicle === store.driving || traffic.has(vehicle),
       inView,
       budget: VEHICLE_BUDGET[quality],
       lead: store.driving,
     })
-    drawCrowd(store.quiet ? [] : store.people, {
-      viewer: camera.position,
-      inView,
-      ...CROWD[quality],
-      full,
-      silhouettes,
-      shadow: (x, y, z) => vehicles.shadow(x, y, z, 0.8, 0.8),
-    })
+    const settled = !store.player || cast.student(store.player)
+    if (!store.quiet) cast.crowd(store.people)
     vehicles.commit()
-    player.commit()
-    full.commit()
-    silhouettes.commit()
+    cast.commit()
+    sunPatches.commit()
 
+    // The student finishes the last step even where nothing else moves.
+    if (!settled) invalidate()
     if (!animate) return
     if (mode !== 'orbit') invalidate()
     else {
@@ -150,9 +143,8 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
   return (
     <>
       <primitive object={vehicles.group} dispose={null} />
-      <primitive object={player.mesh} dispose={null} />
-      <primitive object={full.mesh} dispose={null} />
-      <primitive object={silhouettes.mesh} dispose={null} />
+      <primitive object={sunPatches.mesh} dispose={null} />
+      <primitive object={cast.people.mesh} dispose={null} />
     </>
   )
 }

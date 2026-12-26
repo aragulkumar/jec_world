@@ -87,6 +87,7 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Wild grass at walls and trunks, reeds at the wetland, blades on lawns | Estimated | Placed by code from a fixed seed (`src/world/flora/wild.ts`). |
 | Plaza planter rows, wild green and hedge south of the avenue, open paving | Read from the owner's video | `planting` and `clearings` in `data/landmarks.json`; individual trees are estimated. |
 | Walk collision | Gameplay approximation | Solid footprints, boundary and obstacle circles. Obstacle radii are not measured; courtyards with no mapped passage cannot be walked into. |
+| People: clothes, build, company, walks, conversations | Invented | General character as in the video (light shirts and kurtas, dark trousers, twos and threes on plaza and avenue). No real person is shown; everybody has the same plain face. |
 | Terrain elevation | Not present | Ground is flat. |
 
 Everything positioned by `scripts/generate-site-details.mjs` is estimated, even where it sits beside a mapped road or lawn. Only the two gates and the wetland outline in `site-details.json` come from OSM.

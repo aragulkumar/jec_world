@@ -5,6 +5,7 @@
  */
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
+import { RIDERS } from './holds'
 import { box, merge, slab, tube } from './shapes'
 import { letteringPanel } from './signs'
 import type { VehicleModel } from './vehicleModels'
@@ -101,6 +102,6 @@ export function bus(): VehicleModel {
       { x: side * 0.93, y: 0.93, z: HALF + 0.03, w: 0.34, h: 0.18, kind: 'head' as const },
       { x: side * 1.02, y: 1.02, z: -HALF - 0.03, w: 0.2, h: 0.32, kind: 'tail' as const },
     ]),
-    seat: { x: -0.65, y: 1.22, z: 4.28, pose: 'ride' },
+    rider: RIDERS.bus,
   }
 }

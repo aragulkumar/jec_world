@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import type { VehicleKind } from '../../contracts'
 import { bus } from './busModel'
+import type { Rider } from './holds'
 import { box, colored, merge, polygon, slab } from './shapes'
 import { bicycle, motorbike, rickshaw } from './smallModels'
 
@@ -35,8 +36,8 @@ export interface VehicleModel {
   signs?: THREE.BufferGeometry
   wheels: WheelSpot[]
   lamps: LampSpot[]
-  /** where the rider or driver sits, for vehicles that show one */
-  seat?: { x: number; y: number; z: number; pose: 'ride' | 'cycle' }
+  /** how whoever rides or drives it holds on, for vehicles that show them */
+  rider?: Rider
 }
 
 const GLASS = '#1b2730'

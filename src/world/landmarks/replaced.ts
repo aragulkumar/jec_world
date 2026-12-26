@@ -97,6 +97,13 @@ export function roadStretches(campus: CampusData): RoadStretch[] {
   })
 }
 
+/** The plaza paving carried across the walk between its two halves; hidden under them elsewhere. */
+export function walkPaving([a, b]: Vec2[]): Vec2[] {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+  const [nx, nz] = [(-(b[1] - a[1]) / length) * 7, ((b[0] - a[0]) / length) * 7]
+  return [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]]
+}
+
 /**
  * A four-cornered piece of ground pushed out a little on every side, so that it overlaps its
  * neighbours of the same colour and nothing shows between them.

@@ -3,6 +3,7 @@
  * orange-yellow under a black hood, follow the campus video.
  */
 import * as THREE from 'three'
+import { RIDERS } from './holds'
 import { box, colored, matte, merge, polygon, slab, tube } from './shapes'
 import type { VehicleModel } from './vehicleModels'
 
@@ -82,7 +83,7 @@ export function rickshaw(): VehicleModel {
       { x: -0.54, y: 0.74, z: -1.35, w: 0.11, h: 0.18, kind: 'tail' },
       { x: 0.54, y: 0.74, z: -1.35, w: 0.11, h: 0.18, kind: 'tail' },
     ],
-    seat: { x: 0, y: 0.6, z: 0.14, pose: 'ride' },
+    rider: RIDERS.rickshaw,
   }
 }
 
@@ -111,7 +112,7 @@ export function motorbike(): VehicleModel {
       { x: 0, y: 0.98, z: 0.61, w: 0.15, h: 0.12, kind: 'head' },
       { x: 0, y: 0.82, z: -0.93, w: 0.13, h: 0.07, kind: 'tail' },
     ],
-    seat: { x: 0, y: 0.82, z: -0.26, pose: 'ride' },
+    rider: RIDERS.motorbike,
   }
 }
 
@@ -149,6 +150,6 @@ export function bicycle(): VehicleModel {
     body,
     wheels: [],
     lamps: [{ x: 0, y: 0.74, z: -0.5, w: 0.05, h: 0.05, kind: 'tail' }],
-    seat: { x: 0, y: 0.91, z: -0.23, pose: 'cycle' },
+    rider: RIDERS.bicycle,
   }
 }

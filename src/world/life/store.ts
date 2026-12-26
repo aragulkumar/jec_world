@@ -7,15 +7,24 @@ import type { Structure, CampusData, Vec2 } from '../../data/campus'
 import { life } from '../../data/life'
 import { landmarks, landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
-import { createCrowd, type CrowdPerson } from '../../sim/crowd'
+import { createCrowd, type CrowdPerson, type Seat } from '../../sim/crowd'
 import { createTraffic } from '../../sim/traffic'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
-import { ROAD_LAYER_Y } from '../config'
 import { facadeFor } from '../facade'
 import type { Wall } from '../walkCamera'
 import { campusTrees } from '../foliage'
-import { furnitureObstacles } from '../furniture'
-import { surfaceY } from './surface'
+import { furnitureObstacles, roadFurniture } from '../furniture'
+import { groundLevel, ROAD_Y } from '../ground/level'
+
+/** The student the visitor walks as. */
+export interface Walking {
+  position: Vec2
+  /** height of the ground under them */
+  y: number
+  heading: number
+  /** where the visitor looks, same convention as heading */
+  gaze: number
+}
 
 export interface FleetVehicle extends VehicleBody {
   id: string
@@ -73,6 +82,23 @@ function staticWorld(campus: CampusData, buildings: Structure[]): CollisionWorld
   }
 }
 
+/** Height of a bench's boards. */
+const BENCH_M = 0.485
+
+/** Two people on every other bench, one at each end of it. */
+function benchSeats(campus: CampusData, buildings: Structure[]): Seat[] {
+  return roadFurniture(campus, buildings).benches.flatMap(({ x, z, yaw }, bench) =>
+    [-0.4, 0.42].map((side) => ({
+      // A bench faces local +Z, people face the way their heading says: the same way.
+      x: x + Math.cos(yaw) * side - Math.sin(yaw) * 0.04,
+      z: z - Math.sin(yaw) * side - Math.cos(yaw) * 0.04,
+      heading: Math.PI - yaw,
+      heightM: BENCH_M,
+      bench,
+    })),
+  )
+}
+
 export interface LifeStore {
   /** every vehicle that is not traffic: parked, and whatever the player has brought or left */
   readonly fleet: FleetVehicle[]
@@ -90,8 +116,8 @@ export interface LifeStore {
   /** where the walker stands after getting out; set when driving ends */
   exit: { position: Vec2; heading: number } | null
   driving: FleetVehicle | null
-  /** where the walking student is, so people step round them */
-  player: Vec2 | null
+  /** the student on foot, so that people step round them; null in the overview and while driving */
+  player: Walking | null
   /** students on foot (invented), who vehicles must not drive into */
   people: readonly CrowdPerson[]
   /** moves everyone who moves by themselves */
@@ -120,7 +146,7 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
   }))
   const world: CollisionWorld = { boundary: base.boundary, polygons: base.polygons, circles: base.circles.slice() }
   // Vehicles move, so the crowd learns of them as it goes and is only walled in by what stands still.
-  const crowd = createCrowd(life, base, { seed: 7 })
+  const crowd = createCrowd(life, base, { seed: 7, seats: benchSeats(campus, buildings) })
   const [gate, obelisk] = ['main-gate', 'globe-obelisk'].map((id) => landmarks.structures.find((item) => item.id === id))
   const sim = createTraffic(life, {
     seed: 11,
@@ -166,9 +192,9 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
     },
     step(dt) {
       if (store.quiet) return
-      const player = store.player ?? undefined
+      const player = store.player?.position
       // Traffic heeds the player's vehicle, any vehicle left on a road, and people.
-      const onRoad = fleet.filter((vehicle) => vehicle === store.driving || surfaceY(vehicle.x, vehicle.z) >= ROAD_LAYER_Y.service)
+      const onRoad = fleet.filter((vehicle) => vehicle === store.driving || groundLevel(vehicle.x, vehicle.z) >= ROAD_Y)
       sim.step(dt, { player, vehicles: onRoad, people: crowd.people })
       sim.vehicles.forEach((body, index) => follow(traffic[index], body, dt))
       crowd.step(dt, { player, vehicles: [...fleet, ...traffic] })

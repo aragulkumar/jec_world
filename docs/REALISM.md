@@ -151,3 +151,45 @@ GPU memory: 156 MB on the desktop profile (142 before) and 52 MB on the phone pr
 - A crown that makes way for the camera leaves its bare branches.
 - Shadows of plants stand still in the wind.
 - Outside the wall the land is still smooth colour, and soil meets concrete in straight lines: phase 6.
+
+## Phase 4: people
+
+Pictures: [`phase-4`](../reports/visual-qa/realism/phase-4). Numbers: [`realism-phase-4.json`](../reports/performance/realism-phase-4.json), with phase 3 measured beside it.
+
+**What limited it.** One rounded doll with four fixed poses. Legs swung by a formula that knew nothing of the ground, so feet slid and sank into paving. Everybody walked alone at a constant speed and turned on the spot, groups stood like posts, and everyone wore the same cut. The student the visitor walks as was the same doll, always in the middle of the picture.
+
+**What changed**
+
+- New bodies in natural proportions: two builds, seven cuts of clothing, six ways to wear the hair, bags, scarves, cards on a band, books and phones. Cloth has soft folds, skin lets a little light through. Nobody real is shown and all share one plain face.
+- Feet stay where they are set down until they are lifted. Walking, jogging, running, turning, side steps and stopping are all made of such steps, their length and rhythm follow from speed and size. Knees and elbows are bent so that feet and hands reach their place.
+- People shift their weight, look at whoever speaks, talk with their hands, fold their arms, check a phone, sit on the ground or on a bench. They pass from one to the next without a jump.
+- They walk in threes, twos and alone, side by side; they keep left, make way early, walk round groups and parked vehicles, wait for a vehicle before crossing, and stop now and then to talk.
+- Riders hold the bars, put a foot down when the vehicle stands, and pedal.
+- Everybody is drawn in one draw call, posed by the graphics card, in four levels of detail within a fixed number of triangles.
+- On phones, and far away, people and vehicles now throw a sun shadow too: one flat patch each in the shape of their shadow.
+- Feet and wheels stand on the exact height of the road, paving or turf under them. The gate forecourt had swallowed 13 cm of everybody.
+
+**Corrected on the way**
+
+- The foot of every wall, bin and trunk was lit by the soft edge of its own shadow, which made things float a little. Shadows now start at the foot.
+- A bench and a bin stood behind the hedge.
+
+**What it costs**, measured in turn with phase 3:
+
+| Profile | View | Draw calls | Triangles | Processor ms | GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Desktop | Aerial | 62 → 63 | 125,229 → 124,855 | 0.6 → 0.5 | 6.9 → 6.9 |
+| Desktop | Street | 68 → 67 | 250,958 → 266,181 | 0.8 → 1.2 | 7.3 → 7.3 |
+| Desktop | Gate | 79 → 78 | 178,191 → 179,193 | 0.8 → 1.3 | 8.0 → 8.1 |
+| Phone | Aerial | 48 → 49 | 72,137 → 72,073 | 2.0 → 2.0 | 2.4 → 2.4 |
+| Phone | Street | 41 → 41 | 77,335 → 78,671 | 2.6 → 3.0 | 2.7 → 2.8 |
+| Phone | Gate | 56 → 56 | 81,727 → 83,159 | 2.4 → 3.4 | 2.9 → 3.6 |
+
+GPU memory: 157 MB on the desktop profile and 53 MB on the phone profile, about 1 MB more on each. Posing everybody in view takes 0.5 ms of processor time per picture, 1 ms on the slowed phone profile. The start times in the file cannot be compared: the driver had kept the compiled programs of the older build.
+
+**Still open**
+
+- Close up, hair is one smooth shape and faces do not move.
+- People far away are posed in every picture, although nobody could tell if it were every second one: phase 8.
+- Beside a passing bus somebody is now and then pushed aside too quickly.
+- The student's usual pace is 3.6 m/s, so they jog. The speed was not changed.

@@ -6,20 +6,24 @@
 import * as THREE from 'three'
 import type { VehicleKind } from '../../contracts'
 import { VEHICLE_SPECS } from '../../sim/vehicle'
-import type { People, PersonLook } from '../people'
 import { patchMaterial } from '../materials/patch'
 import { contactShade } from '../textures'
+import type { Cast } from './cast'
 import { box, merge, vehicleMaterial } from './shapes'
 import { letteringTexture } from './signs'
 import type { FleetVehicle } from './store'
-import { surfaceY } from './surface'
+import type { SunPatches } from './sunPatches'
+import { groundLevel } from '../ground/level'
 import { VEHICLE_MODELS, wheelGeometry, type VehicleModel } from './vehicleModels'
 
 const KINDS = Object.keys(VEHICLE_SPECS) as VehicleKind[]
 
 /** Triangles of a far form with its shade. */
 const FAR_COST = 38
-const SEATED = 303
+/** Patches of shade: one for every vehicle, and up to three for everybody on foot. */
+const SHADES = 420
+/** Seconds in which someone on two wheels puts a foot down, or takes it up. */
+const REST_S = 0.25
 
 interface Kind {
   model: VehicleModel
@@ -38,8 +42,10 @@ export interface VehicleScene {
   /** headlamps on */
   dark: boolean
   dt: number
-  /** who shows in this vehicle's seat, if anyone, and which crowd draws them near and far */
-  riderOf: (vehicle: FleetVehicle) => { look: PersonLook; crowd: People; far?: People } | null
+  /** draws whoever sits in a vehicle; nobody sits in one that is parked */
+  cast: Cast
+  sunPatches: SunPatches
+  ridden: (vehicle: FleetVehicle) => boolean
   /** whether a sphere on the ground can be seen; the rest are not drawn */
   inView: (x: number, z: number, radius: number) => boolean
   /** triangles the vehicles may use, their riders included */
@@ -55,8 +61,8 @@ export class VehicleRenderer {
   private readonly lamps: THREE.InstancedMesh
   private readonly shade: THREE.InstancedMesh
   private readonly far: THREE.InstancedMesh
-  /** how far each vehicle's wheels have rolled, and the height it is drawn at */
-  private readonly tracks = new Map<string, { rolled: number; y: number }>()
+  /** how far each vehicle's wheels have rolled, the height it is drawn at, and 1 for one at rest */
+  private readonly tracks = new Map<string, { rolled: number; y: number; rest: number }>()
   private readonly disposables: { dispose: () => void }[] = []
   private readonly root = new THREE.Matrix4()
   private readonly local = new THREE.Matrix4()
@@ -118,7 +124,7 @@ export class VehicleRenderer {
           }),
         ),
       ),
-      capacity * 3,
+      SHADES,
     )
     // Body, window band and roof in unit size, for vehicles too far away to show shape.
     this.far = mesh(
@@ -134,13 +140,6 @@ export class VehicleRenderer {
     mesh.setMatrixAt(mesh.count, transform)
     if (hex) mesh.setColorAt(mesh.count, this.color.set(hex))
     mesh.count += 1
-  }
-
-  /** Sits a rider in the vehicle whose transform is in `root`. */
-  private seat(crowd: People, look: PersonLook, { seat }: VehicleModel, vehicle: FleetVehicle, rolled: number) {
-    if (!seat) return
-    const at = this.position.set(seat.x, seat.y, seat.z).applyMatrix4(this.root)
-    crowd.add(look, { x: at.x, y: at.y, z: at.z, heading: vehicle.heading, phase: rolled * 2.4, amount: 0, kind: seat.pose })
   }
 
   /** A soft patch on the ground; also used under people, between `update` and `commit`. */
@@ -159,7 +158,7 @@ export class VehicleRenderer {
     }
   }
 
-  update(vehicles: Iterable<FleetVehicle>, { viewer, detailM, dark, dt, riderOf, inView, budget, lead }: VehicleScene) {
+  update(vehicles: Iterable<FleetVehicle>, { viewer, detailM, dark, dt, cast, sunPatches, ridden, inView, budget, lead }: VehicleScene) {
     for (const child of this.group.children) (child as THREE.InstancedMesh).count = 0
     const seen: { vehicle: FleetVehicle; distance: number }[] = []
     for (const vehicle of vehicles) {
@@ -171,17 +170,21 @@ export class VehicleRenderer {
     for (const [index, { vehicle, distance }] of seen.entries()) {
       const spec = VEHICLE_SPECS[vehicle.kind]
       const kind = this.kinds.get(vehicle.kind) as Kind
-      const ground = surfaceY(vehicle.x, vehicle.z)
-      const track = this.tracks.get(vehicle.id) ?? { rolled: 0, y: ground }
+      const ground = groundLevel(vehicle.x, vehicle.z)
+      const track = this.tracks.get(vehicle.id) ?? { rolled: 0, y: ground, rest: 1 }
       this.tracks.set(vehicle.id, track)
       track.rolled += vehicle.speed * dt
       track.y += (ground - track.y) * Math.min(1, dt * 10)
+      track.rest += ((Math.abs(vehicle.speed) < 0.4 ? 1 : 0) - track.rest) * (1 - Math.exp(-dt / REST_S))
       this.shadow(vehicle.x, track.y, vehicle.z, spec.widthM * 1.5, spec.lengthM * 1.2, vehicle.heading)
+      // Handlebars and cabins are narrower than the vehicle is wide, or lower than it is tall.
+      sunPatches.add(vehicle.x, track.y, vehicle.z, vehicle.heading, spec.widthM < 1 ? 0.34 : spec.widthM, spec.lengthM * 0.97, spec.heightM * (vehicle.kind === 'bus' ? 0.98 : vehicle.kind === 'car' ? 0.82 : 0.7))
       this.quaternion.setFromEuler(this.euler.set(0, Math.PI - vehicle.heading, 0))
       this.root.compose(this.position.set(vehicle.x, track.y, vehicle.z), this.quaternion, this.scale.set(1, 1, 1))
 
-      const rider = kind.model.seat ? riderOf(vehicle) : null
-      const cost = kind.cost + (rider ? SEATED : 0)
+      const driven = vehicle === lead
+      const rider = ridden(vehicle) ? kind.model.rider : undefined
+      const cost = kind.cost + (rider ? cast.riderCost(vehicle, driven, distance) : 0)
       // Enough is kept back for everything further off to show at least its far form.
       if (distance > detailM || used + cost + (seen.length - index - 1) * FAR_COST > budget) {
         used += FAR_COST
@@ -189,8 +192,6 @@ export class VehicleRenderer {
         const thin = spec.widthM < 1 ? 0.35 : 1
         this.local.makeScale(spec.widthM * thin, spec.heightM * (thin < 1 ? 0.75 : 1), spec.lengthM)
         this.add(this.far, this.matrix.multiplyMatrices(this.root, this.local), vehicle.colour)
-        // A two-wheeler is mostly its rider.
-        if (rider?.far && thin < 1) this.seat(rider.far, rider.look, kind.model, vehicle, track.rolled)
         continue
       }
       used += cost
@@ -210,7 +211,7 @@ export class VehicleRenderer {
         const hex = lamp.kind === 'head' ? (dark ? '#fff3c4' : '#d8dde0') : vehicle.braking ? '#ff2a1a' : dark ? '#a3150e' : '#7c1a14'
         this.add(this.lamps, this.matrix.multiplyMatrices(this.root, this.local), hex)
       }
-      if (rider) this.seat(rider.crowd, rider.look, model, vehicle, track.rolled)
+      if (rider) cast.rider(vehicle, driven, rider(vehicle.steer, track.rolled, track.rest), this.root, distance)
     }
   }
 
