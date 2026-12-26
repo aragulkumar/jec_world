@@ -2,15 +2,13 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { Lighting, Quality } from '../contracts'
-import type { Structure, CampusData, Vec2 } from '../data/campus'
+import type { Structure, CampusData } from '../data/campus'
 import { siteDetails } from '../data/siteDetails'
-import { appearance } from '../data/appearance'
 import { COLORS } from './config'
-import { entranceFrame, wallPoint } from './facade'
 import { flatGeometry } from './geometry'
+import { FORECOURT_Y, forecourtTiles } from './ground/forecourt'
 import { groundMaterial } from './ground/groundShader'
 import { Instances } from './Instances'
-import { onLandmark } from './landmarks/keepout'
 import { isPlazaLamp } from './landmarks/plaza'
 import { LAMP_HEIGHT_M } from './light/lamps'
 import { patchMaterial } from './materials/patch'
@@ -78,50 +76,16 @@ function Lamps({ campus, lighting, quality }: { campus: CampusData; lighting: Li
   )
 }
 
-function insideRing([x, z]: Vec2, ring: Vec2[]): boolean {
-  let inside = false
-  for (let index = 0, previous = ring.length - 1; index < ring.length; previous = index, index += 1) {
-    const [ax, az] = ring[index]
-    const [bx, bz] = ring[previous]
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside
-  }
-  return inside
-}
-
 /** Plain pale concrete in front of the photographed main block (k_023.4). */
 function Forecourt({ campus, buildings }: { campus: CampusData; buildings: Structure[] }) {
   const resources = useDisposable(
     useMemo(() => {
-      const positions: number[] = []
-      for (const building of buildings) {
-        if (appearance.buildings[building.id]?.style !== 'university') continue
-        const entrance = entranceFrame(building)
-        if (!entrance) continue
-        const size = 2.6
-        for (let row = 0; row < 15; row += 1) {
-          for (let column = -9; column < 9; column += 1) {
-            const corners = [
-              [0, 0],
-              [1, 0],
-              [1, 1],
-              [0, 1],
-            ].map(([du, dd]) => wallPoint(entrance.edge, entrance.u + (column + du) * size, 7 + (row + dd) * size))
-            const clear = corners.every(
-              (corner) =>
-                insideRing(corner, campus.boundary) &&
-                !onLandmark(corner[0], corner[1], 0) &&
-                !buildings.some((other) => other.geometry.polygons.some((polygon) => insideRing(corner, polygon[0]) && other !== building)),
-            )
-            if (!clear) continue
-            // Wind each tile so its front face points up whichever way the wall runs.
-            const [a, b, , d] = corners
-            const up = (b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) > 0
-            for (const index of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
-              positions.push(corners[index][0], 0.18, corners[index][1])
-            }
-          }
-        }
-      }
+      const positions = forecourtTiles(campus, buildings).flatMap((corners) => {
+        // Wind each tile so its front face points up whichever way the wall runs.
+        const [a, b, , d] = corners
+        const up = (b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) > 0
+        return (up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).flatMap((index) => [corners[index][0], FORECOURT_Y, corners[index][1]])
+      })
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
@@ -129,7 +93,7 @@ function Forecourt({ campus, buildings }: { campus: CampusData; buildings: Struc
         geometry,
         material: groundMaterial({ color: COLORS.concrete }, { kind: 'concrete', wear: 0.5 }),
       }
-    }, [buildings, campus.boundary]),
+    }, [buildings, campus]),
   )
   return <mesh name="forecourt" geometry={resources.geometry} material={resources.material} receiveShadow dispose={null} />
 }

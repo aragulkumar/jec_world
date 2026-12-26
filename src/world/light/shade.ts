@@ -26,6 +26,26 @@ const MOVING_HALF_M = 42
 /** Set `stale` when something near the viewer that throws shadows came, went or changed; `campus` when it changed everywhere. */
 export const shadeState = { stale: true, campus: true }
 
+/**
+ * In a shadow map everything reaches a little way into the ground. The edge of a shadow is soft, and
+ * without this it would let light in right at the foot of a wall or a bin, which then seems to float.
+ */
+THREE.ShaderLib.depth.vertexShader = THREE.ShaderLib.depth.vertexShader.replace(
+  '#include <project_vertex>',
+  /* glsl */ `#include <project_vertex>
+{
+  vec4 rooted = vec4(transformed, 1.0);
+  #ifdef USE_BATCHING
+    rooted = batchingMatrix * rooted;
+  #endif
+  #ifdef USE_INSTANCING
+    rooted = instanceMatrix * rooted;
+  #endif
+  rooted = modelMatrix * rooted;
+  if (rooted.y < 0.045) gl_Position = projectionMatrix * viewMatrix * (rooted - vec4(0.0, 1.5, 0.0, 0.0));
+}`,
+)
+
 class ShadeMap {
   readonly light = new THREE.DirectionalLight()
   private readonly view = new THREE.Matrix4()
@@ -175,10 +195,12 @@ export class Shade {
     return wide
   }
 
-  /** Sorts everything that throws a shadow by whether it moves. */
+  /** Sorts everything that throws a shadow by whether it moves, and has the side towards the light drawn too. */
   private mark() {
     this.scene.traverse((object) => {
-      if (object.castShadow && !(object as THREE.Light).isLight) object.layers.enable(object.userData.moves ? LAYER.moving : LAYER.still)
+      if (!object.castShadow || (object as THREE.Light).isLight) return
+      object.layers.enable(object.userData.moves ? LAYER.moving : LAYER.still)
+      for (const material of [(object as THREE.Mesh).material].flat()) material.shadowSide = THREE.DoubleSide
     })
   }
 

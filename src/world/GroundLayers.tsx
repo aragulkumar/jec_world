@@ -13,20 +13,14 @@ import {
 } from './config'
 import { extrudedGeometry, flatGeometry, ribbonGeometry } from './geometry'
 import { groundMaterial } from './ground/groundShader'
+import { APRON_Y, AVENUE_Y, FORECOURT_ROAD_Y, ROAD_Y } from './ground/level'
 import { landTexture, landUv } from './ground/land'
 import { landmarks } from '../data/landmarks'
-import { forecourtRing, isUnderCricket, outsideAvenue, PAVED, plazaApron, roadStretches, type RoadStretch } from './landmarks/replaced'
+import { forecourtRing, isUnderCricket, outsideAvenue, PAVED, plazaApron, roadStretches, walkPaving, type RoadStretch } from './landmarks/replaced'
 import { patchMaterial } from './materials/patch'
 
 interface GroundLayersProps {
   campus: CampusData
-}
-
-/** The plaza paving carried across the walk between its two halves; hidden under them elsewhere. */
-function walkPaving([a, b]: Vec2[]): Vec2[] {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-  const [nx, nz] = [(-(b[1] - a[1]) / length) * 7, ((b[0] - a[0]) / length) * 7]
-  return [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]]
 }
 
 /** A flat polygon with the same attributes as a road ribbon, so that the two can be merged. */
@@ -44,17 +38,17 @@ function roadGeometries(campus: CampusData, stretches: RoadStretch[]) {
     stretches.filter((stretch) => stretch.surface === surface).flatMap((stretch) => outsideAvenue(stretch.points))
   const concrete = [
     ribbonGeometry(lines('concrete'), ROAD_WIDTH_M.service, ROAD_LAYER_Y.service),
-    paving(forecourtRing(campus), ROAD_LAYER_Y.service + 0.002),
-    ...PAVED.map((strip) => paving(strip, ROAD_LAYER_Y.service + 0.004)),
+    paving(forecourtRing(campus), FORECOURT_ROAD_Y),
+    ...PAVED.map((strip) => paving(strip, AVENUE_Y)),
   ]
   const merged = mergeGeometries(concrete) as THREE.BufferGeometry
   for (const part of concrete) part.dispose()
   return [
     // Below the plaza's own paving and turf, which cover the middle of it.
-    { kind: 'apron' as const, geometry: flatGeometry(plazaApron(campus).map((ring) => [ring]), AREA_LAYER_Y.park - 0.02) },
+    { kind: 'apron' as const, geometry: flatGeometry(plazaApron(campus).map((ring) => [ring]), APRON_Y) },
     { kind: 'concrete' as const, geometry: merged },
     // Just under the concrete, which wins where the two meet.
-    { kind: 'sand' as const, geometry: ribbonGeometry(lines('sand'), ROAD_WIDTH_M.service, ROAD_LAYER_Y.service - 0.008) },
+    { kind: 'sand' as const, geometry: ribbonGeometry(lines('sand'), ROAD_WIDTH_M.service, ROAD_Y) },
     { kind: 'footway' as const, geometry: ribbonGeometry(lines('footway'), ROAD_WIDTH_M.footway, ROAD_LAYER_Y.footway) },
   ]
 }

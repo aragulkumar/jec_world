@@ -12,6 +12,7 @@ import { clump } from '../foliage'
 import { blendedGround, plot, type Plot } from './ground-frame'
 import type { Finish } from '../materials/kinds'
 import type { Mesher, Point } from './mesher'
+import { SURFACE_Y as PLAZA_Y } from './plaza'
 
 const LINE = '#f1f2ec'
 const TAPE: Finish = { color: LINE, surface: 'paint' }
@@ -48,6 +49,10 @@ const SURFACE: Record<string, { y: number; look: Finish }> = {
   'sports-turf': { y: 0.13, look: { color: COLORS.footballTurf, surface: 'turf' } },
 }
 const MARK_Y = 0.142
+
+/** Height at which one of the surfaces in data/landmarks.json is drawn. */
+export const surfaceLevel = ({ id, kind }: LandmarkSurface) =>
+  id.startsWith('plaza-') ? PLAZA_Y + (kind === 'turf' ? 0 : 0.008) : (SURFACE[kind]?.y ?? 0)
 
 /** A line painted on turf or clay from a to b. */
 export function paint(ground: Mesher, a: Vec2, b: Vec2, surface: 'turf' | 'clay', width = 0.14) {

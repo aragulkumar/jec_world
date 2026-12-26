@@ -3,6 +3,7 @@
  * mapped roads, and the openings in the compound wall. Shared by drawing and walk collision.
  */
 import type { Structure, CampusData, Vec2 } from '../data/campus'
+import { hedges } from '../data/landmarks'
 import { life } from '../data/life'
 import { siteDetails } from '../data/siteDetails'
 import { inForecourt, porchAreas } from '../../scripts/site-geometry.mjs'
@@ -26,6 +27,10 @@ export interface RoadFurniture {
 
 /** How near a parked vehicle of each kind nothing else may stand. */
 const PARKED_M: Record<string, number> = { bus: 6.5, car: 3.5, rickshaw: 2.5, motorbike: 1.8 }
+
+/** Nobody sets a bench or a bin behind a hedge. */
+const byHedge = (x: number, z: number) =>
+  hedges.some((line) => line.slice(1).some((end, i) => segmentDistance(x, z, line[i], end) < 3))
 
 const parkedOn = (x: number, z: number) =>
   life.parking.some((spot) => Math.hypot(spot.x - x, spot.z - z) < (PARKED_M[spot.kind] ?? 3.5))
@@ -150,7 +155,7 @@ export function roadFurniture(campus: CampusData, buildings: Structure[]): RoadF
         const side = bay % 2 === 0 ? 1 : -1
         bay += 1
         const [x, z] = at(nextBench, side, 1.7)
-        if (!free(x, z, 3)) continue
+        if (!free(x, z, 3) || byHedge(x, z)) continue
         const yaw = yawTo(side)
         benches.push({ x, z, yaw })
         const [px, pz] = at(nextBench + 2, side, 1.6)

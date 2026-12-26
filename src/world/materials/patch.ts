@@ -44,6 +44,8 @@ export interface MaterialPatch {
   light?: string
   /** last change to `outgoingLight` */
   output?: string
+  /** the colour is the share kept of what is already drawn there, so neither haze nor film touch it */
+  share?: boolean
 }
 
 /** Everything a patched shader can use: the surface maps and small helpers. */
@@ -123,10 +125,11 @@ export function setFineLight(fine: boolean) {
  * soft materials get the light of lightShader.ts; those that only show a colour get the haze.
  */
 export function patchMaterial<T extends THREE.Material>(material: T, ...patches: MaterialPatch[]): T {
-  const all = (part: Exclude<keyof MaterialPatch, 'key' | 'uniforms'>) =>
+  const all = (part: Exclude<keyof MaterialPatch, 'key' | 'uniforms' | 'share'>) =>
     patches.map((patch) => patch[part]).filter(Boolean).join('\n')
   const lit = isLit(material)
   const glow = material.blending === THREE.AdditiveBlending
+  const finish = patches.some((patch) => patch.share) ? '' : lit ? LIGHT_OUT : glow ? GLOW_OUT : HAZE_OUT
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, ...patches.map((patch) => patch.uniforms))
     let { vertexShader, fragmentShader } = shader
@@ -150,7 +153,7 @@ export function patchMaterial<T extends THREE.Material>(material: T, ...patches:
     fragmentShader = place(fragmentShader, 'normal_fragment_maps', all('normal'))
     fragmentShader = place(fragmentShader, 'aomap_fragment', all('light'))
     fragmentShader = place(fragmentShader, 'opaque_fragment', all('output'), true)
-    fragmentShader = swap(fragmentShader, 'tonemapping_fragment', lit ? LIGHT_OUT : glow ? GLOW_OUT : HAZE_OUT)
+    fragmentShader = swap(fragmentShader, 'tonemapping_fragment', finish)
     shader.vertexShader = vertexShader
     shader.fragmentShader = fragmentShader
   }

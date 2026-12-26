@@ -17,11 +17,10 @@ const RISING = [
   'landmarks-nets',
   'landmarks-kerbs',
   'vehicles',
-  'people-coarse',
-  'people-far',
+  'people',
 ]
-/** These hide and show themselves, so only their height is touched. */
-const SELF_MANAGED = new Set(['people-coarse', 'people-far'])
+/** Hides and shows itself, so only its height is touched. */
+const SELF_MANAGED = new Set(['people'])
 
 /** Scales the standing groups to a height between 0 (a flat plan) and 1, and redraws the shadows. */
 export function applyRise(scene: THREE.Scene, rise: number) {

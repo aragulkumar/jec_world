@@ -1,4 +1,4 @@
-/** Walk mode: keyboard, joystick and drag-to-look input, collision, character and follow camera. */
+/** Walk mode: keyboard, joystick and drag-to-look input, collision and follow camera. Life draws the student. */
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -9,10 +9,8 @@ import { siteDetails } from '../data/siteDetails'
 import { canopyView } from './canopy'
 import { runtimeState } from './debug'
 import { FRAME_ORDER } from './life/frameOrder'
-import type { LifeStore } from './life/store'
-import { surfaceY } from './life/surface'
-import { createPeople, STUDENT_LOOK } from './people'
-import { contactShade } from './textures'
+import type { LifeStore, Walking } from './life/store'
+import { groundLevel } from './ground/level'
 import { clearFraction, wallSegments } from './walkCamera'
 import { walkStart } from './walkStart'
 
@@ -62,11 +60,6 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const invalidate = useThree((state) => state.invalidate)
   const walls = useMemo(() => wallSegments([...buildings, ...unnumberedStructures]), [buildings])
-  const student = useMemo(() => createPeople(1, 'fine'), [])
-  useEffect(() => () => student.dispose(), [student])
-  const shadeMap = useMemo(() => contactShade(), [])
-  useEffect(() => () => shadeMap.dispose(), [shadeMap])
-  const shade = useRef<THREE.Mesh>(null)
   const nearCallback = useRef(onNear)
   nearCallback.current = onNear
   const nearId = useRef<string | null>(null)
@@ -84,11 +77,10 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     boom: BOOM_M,
     /** height of the ground under the student, eased over kerbs */
     lift: 0,
-    stride: 0,
-    amount: 0,
     last: 0,
     moved: true,
   })
+  const shown = useRef<Walking>({ position: state.current.position, y: 0, heading: 0, gaze: 0 })
   // Input is measured in time held, not sampled per frame: slow devices neither lose a short tap
   // nor walk in slow motion.
   const keys = useRef(new Map<string, Held>())
@@ -113,7 +105,7 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     walk.heading = walk.yaw = start.heading
     walk.pitch = 0.28
     walk.boom = BOOM_M
-    walk.lift = surfaceY(...start.position)
+    walk.lift = groundLevel(...start.position)
     walk.moved = true
     invalidate()
   }, [buildings, camera, invalidate, life, resetToken])
@@ -294,22 +286,15 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     }
 
     if (travelled > 0.001) life.exit = null
-    life.player = walk.position
     const near = life.near(walk.position)
     if ((near?.id ?? null) !== nearId.current) {
       nearId.current = near?.id ?? null
       nearCallback.current?.(near ? { id: near.id, kind: near.kind } : null)
     }
-    walk.stride += travelled * (run ? 1.7 : 2.6)
-    const wanted = travelled > 0.001 ? (run ? 1.25 : 1) : 0
-    walk.amount += (wanted - walk.amount) * Math.min(1, dt * 10)
 
     const [x, z] = walk.position
-    walk.lift += (surfaceY(x, z) - walk.lift) * Math.min(1, dt * 14)
-    student.reset()
-    student.add(STUDENT_LOOK, { x, y: walk.lift, z, heading: walk.heading, phase: walk.stride, amount: walk.amount })
-    student.commit()
-    shade.current?.position.set(x, walk.lift + 0.02, z)
+    walk.lift += (groundLevel(x, z) - walk.lift) * Math.min(1, dt * 14)
+    life.player = Object.assign(shown.current, { position: walk.position, y: walk.lift, heading: walk.heading, gaze: walk.yaw })
 
     // Follow camera: pulled in immediately by a wall, eased back out afterwards.
     const { head, eye } = scratch
@@ -326,17 +311,8 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     canopyView.active.value = 1
     canopyView.head.value.copy(head)
 
-    const easing = Math.abs(wanted - walk.amount) > 0.01 || free - walk.boom > 0.05
-    if (strength > 0.02 || easing) invalidate()
+    if (strength > 0.02 || free - walk.boom > 0.05) invalidate()
   }, FRAME_ORDER.mover)
 
-  return (
-    <group name="student">
-      <primitive object={student.mesh} dispose={null} />
-      <mesh ref={shade} name="student-shade" rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.95, 0.95]} />
-        <meshBasicMaterial map={shadeMap} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-4} polygonOffsetUnits={-4} />
-      </mesh>
-    </group>
-  )
+  return null
 }

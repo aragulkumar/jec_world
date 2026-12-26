@@ -12,6 +12,8 @@ export const landmarks = raw as unknown as LandmarkFile
 export const clearings = raw.clearings as unknown as Vec2[][]
 /** The trees in square planters along the plaza (they are also in site-details.json). */
 export const planters = raw.planting.planters as unknown as Vec2[]
+/** Lines along which a hedge grows. */
+export const hedges = raw.planting.hedges as unknown as Vec2[][]
 
 export type LandmarkSolids = Pick<CollisionWorld, 'polygons' | 'circles'>
 

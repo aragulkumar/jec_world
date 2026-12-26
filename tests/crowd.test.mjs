@@ -88,3 +88,35 @@ test('same seed, same crowd, at any frame rate', () => {
   const slow = run(1 / 5)
   run(1 / 60).forEach(([x, z], i) => assert.ok(Math.hypot(x - slow[i][0], z - slow[i][1]) < 1))
 })
+
+test('those who walk together stay together, and nobody moves in jerks', () => {
+  const crowd = createCrowd(life, world, { seed: 3, gatherings: false })
+  const { people } = crowd
+  // The first walkers go in threes and twos; who starts close to someone is in company.
+  const company = people.map((a, i) => people.findIndex((b, j) => j !== i && Math.hypot(a.x - b.x, a.z - b.z) < 1.3))
+  const pairs = company.map((j, i) => [i, j]).filter(([, j]) => j >= 0)
+  assert.ok(pairs.length >= 24, `${pairs.length}`)
+  let apart = 0
+  let jerks = 0
+  let samples = 0
+  let before = people.map((p) => ({ x: p.x, z: p.z, vx: 0, vz: 0 }))
+  for (let step = 0; step < 120 * 30; step += 1) {
+    crowd.step(1 / 30)
+    const now = people.map((p, i) => ({ x: p.x, z: p.z, vx: (p.x - before[i].x) * 30, vz: (p.z - before[i].z) * 30 }))
+    if (step > 30) {
+      now.forEach((p, i) => (jerks += Math.hypot(p.vx - before[i].vx, p.vz - before[i].vz) * 30 > 8 ? 1 : 0))
+      samples += now.length
+      for (const [i, j] of pairs) apart += Math.hypot(people[i].x - people[j].x, people[i].z - people[j].z) > 3 ? 1 : 0
+    }
+    before = now
+  }
+  assert.ok(apart / (pairs.length * 120 * 30) < 0.02, `${apart}`)
+  assert.ok(jerks / samples < 0.002, `${jerks} of ${samples}`)
+})
+
+test('whoever sits on a bench stays on it', () => {
+  const crowd = createCrowd(life, world, { walkers: 0, gatherings: false, seats: [{ x: 170, z: 25, heading: 1, heightM: 0.47, bench: 0 }, { x: 170.6, z: 25.3, heading: 1, heightM: 0.47, bench: 0 }] })
+  for (let i = 0; i < 300; i += 1) crowd.step(1 / 30, { player: [170, 26] })
+  assert.deepEqual(crowd.people.map(({ x, z, pose, seatM }) => [x, z, pose, seatM]), [[170, 25, 'sit', 0.47], [170.6, 25.3, 'sit', 0.47]])
+  assert.ok(crowd.people.every((p) => p.busy !== null || p.look !== undefined))
+})
