@@ -1,0 +1,46 @@
+{
+  "set": "regression",
+  "before": "#12",
+  "after": "this PR",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "20-sharp-edges.jpg",
+      "title": "Edges on a sharp display",
+      "conditions": "desktop at 2x, day, high, enlarged 2.0x",
+      "changePercent": 0.17,
+      "changedPixelsPercent": 0.4,
+      "specks": [
+        3,
+        13
+      ],
+      "calls": [
+        43,
+        43
+      ],
+      "triangles": [
+        216334,
+        216334
+      ]
+    },
+    {
+      "file": "21-sharp-leaves.jpg",
+      "title": "Leaves and lamp on a sharp display",
+      "conditions": "desktop at 2x, day, high, enlarged 2.0x",
+      "changePercent": 0.18,
+      "changedPixelsPercent": 1.1,
+      "specks": [
+        39,
+        125
+      ],
+      "calls": [
+        51,
+        51
+      ],
+      "triangles": [
+        516050,
+        516050
+      ]
+    }
+  ]
+}

@@ -1,0 +1,502 @@
+{
+  "set": "programme",
+  "before": "before the programme",
+  "after": "now",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "01-aerial.jpg",
+      "title": "From the air",
+      "conditions": "desktop, day, high",
+      "changePercent": 16.65,
+      "changedPixelsPercent": 91.9,
+      "specks": [
+        274,
+        225
+      ],
+      "calls": [
+        62,
+        58
+      ],
+      "triangles": [
+        158741,
+        210565
+      ]
+    },
+    {
+      "file": "02-aerial-golden.jpg",
+      "title": "From the air, golden hour",
+      "conditions": "desktop, golden, high",
+      "changePercent": 18.49,
+      "changedPixelsPercent": 96.3,
+      "specks": [
+        21,
+        173
+      ],
+      "calls": [
+        64,
+        58
+      ],
+      "triangles": [
+        158937,
+        210565
+      ]
+    },
+    {
+      "file": "03-aerial-night.jpg",
+      "title": "From the air, night",
+      "conditions": "desktop, night, high",
+      "changePercent": 6.42,
+      "changedPixelsPercent": 61.4,
+      "specks": [
+        33,
+        69
+      ],
+      "calls": [
+        64,
+        57
+      ],
+      "triangles": [
+        158937,
+        209749
+      ]
+    },
+    {
+      "file": "04-campus.jpg",
+      "title": "Over the campus",
+      "conditions": "desktop, day, high",
+      "changePercent": 12.43,
+      "changedPixelsPercent": 85.7,
+      "specks": [
+        8,
+        73
+      ],
+      "calls": [
+        57,
+        50
+      ],
+      "triangles": [
+        159152,
+        208422
+      ]
+    },
+    {
+      "file": "05-plaza.jpg",
+      "title": "On the plaza",
+      "conditions": "desktop, day, high",
+      "changePercent": 7.89,
+      "changedPixelsPercent": 57.6,
+      "specks": [
+        28,
+        22
+      ],
+      "calls": [
+        61,
+        74
+      ],
+      "triangles": [
+        173213,
+        467696
+      ]
+    },
+    {
+      "file": "06-plaza-noon.jpg",
+      "title": "On the plaza, noon",
+      "conditions": "desktop, noon, high",
+      "changePercent": 12.58,
+      "changedPixelsPercent": 80.4,
+      "specks": [
+        52,
+        90
+      ],
+      "calls": [
+        56,
+        50
+      ],
+      "triangles": [
+        163506,
+        306672
+      ]
+    },
+    {
+      "file": "07-plaza-dusk.jpg",
+      "title": "On the plaza, dusk",
+      "conditions": "desktop, dusk, high",
+      "changePercent": 15.48,
+      "changedPixelsPercent": 95,
+      "specks": [
+        14,
+        26
+      ],
+      "calls": [
+        64,
+        78
+      ],
+      "triangles": [
+        174827,
+        401335
+      ]
+    },
+    {
+      "file": "08-plaza-night.jpg",
+      "title": "On the plaza, night",
+      "conditions": "desktop, night, high",
+      "changePercent": 10.82,
+      "changedPixelsPercent": 98.6,
+      "specks": [
+        14,
+        4
+      ],
+      "calls": [
+        63,
+        70
+      ],
+      "triangles": [
+        173108,
+        430350
+      ]
+    },
+    {
+      "file": "09-facade.jpg",
+      "title": "Arches, plaster and windows",
+      "conditions": "desktop, day, high",
+      "changePercent": 12.27,
+      "changedPixelsPercent": 57.9,
+      "specks": [
+        90,
+        43
+      ],
+      "calls": [
+        50,
+        43
+      ],
+      "triangles": [
+        152765,
+        213150
+      ]
+    },
+    {
+      "file": "10-porch.jpg",
+      "title": "Porch",
+      "conditions": "desktop, day, high",
+      "changePercent": 8.19,
+      "changedPixelsPercent": 63.2,
+      "specks": [
+        18,
+        9
+      ],
+      "calls": [
+        52,
+        47
+      ],
+      "triangles": [
+        156890,
+        279368
+      ]
+    },
+    {
+      "file": "11-glass.jpg",
+      "title": "Glass front",
+      "conditions": "desktop, day, high",
+      "changePercent": 16.2,
+      "changedPixelsPercent": 75.1,
+      "specks": [
+        6,
+        3
+      ],
+      "calls": [
+        41,
+        54
+      ],
+      "triangles": [
+        154180,
+        345670
+      ]
+    },
+    {
+      "file": "12-gate.jpg",
+      "title": "Main gate",
+      "conditions": "desktop, day, high",
+      "changePercent": 10.54,
+      "changedPixelsPercent": 43.3,
+      "specks": [
+        72,
+        12
+      ],
+      "calls": [
+        78,
+        76
+      ],
+      "triangles": [
+        199708,
+        454503
+      ]
+    },
+    {
+      "file": "13-gate-night.jpg",
+      "title": "Main gate, night",
+      "conditions": "desktop, night, high",
+      "changePercent": 13.62,
+      "changedPixelsPercent": 97.4,
+      "specks": [
+        1,
+        1
+      ],
+      "calls": [
+        80,
+        64
+      ],
+      "triangles": [
+        199904,
+        355487
+      ]
+    },
+    {
+      "file": "14-avenue.jpg",
+      "title": "Avenue trees",
+      "conditions": "desktop, day, high",
+      "changePercent": 18.14,
+      "changedPixelsPercent": 80.9,
+      "specks": [
+        174,
+        280
+      ],
+      "calls": [
+        41,
+        51
+      ],
+      "triangles": [
+        174306,
+        455512
+      ]
+    },
+    {
+      "file": "15-palms.jpg",
+      "title": "Palms on the median",
+      "conditions": "desktop, day, high",
+      "changePercent": 16.84,
+      "changedPixelsPercent": 86.3,
+      "specks": [
+        127,
+        334
+      ],
+      "calls": [
+        41,
+        50
+      ],
+      "triangles": [
+        162367,
+        437042
+      ]
+    },
+    {
+      "file": "16-trees.jpg",
+      "title": "Trees on open ground",
+      "conditions": "desktop, day, high",
+      "changePercent": 20.23,
+      "changedPixelsPercent": 91,
+      "specks": [
+        126,
+        313
+      ],
+      "calls": [
+        31,
+        47
+      ],
+      "triangles": [
+        161333,
+        441372
+      ]
+    },
+    {
+      "file": "17-lake.jpg",
+      "title": "Lake",
+      "conditions": "desktop, day, high",
+      "changePercent": 10.32,
+      "changedPixelsPercent": 63.4,
+      "specks": [
+        13,
+        3
+      ],
+      "calls": [
+        34,
+        40
+      ],
+      "triangles": [
+        126921,
+        324902
+      ]
+    },
+    {
+      "file": "18-people.jpg",
+      "title": "People",
+      "conditions": "desktop, day, high",
+      "changePercent": 11.88,
+      "changedPixelsPercent": 76.7,
+      "specks": [
+        28,
+        29
+      ],
+      "calls": [
+        49,
+        44
+      ],
+      "triangles": [
+        157848,
+        319704
+      ]
+    },
+    {
+      "file": "19-car.jpg",
+      "title": "Car",
+      "conditions": "desktop, day, high",
+      "changePercent": 13.82,
+      "changedPixelsPercent": 69.3,
+      "specks": [
+        26,
+        55
+      ],
+      "calls": [
+        58,
+        69
+      ],
+      "triangles": [
+        180462,
+        484961
+      ]
+    },
+    {
+      "file": "20-buses.jpg",
+      "title": "College buses",
+      "conditions": "desktop, day, high",
+      "changePercent": 9.95,
+      "changedPixelsPercent": 40.4,
+      "specks": [
+        45,
+        12
+      ],
+      "calls": [
+        69,
+        71
+      ],
+      "triangles": [
+        181081,
+        438513
+      ]
+    },
+    {
+      "file": "21-road.jpg",
+      "title": "Road",
+      "conditions": "desktop, day, high",
+      "changePercent": 14.05,
+      "changedPixelsPercent": 80.4,
+      "specks": [
+        99,
+        124
+      ],
+      "calls": [
+        57,
+        67
+      ],
+      "triangles": [
+        166058,
+        438492
+      ]
+    },
+    {
+      "file": "22-clay.jpg",
+      "title": "Clay court",
+      "conditions": "desktop, day, high",
+      "changePercent": 13.69,
+      "changedPixelsPercent": 77.3,
+      "specks": [
+        7,
+        0
+      ],
+      "calls": [
+        37,
+        51
+      ],
+      "triangles": [
+        144015,
+        353852
+      ]
+    },
+    {
+      "file": "23-phone-plaza.jpg",
+      "title": "Phone, plaza",
+      "conditions": "phone, day, low",
+      "changePercent": 7.49,
+      "changedPixelsPercent": 50.9,
+      "specks": [
+        4,
+        5
+      ],
+      "calls": [
+        48,
+        52
+      ],
+      "triangles": [
+        65429,
+        153007
+      ]
+    },
+    {
+      "file": "24-phone-campus.jpg",
+      "title": "Phone, over the campus",
+      "conditions": "phone, day, low",
+      "changePercent": 11.25,
+      "changedPixelsPercent": 78.3,
+      "specks": [
+        3,
+        21
+      ],
+      "calls": [
+        51,
+        60
+      ],
+      "triangles": [
+        70905,
+        160322
+      ]
+    },
+    {
+      "file": "25-phone-golden.jpg",
+      "title": "Phone, golden hour",
+      "conditions": "phone, golden, low",
+      "changePercent": 14.49,
+      "changedPixelsPercent": 97.4,
+      "specks": [
+        0,
+        10
+      ],
+      "calls": [
+        52,
+        60
+      ],
+      "triangles": [
+        68104,
+        137603
+      ]
+    },
+    {
+      "file": "26-phone-night.jpg",
+      "title": "Phone, night",
+      "conditions": "phone, night, low",
+      "changePercent": 9.84,
+      "changedPixelsPercent": 98.7,
+      "specks": [
+        1,
+        0
+      ],
+      "calls": [
+        51,
+        51
+      ],
+      "triangles": [
+        65908,
+        150967
+      ]
+    }
+  ]
+}

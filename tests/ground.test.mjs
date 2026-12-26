@@ -6,7 +6,8 @@ import './ts-resolve.mjs'
 
 const { BANK_M, groundLevel, onRoad } = await import('../src/world/ground/level.ts')
 const { groundOf, TOP } = await import('../src/world/ground/pads.ts')
-const { openEdges, pointInRing } = await import('../src/world/ground/outline.ts')
+const { openEdges } = await import('../src/world/ground/outline.ts')
+const { inRing } = await import('../src/data/plane.ts')
 const { roadPieces } = await import('../src/world/ground/roads.ts')
 const { AREA_LAYER_Y, ROAD_WIDTH_M } = await import('../src/world/config.ts')
 const { buildBuildingViews, campus, unnumberedStructures } = await import('../src/data/campus.ts')
@@ -26,7 +27,7 @@ const area = (ring) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(
 
 test('roads, avenue and paving lie at their own heights, open ground at 0', () => {
   assert.equal(groundLevel(-400, -300), 0, 'nothing is drawn there')
-  for (const ring of PAVED) if (pointInRing(...middle(ring), ring)) assert.ok(groundLevel(...middle(ring)) >= TOP.avenue)
+  for (const ring of PAVED) if (inRing(...middle(ring), ring)) assert.ok(groundLevel(...middle(ring)) >= TOP.avenue)
   const before = forecourt(campus)
   assert.ok(before.gravel.length > 1 && before.concrete.length)
   for (const ring of [...before.gravel, ...before.concrete]) assert.ok(groundLevel(...middle(ring)) >= TOP.forecourt)
@@ -54,7 +55,7 @@ test('no place is lower than a piece drawn there', () => {
   let checked = 0
   for (const { ring, y } of ground.pads) {
     const at = middle(ring)
-    if (!pointInRing(...at, ring)) continue
+    if (!inRing(...at, ring)) continue
     checked += 1
     assert.ok(groundLevel(...at) >= y - 1e-9, `${name(at)}: ${groundLevel(...at)} under ${y}`)
   }
@@ -97,7 +98,7 @@ test('wherever a piece ends above something lower, its side is drawn', () => {
         const beside = [at[0] + out[0] * 0.05, at[1] + out[1] * 0.05]
         const inside = [at[0] - out[0] * 0.05, at[1] - out[1] * 0.05]
         // Under a higher piece or a building nobody sees it.
-        if (groundLevel(...inside) > y + 1e-9 || groundLevel(...beside) > y - LEVEL_M || buildings.some((wall) => pointInRing(...beside, wall))) continue
+        if (groundLevel(...inside) > y + 1e-9 || groundLevel(...beside) > y - LEVEL_M || buildings.some((wall) => inRing(...beside, wall))) continue
         open += 1
         assert.ok(covered(at), `the rim at ${name(at)}, ${y} above ${groundLevel(...beside)}`)
       }
@@ -110,7 +111,7 @@ test('traffic knows roads and sandy tracks from paving and open ground', () => {
   for (const { surface, points } of roadStretches(campus)) {
     if (surface === 'concrete' || surface === 'sand') for (let i = 1; i < points.length; i += 1) assert.ok(onRoad(...between(points[i - 1], points[i], 0.5)), `${surface} at ${name(points[i])}`)
   }
-  for (const ring of PAVED) if (pointInRing(...middle(ring), ring)) assert.ok(onRoad(...middle(ring)))
+  for (const ring of PAVED) if (inRing(...middle(ring), ring)) assert.ok(onRoad(...middle(ring)))
   assert.ok(!onRoad(-400, -300), 'open ground')
   assert.ok(!onRoad(7, 15), 'the plaza')
 })
@@ -130,7 +131,7 @@ test('every road of the map becomes sound pieces that join up', () => {
       for (let i = 1; i < points.length; i += 1) {
         for (const t of [0.05, 0.35, 0.65, 0.95]) {
           const at = between(points[i - 1], points[i], t)
-          assert.ok(pieces.some(({ ring }) => area(ring) > 0 && pointInRing(at[0] + 0.011, at[1] + 0.007, ring)), `${where}: gap at ${name(at)}`)
+          assert.ok(pieces.some(({ ring }) => area(ring) > 0 && inRing(at[0] + 0.011, at[1] + 0.007, ring)), `${where}: gap at ${name(at)}`)
         }
       }
     }
@@ -143,8 +144,8 @@ test('three roads that meet have their corners rounded, a bend has none', () => 
   const joined = roadPieces([{ surface: 'concrete', points: [[-20, 0], [0, 0], [20, 0]] }, { surface: 'concrete', points: [[0, 0], [0, 20]] }], 4)
   assert.equal(cross.filter(({ laid }) => !laid).length, 0)
   assert.ok(joined.filter(({ laid }) => !laid).length >= 8, 'two corners in several pieces')
-  assert.ok(joined.some(({ ring }) => pointInRing(2.6, 2.6, ring)), 'the corner is filled')
-  assert.ok(!joined.some(({ ring }) => pointInRing(6, 6, ring)), 'and ends')
+  assert.ok(joined.some(({ ring }) => inRing(2.6, 2.6, ring)), 'the corner is filled')
+  assert.ok(!joined.some(({ ring }) => inRing(6, 6, ring)), 'and ends')
   assert.equal(roadPieces([{ surface: 'concrete', points: [[0, 0], [10, 0], [10, 10]] }], 4).filter(({ laid }) => !laid).length, 0)
 })
 
@@ -160,5 +161,5 @@ test('pieces that touch hide the edge between them', () => {
 test('where cars and buses are parked the ground is worn bare', () => {
   const parked = life.parking.filter(({ kind }) => kind === 'car' || kind === 'bus')
   assert.ok(parked.length > 0)
-  for (const { id, x, z } of parked) assert.ok(ground.sandy.some((ring) => pointInRing(x, z, ring)), id)
+  for (const { id, x, z } of parked) assert.ok(ground.sandy.some((ring) => inRing(x, z, ring)), id)
 })

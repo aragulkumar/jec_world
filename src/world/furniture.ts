@@ -5,6 +5,7 @@
 import type { Structure, CampusData, Vec2 } from '../data/campus'
 import { hedges } from '../data/landmarks'
 import { life } from '../data/life'
+import { inRing, nearLine, segmentDistance } from '../data/plane'
 import { siteDetails } from '../data/siteDetails'
 import { inForecourt, porchAreas } from '../../scripts/site-geometry.mjs'
 import { appearance } from '../data/appearance'
@@ -30,26 +31,10 @@ const PARKED_M: Record<string, number> = { bus: 6.5, car: 3.5, rickshaw: 2.5, mo
 
 /** Nobody sets a bench or a bin behind a hedge. */
 const byHedge = (x: number, z: number) =>
-  hedges.some((line) => line.slice(1).some((end, i) => segmentDistance(x, z, line[i], end) < 3))
+  hedges.some((line) => nearLine(x, z, line, 3))
 
 const parkedOn = (x: number, z: number) =>
   life.parking.some((spot) => Math.hypot(spot.x - x, spot.z - z) < (PARKED_M[spot.kind] ?? 3.5))
-
-export function segmentDistance(x: number, z: number, [ax, az]: Vec2, [bx, bz]: Vec2): number {
-  const [dx, dz] = [bx - ax, bz - az]
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
-  return Math.hypot(x - ax - dx * t, z - az - dz * t)
-}
-
-export function inRing(x: number, z: number, ring: Vec2[]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, zi] = ring[i]
-    const [xj, zj] = ring[j]
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
-  }
-  return inside
-}
 
 export const roadWidth = (kind: string) => ROAD_WIDTH_M[kind] ?? DEFAULT_ROAD_WIDTH_M
 
@@ -93,12 +78,11 @@ export function roadClearance(campus: CampusData, x: number, z: number, skip?: s
 
 /** True where something could grow or stand: `margin` metres clear of buildings, the boundary, paving and courts. */
 export function openGround(campus: CampusData, buildings: Structure[], x: number, z: number, margin: number): boolean {
-  const along = (ring: Vec2[]) => ring.some((point, index) => segmentDistance(x, z, point, ring[(index + 1) % ring.length]) < margin)
-  const on = (box: Box) => outOf(box, x, z) < margin && (inRing(x, z, box.points) || along(box.points))
+  const on = (box: Box) => outOf(box, x, z) < margin && (inRing(x, z, box.points) || nearLine(x, z, box.points, margin, true))
   const paved = () => campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))
   return (
     inRing(x, z, campus.boundary) &&
-    !along(campus.boundary) &&
+    !nearLine(x, z, campus.boundary, margin, true) &&
     !boxesOf(buildings, () => buildings.flatMap((building) => building.geometry.polygons.map((polygon) => polygon[0]))).some(on) &&
     !boxesOf(campus.areas, paved).some(on) &&
     !onLandmark(x, z, margin) &&
@@ -204,16 +188,8 @@ const wallsOf = new WeakMap<CampusData, WallRun[]>()
 
 /** True where a building's own wall stands on the boundary, so that it closes the campus by itself. */
 function onBuildingWall(campus: CampusData, x: number, z: number): boolean {
-  return campus.buildings.some((building) =>
-    building.polygons.some(([ring]) =>
-      ring.some(([ax, az], index) => {
-        const [bx, bz] = ring[(index + 1) % ring.length]
-        const [dx, dz] = [bx - ax, bz - az]
-        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
-        return Math.hypot(x - ax - dx * t, z - az - dz * t) < 0.3
-      }),
-    ),
-  )
+  const rings = boxesOf(campus.buildings, () => campus.buildings.flatMap((building) => building.polygons.map((polygon) => polygon[0])))
+  return rings.some((box) => outOf(box, x, z) < 0.3 && nearLine(x, z, box.points, 0.3, true))
 }
 
 /**

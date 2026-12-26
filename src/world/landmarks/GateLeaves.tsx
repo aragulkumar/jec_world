@@ -1,12 +1,13 @@
 /** The four iron leaves of the main gate, as the simulation of the moving campus turns them. */
 import { useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality, ViewMode } from '../../contracts'
 import { gateLeaves, landmarks, leafWay } from '../../data/landmarks'
 import { shadeState } from '../light/shade'
 import type { LifeStore } from '../life/store'
 import { surfaceMaterial } from '../materials/surfaceShader'
+import { wantsCalm } from '../motion/calm'
 import { useDisposable } from '../resources'
 import { filigreeMaterial, leafDrawing, leafFrame, leafSheet } from './gateLeaf'
 
@@ -16,13 +17,14 @@ const place = new THREE.Matrix4()
 const white = new THREE.Color('#ffffff')
 
 export function GateLeaves({ store, quality, mode }: { store: LifeStore; quality: Quality; mode: ViewMode }) {
+  const gl = useThree((state) => state.gl)
   const detail = quality === 'high'
   const parts = useDisposable(
     useMemo(() => {
       const length = leaves[0]?.lengthM ?? 1
-      const drawing = leafDrawing(length, detail)
+      const drawing = leafDrawing(gl, length, detail)
       return { drawing, frame: leafFrame(length, detail), sheet: leafSheet(length, detail), iron: surfaceMaterial(), gilt: filigreeMaterial(drawing) }
-    }, [detail]),
+    }, [gl, detail]),
   )
   const frame = useRef<THREE.InstancedMesh>(null)
   const sheet = useRef<THREE.InstancedMesh>(null)
@@ -34,7 +36,7 @@ export function GateLeaves({ store, quality, mode }: { store: LifeStore; quality
     const meshes = [frame.current, sheet.current]
     if (!meshes[0] || !meshes[1]) return
     // Nobody moves them for a visitor who wants less motion, so they stand open once somebody is about.
-    const open = mode !== 'orbit' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const open = mode !== 'orbit' && wantsCalm()
     const turns = leaves.map((leaf, index) => (open ? leaf.open : store.gate.turns[index]))
     const fresh = last.on !== meshes[0]
     const moving = fresh || turns.some((turn, index) => turn !== last.turns[index])

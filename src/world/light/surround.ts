@@ -10,6 +10,7 @@ import type { CampusData, Structure } from '../../data/campus'
 import { plantsOf } from '../flora/plants'
 import { groundPicture, heightPicture, PLAN_TOP_M } from './groundPlan'
 import { LAMP_GLSL } from './lamps'
+import { drawnTexture } from '../textures'
 import { painterOf, Sheet } from './sheet'
 import { lightUniforms, RIM_LAYERS, SURROUND_M } from './state'
 
@@ -93,26 +94,26 @@ void main() {
 const SIZE = { high: { plan: 512, rim: 256, floor: 512 }, low: { plan: 256, rim: 128, floor: 256 } }
 
 export class Surround {
-  private readonly heights: THREE.CanvasTexture
-  private readonly ground: THREE.CanvasTexture
+  private readonly heights: THREE.Texture
+  private readonly ground: THREE.Texture
   private readonly rim: THREE.WebGL3DRenderTarget
   private readonly floor: THREE.WebGLRenderTarget
   private readonly rimPainter: THREE.RawShaderMaterial
   private readonly floorPainter: THREE.RawShaderMaterial
   private readonly sheet = new Sheet()
 
-  constructor(campus: CampusData, buildings: Structure[], quality: Quality) {
+  constructor(gl: THREE.WebGLRenderer, campus: CampusData, buildings: Structure[], quality: Quality) {
     const size = SIZE[quality]
-    const picture = (canvas: HTMLCanvasElement) => {
-      const texture = new THREE.CanvasTexture(canvas)
+    const picture = (draw: () => HTMLCanvasElement) => {
+      const texture = drawnTexture(gl, draw, size.plan)
       // Rows run from north to south, as the world's Z does.
       texture.flipY = false
       texture.generateMipmaps = false
       texture.minFilter = THREE.LinearFilter
       return texture
     }
-    this.heights = picture(heightPicture(buildings, plantsOf(campus, buildings), size.plan))
-    this.ground = picture(groundPicture(campus, size.plan))
+    this.heights = picture(() => heightPicture(buildings, plantsOf(campus, buildings), size.plan))
+    this.ground = picture(() => groundPicture(campus, size.plan))
     // Unlike flat targets, a solid one is not read smoothly unless it is told to.
     this.rim = new THREE.WebGL3DRenderTarget(size.rim, size.rim, RIM_LAYERS, {
       depthBuffer: false,

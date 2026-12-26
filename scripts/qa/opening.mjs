@@ -1,6 +1,6 @@
 /**
  * What a visitor sees in the first seconds: the screen of two builds at the same moments after the address was
- * opened, in a new browser that has compiled nothing yet.
+ * opened from another site, in a new browser that has compiled nothing yet.
  *
  *   node scripts/qa/opening.mjs --before /path/to/old/dist --after dist --out opening.jpg
  *
@@ -25,7 +25,9 @@ async function record(folder) {
     const context = await browser.newContext(phone ? PHONE : DESKTOP)
     const page = await context.newPage()
     const session = await context.newCDPSession(page)
-    if (phone) await session.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    // Within one site the browser first clears away the empty page before, for most of a second.
+    await page.goto(`${server.url.replace('127.0.0.1', 'localhost')}/brand/jec-logo.png`)
+    await page.waitForTimeout(300)
     const seen = []
     session.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
       seen.push({ data, time: metadata.timestamp })
@@ -33,9 +35,10 @@ async function record(folder) {
     })
     await session.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: phone ? 390 : 960, maxHeight: phone ? 844 : 600 })
     await page.goto(server.url, { waitUntil: 'commit' })
+    if (phone) await session.send('Emulation.setCPUThrottlingRate', { rate: 4 })
     await page.waitForTimeout((moments.at(-1) + 0.7) * 1000)
     const start = (await page.evaluate(() => performance.timeOrigin)) / 1000
-    return moments.map((moment) => seen.filter(({ time }) => time - start <= moment).at(-1)?.data ?? null)
+    return moments.map((moment) => seen.filter(({ time }) => time >= start && time - start <= moment).at(-1)?.data ?? null)
   } finally {
     await browser.close()
     server.close()

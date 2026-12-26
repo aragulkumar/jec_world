@@ -1,18 +1,9 @@
 import type { CollisionWorld, MoveCircle } from '../contracts'
 import type { Vec2 } from './campus'
+import { inRing } from './plane.ts'
 
 const SKIN = 1e-4
 const ITERATIONS = 6
-
-function inRing(x: number, z: number, ring: Vec2[]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, zi] = ring[i]
-    const [xj, zj] = ring[j]
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
-  }
-  return inside
-}
 
 /** True inside a footprint but not inside one of its courtyards. */
 function inSolid(x: number, z: number, polygon: Vec2[][]): boolean {

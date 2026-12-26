@@ -8,20 +8,20 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../contracts'
 import type { Vec2 } from '../data/campus'
+import { inRing, ringDistance } from '../data/plane'
 import { surroundings, type SurroundingRoadClass } from '../data/surroundings'
 import { OUTSIDE_LEVEL_M, ROAD_LAYER_Y } from './config'
 import { noise } from './noise'
 import { countryHouses, ledOn, type House } from './ground/country'
 import { buildBanks } from './ground/edges'
 import { groundMaterial, HORIZON_M } from './ground/groundShader'
-import { openEdges, pointInRing } from './ground/outline'
+import { openEdges } from './ground/outline'
 import { roadPieces } from './ground/roads'
 import { buildShore } from './ground/shore'
 import { GROUND_ORDER } from './GroundLayers'
 import { Highway } from './Highway'
 import { Instances } from './Instances'
 import { Mesher, type Flat } from './landmarks/mesher'
-import { ringDistance } from './landmarks/replaced'
 import type { Finish } from './materials/kinds'
 import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
@@ -58,7 +58,7 @@ const railways = surroundings.railways.map(({ points }) => ({ points: ledOn(poin
 function outsideGround(boundary: Vec2[]) {
   const mesh = new Mesher({ laid: true })
   const { green, water, meta } = surroundings
-  const climb = (point: Vec2) => Math.max(0, 1 - ringDistance(point, boundary) / CLIMB_M)
+  const climb = (point: Vec2) => Math.max(0, 1 - ringDistance(point[0], point[1], boundary) / CLIMB_M)
 
   for (const { points } of railways) for (const { ring } of roadPieces([{ surface: 'concrete', points }], 6)) mesh.flat(ring, Y.rail, RAIL)
   for (const [kind, { wide, over }] of Object.entries(ROADS)) {
@@ -114,7 +114,7 @@ function lookOf(ring: Vec2[], index: number) {
   const floors = hall ? 2 : 1 + Math.floor(pick(4) * 4)
   // One that the map shows on top of another is its upper part.
   const [x, z] = middleOf(ring)
-  const lifted = surroundings.buildings.some(([other]) => other !== ring && areaOf(other) > areaOf(ring) && pointInRing(x, z, other))
+  const lifted = surroundings.buildings.some(([other]) => other !== ring && areaOf(other) > areaOf(ring) && inRing(x, z, other))
   return {
     top: OUTSIDE_LEVEL_M + (lifted ? 3 : floors) * 3.2 + (hall ? 1.6 : 0.4) + (lifted ? 1.6 : 0),
     wall: { color: pickOf(WALLS, pick(1)), surface: 'windows', wear: 0.35 + 0.5 * pick(2) } as Finish,
@@ -152,7 +152,7 @@ function massing(detail: boolean) {
     for (let tried = 0, found = 0; tried < wanted * 3 && found < wanted; tried += 1) {
       const [x, z] = [west + (east - west) * pick(20 + tried * 2), north + (south - north) * pick(21 + tried * 2)]
       const [wide, deep] = found % 3 === 0 ? [2.6, 2] : [1.2 + pick(60 + tried), 1 + 0.8 * pick(70 + tried)]
-      if (!pointInRing(x, z, ring) || ringDistance([x, z], ring) < Math.hypot(wide, deep) + 0.8) continue
+      if (!inRing(x, z, ring) || ringDistance(x, z, ring) < Math.hypot(wide, deep) + 0.8) continue
       found += 1
       const tank: Finish = found % 3 === 2 ? { color: '#2c2d2f', surface: 'metal' } : cap
       mesh.at(x, z, heading, () => mesh.box(-wide, wide, top, top + (found % 3 === 1 ? 2.7 : 1.3), -deep, deep, tank))

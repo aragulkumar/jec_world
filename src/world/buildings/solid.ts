@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import type { Ring } from '../../data/campus'
 import type { Finish } from '../materials/kinds'
 import { SurfaceMesh, type Edges, type Point } from '../materials/surfaceMesh'
+import { Stack } from '../stack'
 import { at, type Frame } from './frames'
 import { openingIndex, openingLevel, type OpeningName } from './openings'
 
@@ -37,15 +38,22 @@ const UP: Point = [0, 1, 0]
 const DOWN: Point = [0, -1, 0]
 
 export class Solid extends SurfaceMesh {
-  private readonly facade: number[] = []
+  private readonly facade = new Stack(Float32Array, 8192)
   /** bay width and opening of the face being added; round bodies have a width of -1 */
   private bay = 1
   private opening = 0
 
-  protected override vertex(point: Point, normal: Point, finish: Finish, edges: Edges, coords: readonly number[] = [0, 0]) {
+  protected override vertex(point: Point, normal: Point, finish: Finish, edges: Edges, coords?: readonly number[]) {
     super.vertex(point, normal, finish, edges)
+    const at = this.facade.add(4)
+    const { data } = this.facade
+    if (coords) {
+      data[at] = coords[0]
+      data[at + 1] = coords[1]
+    }
+    data[at + 2] = this.bay
     // Half a step more, so that the shader can cut it off to a whole number.
-    this.facade.push(coords[0], coords[1], this.bay, this.opening + 0.5)
+    data[at + 3] = this.opening + 0.5
   }
 
   /** Convex face with its corners in order; it is turned to face along the normal. Only four corners can have edges. */
@@ -164,7 +172,7 @@ export class Solid extends SurfaceMesh {
 
   build(): THREE.BufferGeometry {
     const geometry = this.pack()
-    geometry.setAttribute('facade', new THREE.Float32BufferAttribute(this.facade, 4))
+    geometry.setAttribute('facade', new THREE.BufferAttribute(this.facade.cut(), 4))
     return geometry
   }
 }

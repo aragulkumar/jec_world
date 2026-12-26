@@ -48,6 +48,10 @@ a {
 .stage {
   position: absolute;
   inset: 0;
+}
+
+/* Only while there is no picture: the browser would keep this painted behind the canvas, as large as the screen. */
+.stage--empty {
   background:
     radial-gradient(1000px 680px at 52% 35%, rgb(249 245 235 / 96%) 0%, rgb(249 245 235 / 0%) 64%),
     radial-gradient(1500px 980px at 50% 44%, #e5ede8 0%, #d1e0e1 56%, #b9ccd0 100%);

@@ -1,11 +1,13 @@
 import type * as THREE from 'three'
 import { shadeState } from '../light/shade'
 
-/** What stands up out of the ground plan during the opening. Ground, roads and paving stay as they are. */
+/**
+ * What stands up out of the ground plan during the opening. Ground, roads and paving stay as they are. Whatever is
+ * new on the campus belongs here too: anything else is in the first picture, which then waits for its shader.
+ */
 const RISING = [
   'buildings',
   'facade-details',
-  'vegetation',
   'lamps',
   'compound-wall',
   'benches',
@@ -15,6 +17,9 @@ const RISING = [
   'landmarks-water',
   'landmarks-flags',
   'landmarks-nets',
+  'landmarks-boards',
+  'gate-leaves',
+  'highway',
   'vehicles',
   'life-sun-patches',
   'people',

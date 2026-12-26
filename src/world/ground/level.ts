@@ -1,6 +1,7 @@
 /** Height of what is underfoot. Roads and paving stand a little above the open ground, with a bank of soil at their edges. */
 import { buildBuildingViews, campus, unnumberedStructures, type Vec2 } from '../../data/campus'
-import { boxOf, pointInRing, type Box } from './outline'
+import { inRing } from '../../data/plane'
+import { boxOf, type Box } from './outline'
 import { groundOf } from './pads'
 
 /** The soil against the edge of a road: how far it reaches, and its height there as a share of the road's, at some steps outwards. */
@@ -18,7 +19,7 @@ interface Layer {
 const CELL_M = 8
 const keyOf = (x: number, z: number) => Math.floor(x / CELL_M) * 4096 + Math.floor(z / CELL_M)
 
-const flat = (ring: Vec2[], y: number, road = false): Layer => ({ at: (x, z) => (pointInRing(x, z, ring) ? y : null), y, road, box: boxOf(ring) })
+const flat = (ring: Vec2[], y: number, road = false): Layer => ({ at: (x, z) => (inRing(x, z, ring) ? y : null), y, road, box: boxOf(ring) })
 
 /** Soil beside an open edge, sloping down to the open ground. */
 const bank = ([ax, az]: Vec2, [bx, bz]: Vec2, top: number): Layer => {

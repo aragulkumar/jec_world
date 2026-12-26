@@ -7,22 +7,29 @@
  * is there, when the first picture of the whole campus is finished, when it is drawn with everything in place, script
  * time, and bytes sent (uncompressed and with gzip). Files come from this machine, so the network counts for nothing;
  * --net 10 sends them as over a mobile connection of 10 Mbit/s with 60 ms to the server.
+ *
+ * --visitor comes from another site and gets the opening: then the first picture is the plan of the campus, and it is
+ * complete when the buildings begin to rise. Without it the page is the one the tests use, which has no opening.
  */
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { DESKTOP, launch, options, PHONE, serve } from './browser.mjs'
 
-const { out, gpu = 'gl', runs = 3, net } = options()
+const { out, gpu = 'gl', runs = 3, net, visitor } = options()
 const folders = process.argv.slice(2).filter((word, index, all) => !word.startsWith('--') && !all[index - 1]?.startsWith('--'))
 if (!folders.length) throw new Error('Usage: node scripts/qa/load.mjs <dist> [<dist> ...] [--out file]')
 // The driver of Intel and AMD cards keeps compiled shaders of its own.
 process.env.MESA_SHADER_CACHE_DISABLE = 'true'
 
-/** Runs in the page before the app: notes when a picture with many draw calls was finished by the graphics card. */
-function watch() {
+/**
+ * Runs in the page before the app: notes when a picture with many draw calls was finished by the graphics card. In the
+ * opening the plan takes fewer calls than the campus on it, so there the loading message and a leap in calls count.
+ */
+function watch(opening) {
   const seen = { interface: null, first: null, last: null }
   window.__LOAD__ = seen
+  let plan = 0
   new MutationObserver((_changes, observer) => {
     // React replaces the message that comes with the page.
     if (!document.getElementById('root')?.childElementCount || document.querySelector('.boot')) return
@@ -53,8 +60,15 @@ function watch() {
     nextFrame((time) => {
       draws = 0
       callback(time)
-      if (!gl || draws < 20) return
+      if (!gl || draws < (opening ? 5 : 20)) return
+      if (opening && (seen.last !== null || !document.querySelector('.stage canvas') || document.querySelector('[data-testid="scene-loading"]'))) return
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+      if (opening) {
+        seen.first ??= performance.now()
+        plan ||= draws
+        if (draws > plan * 2.5) seen.last = performance.now()
+        return
+      }
       seen.last = performance.now()
       seen.first ??= seen.last
     })
@@ -66,11 +80,17 @@ async function visit(url, device, slowdown) {
     const context = await browser.newContext(device)
     const page = await context.newPage()
     const session = await context.newCDPSession(page)
-    await page.addInitScript(watch)
+    await page.addInitScript(watch, Boolean(visitor))
     await session.send('Performance.enable')
     if (slowdown > 1) await session.send('Emulation.setCPUThrottlingRate', { rate: slowdown })
     if (net) await session.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: (Number(net) * 1e6) / 8, uploadThroughput: 4e5 })
-    await page.goto(`${url}/?debug`)
+    if (visitor) {
+      // Within one site the browser first clears away the empty page before, for most of a second.
+      await page.goto(`${url.replace('127.0.0.1', 'localhost')}/brand/jec-logo.png`)
+      await page.waitForTimeout(300)
+      await page.goto(url)
+      await page.waitForFunction(() => window.__LOAD__.last !== null, null, { timeout: 60_000 })
+    } else await page.goto(`${url}/?debug`)
     await page.waitForFunction(() => window.__LOAD__.first !== null, null, { timeout: 60_000 })
     // In place once the clouds, where a build has them, are painted in full.
     await page.waitForFunction(() => window.__JEC_WORLD__?.snapshot().skySettled !== false, null, { timeout: 60_000 })
@@ -110,5 +130,5 @@ const report = Object.fromEntries(
 console.table(Object.entries(report).flatMap(([name, { desktop, phone, kilobytes }]) => [{ build: name, profile: 'desktop', ...desktop, gzipKB: kilobytes.gzip }, { build: name, profile: 'phone', ...phone, gzipKB: kilobytes.gzip }]))
 if (out) {
   mkdirSync(dirname(out), { recursive: true })
-  writeFileSync(out, `${JSON.stringify({ gpu, runs: Number(runs), mbits: net ? Number(net) : null, builds: report }, null, 2)}\n`)
+  writeFileSync(out, `${JSON.stringify({ gpu, runs: Number(runs), mbits: net ? Number(net) : null, opening: Boolean(visitor), builds: report }, null, 2)}\n`)
 }

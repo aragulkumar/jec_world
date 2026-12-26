@@ -1,10 +1,12 @@
 /**
  * Vehicle physics for driving about: an engine with limited power, tyres that share their hold between
- * braking and turning, and a body that swings round its rear axle. Pure and deterministic; type-only
- * imports so Node scripts and tests can load it directly. Heading: 0 faces -Z, positive turns east.
+ * braking and turning, and a body that swings round its rear axle. Pure and deterministic. Node scripts
+ * and tests load it directly, so what it needs at run time is imported with its extension. Heading: 0
+ * faces -Z, positive turns east.
  */
 import type { CollisionWorld, LifeData, VehicleKind } from '../contracts'
 import type { Vec2 } from '../data/campus'
+import { inRing } from '../data/plane.ts'
 
 export const SUBSTEP_S = 1 / 120
 /** Longest frame that is simulated in full; the rest is dropped (tab was hidden). */
@@ -101,16 +103,6 @@ function boundsOf(polygon: Vec2[][]): Bounds {
     boundsCache.set(polygon, bounds)
   }
   return bounds
-}
-
-function inRing(x: number, z: number, ring: Vec2[]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const zi = ring[i][1]
-    const zj = ring[j][1]
-    if (zi > z !== zj > z && x < ((ring[j][0] - ring[i][0]) * (z - zi)) / (zj - zi) + ring[i][0]) inside = !inside
-  }
-  return inside
 }
 
 /** Current box, reused to avoid per-step allocation. */

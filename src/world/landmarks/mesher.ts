@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import type { Finish } from '../materials/kinds'
 import { NO_EDGES, SurfaceMesh, type Edges, type Point } from '../materials/surfaceMesh'
+import { Stack } from '../stack'
 
 export type { Point } from '../materials/surfaceMesh'
 export type Flat = [number, number]
@@ -36,11 +37,11 @@ const finishOf = (look: Look): Finish => (typeof look === 'string' ? { color: lo
 
 const cross = (u: Point, v: Point): Point => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const unit = (v: Point): Point => {
-  const length = Math.hypot(...v) || 1
+  const length = Math.sqrt(dot(v, v)) || 1
   return [v[0] / length, v[1] / length, v[2] / length]
 }
-const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const UP: Point = [0, 1, 0]
 
 /** How slabs lie on the faces added next: the way their rows run, a corner where four meet, and their length and width; 0 for none. */
@@ -51,11 +52,15 @@ export interface Laying {
 }
 const NO_SLABS: Laying = { along: [1, 0], from: [0, 0], bay: [0, 0] }
 
+/** A corner turned into the world, used again for the next one: `SurfaceMesh` keeps the numbers, not the lists. */
+const turned: Point = [0, 0, 0]
+const turnedNormal: Point = [0, 0, 0]
+
 export class Mesher extends SurfaceMesh {
-  private readonly uvs: number[] = []
-  private readonly slabs: number[] = []
+  private readonly uvs = new Stack(Float32Array, 0)
+  private readonly slabs = new Stack(Float32Array, 0)
+  private readonly extra = new Stack(Float32Array, 0)
   laying: Laying = NO_SLABS
-  private readonly extra: number[] = []
   private x = 0
   private z = 0
   private cos = 1
@@ -83,16 +88,37 @@ export class Mesher extends SurfaceMesh {
     return this
   }
 
-  protected override vertex([x, y, z]: Point, [nx, ny, nz]: Point, finish: Finish, edges: Edges, coords?: readonly number[]) {
+  protected override vertex(point: Point, normal: Point, finish: Finish, edges: Edges, coords?: readonly number[]) {
     const { cos, sin } = this
-    super.vertex([this.x + x * cos + z * sin, y, this.z - x * sin + z * cos], [nx * cos + nz * sin, ny, nz * cos - nx * sin], finish, edges)
+    turned[0] = this.x + point[0] * cos + point[2] * sin
+    turned[1] = point[1]
+    turned[2] = this.z - point[0] * sin + point[2] * cos
+    turnedNormal[0] = normal[0] * cos + normal[2] * sin
+    turnedNormal[1] = normal[1]
+    turnedNormal[2] = normal[2] * cos - normal[0] * sin
+    super.vertex(turned, turnedNormal, finish, edges)
     if (this.data.laid) {
       const { along, from, bay } = this.laying
-      const [east, south] = [this.x + x * cos + z * sin - from[0], this.z - x * sin + z * cos - from[1]]
-      this.slabs.push(coords?.[0] ?? east * along[0] + south * along[1], coords?.[1] ?? south * along[0] - east * along[1], bay[0], bay[1])
+      const east = turned[0] - from[0]
+      const south = turned[2] - from[1]
+      const at = this.slabs.add(4)
+      const { data } = this.slabs
+      data[at] = coords ? coords[0] : east * along[0] + south * along[1]
+      data[at + 1] = coords ? coords[1] : south * along[0] - east * along[1]
+      data[at + 2] = bay[0]
+      data[at + 3] = bay[1]
     }
-    if (this.data.uv) this.uvs.push(coords?.[0] ?? 0, coords?.[1] ?? 0)
-    if (this.data.motion) this.extra.push(...this.motion)
+    if (this.data.uv) {
+      const at = this.uvs.add(2)
+      if (coords) {
+        this.uvs.data[at] = coords[0]
+        this.uvs.data[at + 1] = coords[1]
+      }
+    }
+    if (this.data.motion) {
+      const at = this.extra.add(3) // first, for it may take a new array
+      this.extra.data.set(this.motion, at)
+    }
   }
 
   /** A triangle, counter-clockwise seen from outside. */
@@ -280,9 +306,9 @@ export class Mesher extends SurfaceMesh {
     const casting = this.data.shadowsFrom ? this.lowLast(this.data.shadowsFrom) : undefined
     const geometry = this.pack(this.data.bare, this.data.laid)
     if (casting !== undefined) geometry.userData.casting = casting
-    if (this.data.laid) geometry.setAttribute('laid', new THREE.Float32BufferAttribute(this.slabs, 4))
-    if (this.data.uv) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
-    if (this.data.motion) geometry.setAttribute('motion', new THREE.Float32BufferAttribute(this.extra, 3))
+    if (this.data.laid) geometry.setAttribute('laid', new THREE.BufferAttribute(this.slabs.cut(), 4))
+    if (this.data.uv) geometry.setAttribute('uv', new THREE.BufferAttribute(this.uvs.cut(), 2))
+    if (this.data.motion) geometry.setAttribute('motion', new THREE.BufferAttribute(this.extra.cut(), 3))
     return geometry
   }
 }

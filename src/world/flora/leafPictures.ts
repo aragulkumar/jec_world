@@ -4,7 +4,7 @@
  * colour alone), green how far it turns to yellow and brown, blue how much light shines through.
  */
 import * as THREE from 'three'
-import { drawingSheet } from '../textures'
+import { drawingSheet, drawnTexture } from '../textures'
 
 /** Pictures by name: column, row and size in cells of the atlas. */
 export const PICTURE = {
@@ -263,8 +263,8 @@ export function drawLeaves(size: number): HTMLCanvasElement {
   return c.canvas
 }
 
-export function leafTexture(size: number, anisotropy: number): THREE.CanvasTexture {
-  const texture = new THREE.CanvasTexture(drawLeaves(size))
+export function leafTexture(gl: THREE.WebGLRenderer, size: number, anisotropy: number): THREE.Texture {
+  const texture = drawnTexture(gl, () => drawLeaves(size), size)
   texture.name = 'leaves'
   texture.colorSpace = THREE.NoColorSpace
   // Values are kept weighted by the cover, so that nothing from outside a leaf mixes in along its edge.

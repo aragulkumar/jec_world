@@ -1,0 +1,1376 @@
+{
+  "gpu": "gl",
+  "measured": "every build opened by itself, one after the other; coldStart is the middle of three visits with nothing kept, builds in turn",
+  "builds": {
+    "before": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 62,
+            "triangles": 158741,
+            "cpuMs": 0.6,
+            "cpuP95": 1.5,
+            "gpuMs": 2.06,
+            "gpuP95": 2.31,
+            "frameMs": 6.8,
+            "fps": 147,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 62,
+            "triangles": 171000,
+            "cpuMs": 0.7,
+            "cpuP95": 1.3,
+            "gpuMs": 2.29,
+            "gpuP95": 2.54,
+            "frameMs": 6.7,
+            "fps": 149,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 1874,
+          "scriptMs": 1508,
+          "taskMs": 1568
+        },
+        "memoryMB": {
+          "jsHeap": 15.5,
+          "gpuBuffers": 6.2,
+          "gpuTextures": 63,
+          "gpuTargets": 0,
+          "canvas": 44.5,
+          "gpuTotal": 113.7
+        },
+        "objects": {
+          "geometries": 71,
+          "textures": 17
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 49,
+            "triangles": 67773,
+            "cpuMs": 1.4,
+            "cpuP95": 3.4,
+            "gpuMs": 0.94,
+            "gpuP95": 1.21,
+            "frameMs": 5.2,
+            "fps": 192,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 47,
+            "triangles": 64812,
+            "cpuMs": 1.4,
+            "cpuP95": 3.6,
+            "gpuMs": 0.76,
+            "gpuP95": 1.05,
+            "frameMs": 5.2,
+            "fps": 192,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 2952,
+          "scriptMs": 2619,
+          "taskMs": 2804
+        },
+        "memoryMB": {
+          "jsHeap": 15,
+          "gpuBuffers": 4.7,
+          "gpuTextures": 10.6,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 32.9
+        },
+        "objects": {
+          "geometries": 67,
+          "textures": 16
+        }
+      }
+    ],
+    "phase-1": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 62,
+            "triangles": 194521,
+            "cpuMs": 0.5,
+            "cpuP95": 1.4,
+            "gpuMs": 2.36,
+            "gpuP95": 2.63,
+            "frameMs": 7.4,
+            "fps": 135,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 63,
+            "triangles": 232424,
+            "cpuMs": 0.5,
+            "cpuP95": 1.2,
+            "gpuMs": 2.71,
+            "gpuP95": 2.89,
+            "frameMs": 7.6,
+            "fps": 132,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 2758,
+          "scriptMs": 2396,
+          "taskMs": 2459
+        },
+        "memoryMB": {
+          "jsHeap": 15.9,
+          "gpuBuffers": 8.5,
+          "gpuTextures": 73.6,
+          "gpuTargets": 0,
+          "canvas": 44.5,
+          "gpuTotal": 126.7
+        },
+        "objects": {
+          "geometries": 82,
+          "textures": 18
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 49,
+            "triangles": 68659,
+            "cpuMs": 1.5,
+            "cpuP95": 3.2,
+            "gpuMs": 1.32,
+            "gpuP95": 1.95,
+            "frameMs": 5.8,
+            "fps": 172,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 48,
+            "triangles": 73378,
+            "cpuMs": 1.6,
+            "cpuP95": 3.1,
+            "gpuMs": 1.7,
+            "gpuP95": 2.18,
+            "frameMs": 6.4,
+            "fps": 156,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 3847,
+          "scriptMs": 3531,
+          "taskMs": 3715
+        },
+        "memoryMB": {
+          "jsHeap": 15.3,
+          "gpuBuffers": 5.1,
+          "gpuTextures": 13.3,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 36
+        },
+        "objects": {
+          "geometries": 71,
+          "textures": 17
+        }
+      }
+    ],
+    "phase-2": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 65,
+            "triangles": 194531,
+            "cpuMs": 0.6,
+            "cpuP95": 1.9,
+            "gpuMs": 6.05,
+            "gpuP95": 6.88,
+            "frameMs": 10.9,
+            "fps": 92,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 75,
+            "triangles": 244511,
+            "cpuMs": 0.7,
+            "cpuP95": 1.9,
+            "gpuMs": 6.36,
+            "gpuP95": 6.8,
+            "frameMs": 11.6,
+            "fps": 86,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 3649,
+          "scriptMs": 3288,
+          "taskMs": 3343
+        },
+        "memoryMB": {
+          "jsHeap": 16.6,
+          "gpuBuffers": 8.5,
+          "gpuTextures": 83.6,
+          "gpuTargets": 39.6,
+          "canvas": 9.9,
+          "gpuTotal": 141.5
+        },
+        "objects": {
+          "geometries": 85,
+          "textures": 32
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 50,
+            "triangles": 68667,
+            "cpuMs": 1.7,
+            "cpuP95": 3.5,
+            "gpuMs": 1.99,
+            "gpuP95": 2.63,
+            "frameMs": 6.9,
+            "fps": 145,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 49,
+            "triangles": 73386,
+            "cpuMs": 2.2,
+            "cpuP95": 5.3,
+            "gpuMs": 1.46,
+            "gpuP95": 3.49,
+            "frameMs": 7.9,
+            "fps": 127,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 4921,
+          "scriptMs": 4611,
+          "taskMs": 4792
+        },
+        "memoryMB": {
+          "jsHeap": 16,
+          "gpuBuffers": 5.1,
+          "gpuTextures": 20.4,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 43.2
+        },
+        "objects": {
+          "geometries": 73,
+          "textures": 28
+        }
+      }
+    ],
+    "phase-3": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 62,
+            "triangles": 125229,
+            "cpuMs": 0.5,
+            "cpuP95": 1.5,
+            "gpuMs": 6.89,
+            "gpuP95": 7.79,
+            "frameMs": 11.9,
+            "fps": 84,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 68,
+            "triangles": 250958,
+            "cpuMs": 0.9,
+            "cpuP95": 2.4,
+            "gpuMs": 7.23,
+            "gpuP95": 8.14,
+            "frameMs": 11.7,
+            "fps": 85,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 1658,
+          "scriptMs": 1297,
+          "taskMs": 1351
+        },
+        "memoryMB": {
+          "jsHeap": 18,
+          "gpuBuffers": 8.5,
+          "gpuTextures": 98.1,
+          "gpuTargets": 39.6,
+          "canvas": 9.9,
+          "gpuTotal": 156
+        },
+        "objects": {
+          "geometries": 94,
+          "textures": 35
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 48,
+            "triangles": 72137,
+            "cpuMs": 1.8,
+            "cpuP95": 3.4,
+            "gpuMs": 2.51,
+            "gpuP95": 3.8,
+            "frameMs": 8,
+            "fps": 125,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 41,
+            "triangles": 77335,
+            "cpuMs": 2.8,
+            "cpuP95": 4.7,
+            "gpuMs": 2.37,
+            "gpuP95": 2.57,
+            "frameMs": 8,
+            "fps": 125,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 3539,
+          "scriptMs": 3239,
+          "taskMs": 3421
+        },
+        "memoryMB": {
+          "jsHeap": 17.5,
+          "gpuBuffers": 5.2,
+          "gpuTextures": 28.4,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 51.2
+        },
+        "objects": {
+          "geometries": 82,
+          "textures": 30
+        }
+      }
+    ],
+    "phase-4": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 63,
+            "triangles": 124855,
+            "cpuMs": 0.7,
+            "cpuP95": 1.8,
+            "gpuMs": 6.88,
+            "gpuP95": 7.6,
+            "frameMs": 11.9,
+            "fps": 84,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 67,
+            "triangles": 266181,
+            "cpuMs": 1.4,
+            "cpuP95": 3,
+            "gpuMs": 7.3,
+            "gpuP95": 8.12,
+            "frameMs": 12.6,
+            "fps": 79,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 4335,
+          "scriptMs": 3984,
+          "taskMs": 4039
+        },
+        "memoryMB": {
+          "jsHeap": 19.5,
+          "gpuBuffers": 9.7,
+          "gpuTextures": 98.2,
+          "gpuTargets": 39.6,
+          "canvas": 9.9,
+          "gpuTotal": 157.3
+        },
+        "objects": {
+          "geometries": 94,
+          "textures": 38
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 49,
+            "triangles": 72073,
+            "cpuMs": 2.4,
+            "cpuP95": 3.9,
+            "gpuMs": 2.3,
+            "gpuP95": 3.33,
+            "frameMs": 7.5,
+            "fps": 133,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 41,
+            "triangles": 78671,
+            "cpuMs": 3.3,
+            "cpuP95": 6,
+            "gpuMs": 2.19,
+            "gpuP95": 4.23,
+            "frameMs": 10.2,
+            "fps": 98,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 6021,
+          "scriptMs": 5734,
+          "taskMs": 5915
+        },
+        "memoryMB": {
+          "jsHeap": 18.9,
+          "gpuBuffers": 6.5,
+          "gpuTextures": 28.5,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 52.6
+        },
+        "objects": {
+          "geometries": 82,
+          "textures": 33
+        }
+      }
+    ],
+    "phase-5": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 63,
+            "triangles": 129467,
+            "cpuMs": 0.7,
+            "cpuP95": 2,
+            "gpuMs": 7.02,
+            "gpuP95": 8.06,
+            "frameMs": 12.1,
+            "fps": 83,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 60,
+            "triangles": 263929,
+            "cpuMs": 1.4,
+            "cpuP95": 2.9,
+            "gpuMs": 7.44,
+            "gpuP95": 8.26,
+            "frameMs": 12,
+            "fps": 83,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 4408,
+          "scriptMs": 4051,
+          "taskMs": 4109
+        },
+        "memoryMB": {
+          "jsHeap": 21.9,
+          "gpuBuffers": 9.9,
+          "gpuTextures": 98.5,
+          "gpuTargets": 39.6,
+          "canvas": 9.9,
+          "gpuTotal": 157.9
+        },
+        "objects": {
+          "geometries": 91,
+          "textures": 42
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 49,
+            "triangles": 72865,
+            "cpuMs": 2.6,
+            "cpuP95": 4,
+            "gpuMs": 2.61,
+            "gpuP95": 2.76,
+            "frameMs": 8.1,
+            "fps": 123,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 41,
+            "triangles": 78671,
+            "cpuMs": 3.6,
+            "cpuP95": 6.3,
+            "gpuMs": 2.24,
+            "gpuP95": 3.43,
+            "frameMs": 10,
+            "fps": 100,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 7019,
+          "scriptMs": 6730,
+          "taskMs": 6903
+        },
+        "memoryMB": {
+          "jsHeap": 21.3,
+          "gpuBuffers": 6.8,
+          "gpuTextures": 28.8,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 53.3
+        },
+        "objects": {
+          "geometries": 82,
+          "textures": 37
+        }
+      }
+    ],
+    "phase-6": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 50,
+            "triangles": 136937,
+            "cpuMs": 0.6,
+            "cpuP95": 1.7,
+            "gpuMs": 7.92,
+            "gpuP95": 9.01,
+            "frameMs": 12.8,
+            "fps": 78,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 51,
+            "triangles": 271554,
+            "cpuMs": 1.3,
+            "cpuP95": 2.7,
+            "gpuMs": 7.06,
+            "gpuP95": 7.84,
+            "frameMs": 12.5,
+            "fps": 80,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 4016,
+          "scriptMs": 3664,
+          "taskMs": 3722
+        },
+        "memoryMB": {
+          "jsHeap": 22.2,
+          "gpuBuffers": 10.5,
+          "gpuTextures": 94,
+          "gpuTargets": 39.6,
+          "canvas": 9.9,
+          "gpuTotal": 153.9
+        },
+        "objects": {
+          "geometries": 79,
+          "textures": 41
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 40,
+            "triangles": 78114,
+            "cpuMs": 2.6,
+            "cpuP95": 3.7,
+            "gpuMs": 2.22,
+            "gpuP95": 2.56,
+            "frameMs": 7.2,
+            "fps": 139,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 33,
+            "triangles": 83920,
+            "cpuMs": 3.4,
+            "cpuP95": 6,
+            "gpuMs": 1.69,
+            "gpuP95": 2.54,
+            "frameMs": 8.3,
+            "fps": 120,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 6629,
+          "scriptMs": 6344,
+          "taskMs": 6517
+        },
+        "memoryMB": {
+          "jsHeap": 21.6,
+          "gpuBuffers": 7.3,
+          "gpuTextures": 28,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 52.9
+        },
+        "objects": {
+          "geometries": 70,
+          "textures": 36
+        }
+      }
+    ],
+    "phase-7": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 50,
+            "triangles": 136937,
+            "cpuMs": 0.6,
+            "cpuP95": 2,
+            "gpuMs": 8.09,
+            "gpuP95": 9.26,
+            "frameMs": 13.4,
+            "fps": 75,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 51,
+            "triangles": 271554,
+            "cpuMs": 1.3,
+            "cpuP95": 2.8,
+            "gpuMs": 7.27,
+            "gpuP95": 8.19,
+            "frameMs": 13,
+            "fps": 77,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 360,
+        "start": {
+          "firstPictureMs": 4393,
+          "scriptMs": 5426,
+          "taskMs": 5515
+        },
+        "memoryMB": {
+          "jsHeap": 22.5,
+          "gpuBuffers": 10.5,
+          "gpuTextures": 107.7,
+          "gpuTargets": 39.6,
+          "canvas": 9.9,
+          "gpuTotal": 167.6
+        },
+        "objects": {
+          "geometries": 80,
+          "textures": 46
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 40,
+            "triangles": 78114,
+            "cpuMs": 2.3,
+            "cpuP95": 3.7,
+            "gpuMs": 2.28,
+            "gpuP95": 2.87,
+            "frameMs": 7.3,
+            "fps": 137,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 33,
+            "triangles": 83920,
+            "cpuMs": 3.1,
+            "cpuP95": 6,
+            "gpuMs": 1.86,
+            "gpuP95": 2.15,
+            "frameMs": 8.3,
+            "fps": 120,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 6788,
+          "scriptMs": 7500,
+          "taskMs": 7936
+        },
+        "memoryMB": {
+          "jsHeap": 21.9,
+          "gpuBuffers": 7.3,
+          "gpuTextures": 31.4,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 56.3
+        },
+        "objects": {
+          "geometries": 71,
+          "textures": 40
+        }
+      }
+    ],
+    "phase-8": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 48,
+            "triangles": 138939,
+            "cpuMs": 0.5,
+            "cpuP95": 2.1,
+            "gpuMs": 7.68,
+            "gpuP95": 8.91,
+            "frameMs": 12.5,
+            "fps": 80,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 49,
+            "triangles": 273772,
+            "cpuMs": 1.3,
+            "cpuP95": 3,
+            "gpuMs": 5.82,
+            "gpuP95": 6.62,
+            "frameMs": 11.5,
+            "fps": 87,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 348,
+        "start": {
+          "firstPictureMs": 2668,
+          "scriptMs": 2632,
+          "taskMs": 3287
+        },
+        "memoryMB": {
+          "jsHeap": 22.8,
+          "gpuBuffers": 10.6,
+          "gpuTextures": 107.7,
+          "gpuTargets": 39.6,
+          "canvas": 9.9,
+          "gpuTotal": 167.7
+        },
+        "objects": {
+          "geometries": 88,
+          "textures": 63
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 38,
+            "triangles": 79900,
+            "cpuMs": 1.8,
+            "cpuP95": 3,
+            "gpuMs": 2.12,
+            "gpuP95": 3.27,
+            "frameMs": 7.3,
+            "fps": 137,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 31,
+            "triangles": 85922,
+            "cpuMs": 2.8,
+            "cpuP95": 5.8,
+            "gpuMs": 1.26,
+            "gpuP95": 1.96,
+            "frameMs": 7.4,
+            "fps": 135,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 3748,
+          "scriptMs": 4255,
+          "taskMs": 4813
+        },
+        "memoryMB": {
+          "jsHeap": 22.1,
+          "gpuBuffers": 7.4,
+          "gpuTextures": 31.4,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 56.4
+        },
+        "objects": {
+          "geometries": 79,
+          "textures": 57
+        }
+      }
+    ],
+    "phase-9": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 57,
+            "triangles": 205813,
+            "cpuMs": 0.5,
+            "cpuP95": 1.6,
+            "gpuMs": 8.81,
+            "gpuP95": 9.86,
+            "frameMs": 14.2,
+            "fps": 70,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 53,
+            "triangles": 311514,
+            "cpuMs": 1.2,
+            "cpuP95": 2.8,
+            "gpuMs": 6.07,
+            "gpuP95": 7.05,
+            "frameMs": 11.6,
+            "fps": 86,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 413,
+        "start": {
+          "firstPictureMs": 2904,
+          "scriptMs": 2520,
+          "taskMs": 3173
+        },
+        "memoryMB": {
+          "jsHeap": 24.2,
+          "gpuBuffers": 11.6,
+          "gpuTextures": 113,
+          "gpuTargets": 39.6,
+          "canvas": 9.9,
+          "gpuTotal": 174
+        },
+        "objects": {
+          "geometries": 93,
+          "textures": 65
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 44,
+            "triangles": 87809,
+            "cpuMs": 2,
+            "cpuP95": 3.3,
+            "gpuMs": 2.18,
+            "gpuP95": 2.46,
+            "frameMs": 6.9,
+            "fps": 145,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 31,
+            "triangles": 84491,
+            "cpuMs": 2.9,
+            "cpuP95": 6.1,
+            "gpuMs": 1.62,
+            "gpuP95": 1.91,
+            "frameMs": 7.8,
+            "fps": 128,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 4018,
+          "scriptMs": 4484,
+          "taskMs": 5077
+        },
+        "memoryMB": {
+          "jsHeap": 23.2,
+          "gpuBuffers": 7.6,
+          "gpuTextures": 32.7,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 58
+        },
+        "objects": {
+          "geometries": 84,
+          "textures": 59
+        }
+      }
+    ],
+    "phase-10": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 58,
+            "triangles": 210565,
+            "cpuMs": 0.5,
+            "cpuP95": 1.8,
+            "gpuMs": 8.68,
+            "gpuP95": 9.62,
+            "frameMs": 13.9,
+            "fps": 72,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 54,
+            "triangles": 316368,
+            "cpuMs": 1.2,
+            "cpuP95": 3,
+            "gpuMs": 6.18,
+            "gpuP95": 7.13,
+            "frameMs": 11.5,
+            "fps": 87,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 420,
+        "start": {
+          "firstPictureMs": 1582,
+          "scriptMs": 2487,
+          "taskMs": 2572
+        },
+        "memoryMB": {
+          "jsHeap": 24.4,
+          "gpuBuffers": 11.6,
+          "gpuTextures": 113,
+          "gpuTargets": 39.6,
+          "canvas": 9.9,
+          "gpuTotal": 174
+        },
+        "objects": {
+          "geometries": 94,
+          "textures": 65
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 45,
+            "triangles": 89911,
+            "cpuMs": 2.2,
+            "cpuP95": 3.4,
+            "gpuMs": 2.17,
+            "gpuP95": 3.45,
+            "frameMs": 6.7,
+            "fps": 149,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 32,
+            "triangles": 86593,
+            "cpuMs": 3.1,
+            "cpuP95": 5.9,
+            "gpuMs": 1.28,
+            "gpuP95": 2.01,
+            "frameMs": 7.6,
+            "fps": 132,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 3672,
+          "scriptMs": 4344,
+          "taskMs": 4747
+        },
+        "memoryMB": {
+          "jsHeap": 23.3,
+          "gpuBuffers": 7.7,
+          "gpuTextures": 32.7,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 58
+        },
+        "objects": {
+          "geometries": 85,
+          "textures": 59
+        }
+      }
+    ],
+    "phase-11": [
+      {
+        "profile": "desktop",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 58,
+            "triangles": 210565,
+            "cpuMs": 0.4,
+            "cpuP95": 1.6,
+            "gpuMs": 8.56,
+            "gpuP95": 10.03,
+            "frameMs": 13.7,
+            "fps": 73,
+            "dpr": 1
+          },
+          {
+            "view": "street",
+            "calls": 54,
+            "triangles": 316368,
+            "cpuMs": 1.1,
+            "cpuP95": 2.6,
+            "gpuMs": 5.98,
+            "gpuP95": 6.88,
+            "frameMs": 10.5,
+            "fps": 95,
+            "dpr": 1
+          }
+        ],
+        "idleDrawsPerSecond": 420,
+        "start": {
+          "firstPictureMs": 3269,
+          "scriptMs": 2168,
+          "taskMs": 3476
+        },
+        "memoryMB": {
+          "jsHeap": 24.4,
+          "gpuBuffers": 11.2,
+          "gpuTextures": 104,
+          "gpuTargets": 39.6,
+          "canvas": 9.9,
+          "gpuTotal": 164.6
+        },
+        "objects": {
+          "geometries": 80,
+          "textures": 65
+        }
+      },
+      {
+        "profile": "phone",
+        "views": [
+          {
+            "view": "aerial",
+            "calls": 45,
+            "triangles": 89911,
+            "cpuMs": 1.3,
+            "cpuP95": 2.9,
+            "gpuMs": 2.16,
+            "gpuP95": 3.24,
+            "frameMs": 6.4,
+            "fps": 156,
+            "dpr": 1.25
+          },
+          {
+            "view": "street",
+            "calls": 32,
+            "triangles": 86593,
+            "cpuMs": 2.7,
+            "cpuP95": 4.5,
+            "gpuMs": 1.28,
+            "gpuP95": 1.51,
+            "frameMs": 6.7,
+            "fps": 149,
+            "dpr": 1.25
+          }
+        ],
+        "idleDrawsPerSecond": 0,
+        "start": {
+          "firstPictureMs": 3186,
+          "scriptMs": 3372,
+          "taskMs": 4241
+        },
+        "memoryMB": {
+          "jsHeap": 23.3,
+          "gpuBuffers": 7.3,
+          "gpuTextures": 30.7,
+          "gpuTargets": 0,
+          "canvas": 17.6,
+          "gpuTotal": 55.7
+        },
+        "objects": {
+          "geometries": 71,
+          "textures": 59
+        }
+      }
+    ]
+  },
+  "coldStart": {
+    "before": {
+      "desktop": {
+        "interfaceMs": 103,
+        "firstPictureMs": 2442,
+        "completeMs": 2507,
+        "scriptMs": 2089
+      },
+      "phone": {
+        "interfaceMs": 248,
+        "firstPictureMs": 3318,
+        "completeMs": 3385,
+        "scriptMs": 2982
+      },
+      "kilobytes": {
+        "plain": 1605,
+        "gzip": 493
+      }
+    },
+    "phase-1": {
+      "desktop": {
+        "interfaceMs": 94,
+        "firstPictureMs": 2817,
+        "completeMs": 2871,
+        "scriptMs": 2470
+      },
+      "phone": {
+        "interfaceMs": 253,
+        "firstPictureMs": 3951,
+        "completeMs": 4026,
+        "scriptMs": 3619
+      },
+      "kilobytes": {
+        "plain": 1628,
+        "gzip": 502
+      }
+    },
+    "phase-2": {
+      "desktop": {
+        "interfaceMs": 88,
+        "firstPictureMs": 4671,
+        "completeMs": 4767,
+        "scriptMs": 4363
+      },
+      "phone": {
+        "interfaceMs": 255,
+        "firstPictureMs": 5704,
+        "completeMs": 5805,
+        "scriptMs": 5389
+      },
+      "kilobytes": {
+        "plain": 1664,
+        "gzip": 515
+      }
+    },
+    "phase-3": {
+      "desktop": {
+        "interfaceMs": 90,
+        "firstPictureMs": 4532,
+        "completeMs": 4633,
+        "scriptMs": 4231
+      },
+      "phone": {
+        "interfaceMs": 253,
+        "firstPictureMs": 5993,
+        "completeMs": 6098,
+        "scriptMs": 5708
+      },
+      "kilobytes": {
+        "plain": 1705,
+        "gzip": 531
+      }
+    },
+    "phase-4": {
+      "desktop": {
+        "interfaceMs": 103,
+        "firstPictureMs": 4700,
+        "completeMs": 4803,
+        "scriptMs": 4382
+      },
+      "phone": {
+        "interfaceMs": 256,
+        "firstPictureMs": 6259,
+        "completeMs": 6357,
+        "scriptMs": 5974
+      },
+      "kilobytes": {
+        "plain": 1753,
+        "gzip": 550
+      }
+    },
+    "phase-5": {
+      "desktop": {
+        "interfaceMs": 92,
+        "firstPictureMs": 5355,
+        "completeMs": 5454,
+        "scriptMs": 5075
+      },
+      "phone": {
+        "interfaceMs": 283,
+        "firstPictureMs": 8063,
+        "completeMs": 8172,
+        "scriptMs": 7765
+      },
+      "kilobytes": {
+        "plain": 1804,
+        "gzip": 569
+      }
+    },
+    "phase-6": {
+      "desktop": {
+        "interfaceMs": 110,
+        "firstPictureMs": 4092,
+        "completeMs": 4198,
+        "scriptMs": 3797
+      },
+      "phone": {
+        "interfaceMs": 255,
+        "firstPictureMs": 6771,
+        "completeMs": 6879,
+        "scriptMs": 6498
+      },
+      "kilobytes": {
+        "plain": 1829,
+        "gzip": 579
+      }
+    },
+    "phase-7": {
+      "desktop": {
+        "interfaceMs": 114,
+        "firstPictureMs": 4378,
+        "completeMs": 6046,
+        "scriptMs": 5480
+      },
+      "phone": {
+        "interfaceMs": 257,
+        "firstPictureMs": 6829,
+        "completeMs": 8500,
+        "scriptMs": 7796
+      },
+      "kilobytes": {
+        "plain": 1853,
+        "gzip": 587
+      }
+    },
+    "phase-8": {
+      "desktop": {
+        "interfaceMs": 81,
+        "firstPictureMs": 2806,
+        "completeMs": 5082,
+        "scriptMs": 3170
+      },
+      "phone": {
+        "interfaceMs": 206,
+        "firstPictureMs": 3686,
+        "completeMs": 5836,
+        "scriptMs": 4828
+      },
+      "kilobytes": {
+        "plain": 1851,
+        "gzip": 586
+      }
+    },
+    "phase-9": {
+      "desktop": {
+        "interfaceMs": 77,
+        "firstPictureMs": 2988,
+        "completeMs": 5236,
+        "scriptMs": 3157
+      },
+      "phone": {
+        "interfaceMs": 206,
+        "firstPictureMs": 3986,
+        "completeMs": 6132,
+        "scriptMs": 5167
+      },
+      "kilobytes": {
+        "plain": 1893,
+        "gzip": 602
+      }
+    },
+    "phase-10": {
+      "desktop": {
+        "interfaceMs": 110,
+        "firstPictureMs": 3247,
+        "completeMs": 5514,
+        "scriptMs": 3302
+      },
+      "phone": {
+        "interfaceMs": 217,
+        "firstPictureMs": 4060,
+        "completeMs": 6237,
+        "scriptMs": 5108
+      },
+      "kilobytes": {
+        "plain": 1908,
+        "gzip": 608
+      }
+    },
+    "phase-11": {
+      "desktop": {
+        "interfaceMs": 117,
+        "firstPictureMs": 3176,
+        "completeMs": 5407,
+        "scriptMs": 3022
+      },
+      "phone": {
+        "interfaceMs": 206,
+        "firstPictureMs": 3175,
+        "completeMs": 5284,
+        "scriptMs": 4067
+      },
+      "kilobytes": {
+        "plain": 1910,
+        "gzip": 609
+      }
+    }
+  }
+}

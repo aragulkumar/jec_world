@@ -8,6 +8,7 @@ import type { BuildingView, Vec2 } from '../data/campus'
 import { ORBIT_LIMITS, type Pose } from '../sim/flight'
 import { runtimeState } from './debug'
 import { measureFraming } from './framing'
+import { wantsCalm } from './motion/calm'
 import { useFlight } from './motion/useFlight'
 
 const FOV_DEGREES = 38
@@ -273,7 +274,7 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     )
 
     clearOrbitMomentum(controls)
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = wantsCalm()
     shift.current.goalX = framing.shiftX
     shift.current.goalY = framing.shiftY
     if (reduced) {
@@ -304,7 +305,7 @@ export function CameraRig({ boundary, extent, resetToken, buildings, focus, sele
     const goalY = walkingRef.current ? 0 : offset.goalY
     const now = performance.now()
     if (goalX !== offset.toX || goalY !== offset.toY) {
-      const instant = walkingRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const instant = walkingRef.current || wantsCalm()
       Object.assign(offset, { fromX: offset.x, fromY: offset.y, toX: goalX, toY: goalY, start: instant ? -Infinity : now })
     }
     const progress = THREE.MathUtils.clamp((now - offset.start) / SHIFT_MS, 0, 1)

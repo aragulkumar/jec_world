@@ -34,14 +34,21 @@ export function createGate(leaves: readonly GateLeaf[]): Gate {
   /** seconds for which a leaf is still held open */
   const held = leaves.map(() => 0)
 
+  const distance = (leaf: number, x: number, z: number) => {
+    const dx = x - leaves[leaf].opening[0]
+    const dz = z - leaves[leaf].opening[1]
+    return Math.sqrt(dx * dx + dz * dz)
+  }
   const call = ({ x, z, driving }: Comer) => {
-    const away = leaves.map(({ opening }) => Math.hypot(x - opening[0], z - opening[1]))
-    // Only the opening they are nearest to: the lanes in and out run side by side.
-    const nearest = Math.min(...away)
     const reach = driving ? SEEN_M.driving : SEEN_M.walking
-    away.forEach((distance, leaf) => {
-      if (distance < nearest + 0.01 && distance < reach + (held[leaf] > 0 ? LINGER.m : 0)) held[leaf] = LINGER.s
-    })
+    let nearest = Infinity
+    for (let leaf = 0; leaf < leaves.length; leaf += 1) nearest = Math.min(nearest, distance(leaf, x, z))
+    if (nearest >= reach + LINGER.m) return
+    // Only the opening they are nearest to: the lanes in and out run side by side.
+    for (let leaf = 0; leaf < leaves.length; leaf += 1) {
+      const away = distance(leaf, x, z)
+      if (away < nearest + 0.01 && away < reach + (held[leaf] > 0 ? LINGER.m : 0)) held[leaf] = LINGER.s
+    }
   }
 
   const swing = (leaf: number, dt: number) => {

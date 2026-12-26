@@ -4,6 +4,7 @@
  */
 import type { CampusData, Vec2 } from '../../data/campus'
 import { clearings, landmarks } from '../../data/landmarks'
+import { inRing, ringDistance } from '../../data/plane'
 import { carriageways } from './avenue'
 import { forecourtPieces } from './layout'
 
@@ -19,27 +20,6 @@ const SANDY = new Set(['way/1067904853', 'way/1067904857', 'way/1067904858', 'wa
 /** Where this mapped road passes between the two halves of the plaza it is a paved walk. */
 const PLAZA_CROSSING = 'way/1067904856'
 
-const inside = ([x, z]: Vec2, ring: Vec2[]) => {
-  let found = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [ax, az] = ring[i]
-    const [bx, bz] = ring[j]
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) found = !found
-  }
-  return found
-}
-
-/** Metres from a point to the outline of a ring. */
-export const ringDistance = ([x, z]: Vec2, ring: Vec2[]) =>
-  Math.min(
-    ...ring.map(([ax, az], i) => {
-      const [bx, bz] = ring[(i + 1) % ring.length]
-      const [dx, dz] = [bx - ax, bz - az]
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
-      return Math.hypot(x - ax - dx * t, z - az - dz * t)
-    }),
-  )
-
 /** Cricket grounds replace the lawns mapped there, and the paths listed as replaced. */
 const CRICKET = landmarks.surfaces.filter((surface) => surface.kind === 'cricket').map((surface) => surface.polygon)
 const REPLACED_PATHS = new Set((landmarks as unknown as { life?: { replacedFootways?: string[] } }).life?.replacedFootways)
@@ -49,14 +29,14 @@ export const PAVED = carriageways()
 /** A mapped lawn or other area that a cricket ground covers. */
 export const isUnderCricket = (ring: Vec2[]) => {
   const centre: Vec2 = [ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length]
-  return CRICKET.some((ground) => inside(centre, ground))
+  return CRICKET.some((ground) => inRing(centre[0], centre[1], ground))
 }
 
 /** The mapped roads and paths, each as what it really is; also what the maps show. */
 export function roadStretches(campus: CampusData): RoadStretch[] {
   const halves = campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))
   const betweenHalves = (a: Vec2, b: Vec2) =>
-    halves.length > 1 && halves.every((ring) => ringDistance([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ring) < 10)
+    halves.length > 1 && halves.every((ring) => ringDistance((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ring) < 10)
 
   return campus.roads.flatMap((road): RoadStretch[] => {
     if (REPLACED_PATHS.has(road.id)) return []
@@ -101,7 +81,7 @@ export function grown(ring: Vec2[], by: number): Vec2[] {
 export function plazaApron(campus: CampusData): Vec2[][] {
   const parks = campus.areas.filter((area) => area.kind === 'park').flatMap((area) => area.polygons.map((polygon) => polygon[0]))
   // Out to the middle of the roads beside it, which run a little off its edges.
-  return clearings.filter((clearing) => parks.some((park) => inside(park[0], clearing))).map((clearing) => grown(clearing, 1))
+  return clearings.filter((clearing) => parks.some((park) => inRing(park[0][0], park[0][1], clearing))).map((clearing) => grown(clearing, 1))
 }
 
 /** The part of a ring inside a convex window (Sutherland-Hodgman). */

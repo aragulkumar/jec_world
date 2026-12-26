@@ -6,6 +6,7 @@
 import type { CampusData, Structure, Vec2 } from '../../data/campus'
 import { landmarks } from '../../data/landmarks'
 import { life } from '../../data/life'
+import { inRing } from '../../data/plane'
 import { VEHICLE_SPECS } from '../../sim/vehicle'
 import { AREA_LAYER_Y, COLORS, ROAD_LAYER_Y, ROAD_WIDTH_M, TRACK_LINE_LAYER_Y, TRACK_LINE_WIDTH_M } from '../config'
 import { avenueDrain, avenueMouth } from '../landmarks/avenue'
@@ -13,7 +14,7 @@ import { forecourt, isUnderCricket, PAVED, plazaApron, roadStretches, walkPaving
 import { surfaceLevel } from '../landmarks/sports'
 import type { Finish } from '../materials/kinds'
 import { FORECOURT_SLAB_M, forecourtRows } from './forecourt'
-import { openEdges, pointInRing, type Edge, type Piece } from './outline'
+import { openEdges, type Edge, type Piece } from './outline'
 import { roadPieces, type RoadLine } from './roads'
 
 /** How slabs lie on a piece: the way their rows run, a corner where four meet, and their length and width in metres. */
@@ -128,7 +129,7 @@ function lay(campus: CampusData, buildings: Structure[]): Ground {
   const lines = stretches.flatMap(({ surface, points }): RoadLine[] => (surface === 'concrete' || surface === 'sand' ? [{ surface, points }] : []))
   // Where the avenue and the space before the gate are paved, the roads mapped there are not seen.
   const covered = [...PAVED, ...mouth, ...gravel, ...concrete]
-  const roads = roadPieces(lines, ROAD_WIDTH_M.service).filter(({ ring }) => !covered.some((wide) => ring.every(([x, z]) => pointInRing(x, z, wide))))
+  const roads = roadPieces(lines, ROAD_WIDTH_M.service).filter(({ ring }) => !covered.some((wide) => ring.every(([x, z]) => inRing(x, z, wide))))
   const paths = roadPieces(stretches.filter(({ surface }) => surface === 'footway').map(({ points }) => ({ surface: 'concrete', points })), ROAD_WIDTH_M.footway)
   const plaza: Slabs = { along: facing(headingOf('plaza-letters')), from: [66, 27], bay: [PAVING_M, PAVING_M] }
   const cast: Slabs = { ...plaza, bay: [BAY_M, BAY_M] }

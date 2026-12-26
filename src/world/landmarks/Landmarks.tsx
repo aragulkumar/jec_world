@@ -3,6 +3,7 @@
  * merged into a few vertex-coloured meshes so that phones pay very few draw calls for it.
  */
 import { useMemo } from 'react'
+import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import type { CampusData } from '../../data/campus'
@@ -42,14 +43,15 @@ export const netMaterial = (alphaMap: THREE.Texture) =>
 const MOVES = { moves: true }
 
 export function Landmarks({ campus, quality }: { campus: CampusData; quality: Quality }) {
+  const gl = useThree((state) => state.gl)
   const detail = quality === 'high'
   const geometry = useDisposable(useMemo(() => buildLandmarks(campus, detail), [campus, detail]))
   const [mesh] = useDisposable(useMemo(() => [netTexture()], []))
   const boards = useDisposable(
     useMemo(() => {
-      const print = boardPrint(detail)
+      const print = boardPrint(gl, detail)
       return { print, faces: boardFaces(), paper: signMaterial(print, 0) }
-    }, [detail]),
+    }, [gl, detail]),
   )
   const materials = useDisposable(
     useMemo(

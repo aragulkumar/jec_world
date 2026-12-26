@@ -7,7 +7,7 @@ Started 2026-12-26 on the owner's directive to make JEC World as close to a real
 A build that compiles proves nothing about realism, so every phase is judged on pictures and numbers from the same places.
 
 - **Pictures:** `pnpm qa:audit` captures ten fixed viewpoints (`scripts/qa/views.mjs`) from the production build. The state before the programme is kept in [`reports/visual-qa/realism/before`](../reports/visual-qa/realism/before).
-- **Before and after:** `pnpm qa:compare --set <part> --before <older build>` puts two builds side by side from the same camera, light, size and quality (`scripts/qa/compare-views.mjs`) and measures how far they differ. With `--max-change` it fails when a picture changes that should not.
+- **Before and after:** `pnpm qa:compare --set <part> --before <older build>` puts two builds side by side from the same camera, light, size and quality (`scripts/qa/compare-views.mjs`) and measures how far they differ. With `--max-change` it fails when a picture changes that should not. All pairs, by part of the world: [`reports/visual-qa/realism`](../reports/visual-qa/realism/README.md).
 - **Numbers:** `pnpm qa:bench` measures processor time, GPU time, draw calls, triangles and memory at six viewpoints, for a desktop and for a phone profile (390 × 844 touch screen at 2×, processor slowed four times). The state before is [`reports/performance/realism-before.json`](../reports/performance/realism-before.json).
 - **Reference:** the owner's private photos and campus video. They are looked at, never copied into textures or published.
 
@@ -494,3 +494,92 @@ Cost, measured in turn with phase 9 on an Intel Iris Xe:
 
 - The outer land has no terrain, and the traffic outside neither overtakes nor turns off.
 - From the ground a phone shows no houses beyond the map.
+
+## Phase 11: optimisation
+
+The question was whether 10 to 50 % of the memory can be saved, looked for with flame graphs and the kernel's own counters. Nothing may look different.
+
+**What was found and changed.** Each effect was measured on its own, on an Intel Iris Xe:
+
+| Found | Change | Effect |
+| --- | --- | --- |
+| The driver keeps text and code of every compiled shader while it is attached | Shaders are detached once their program is linked | Graphics process 182 → 141 MB |
+| Shadow maps had a colour plane, the canvas depth and samples, the page a gradient behind it: nobody saw any of them | Gone | −22 MB, −37 MB on a sharp display |
+| Canvases that had painted a texture, and the shapes of far plants behind their pictures, stayed | Given back after use, made again if the graphics context is lost | −17 MB |
+| Four samples to a pixel on displays with two pixels to a point | Two there; [enlarged pair](../reports/visual-qa/realism/compare/11-optimisation) | −52 MB on a sharp display |
+| In the opening the shaders of the buildings were compiled before the first picture of the plan, and boards, gate leaves and the main road stood in the plan | The plan's own shaders first, nothing else until it is on the screen | First picture 3.0 → 1.8 s, phone profile 4.6 → 2.8 s |
+| Shape builders made a small list for every corner; each lamp was tested against every cell; corners of vehicles were joined by text | Rows of numbers (`stack.ts`), only the cells a lamp reaches, numbers as keys; nine copies of point-in-outline became one (`data/plane.ts`) | Scripts at the start 1,130 → 740 ms |
+| Traffic, people, light and preference queries made new lists and objects in every picture | None on the way | New objects for each picture 998 → 342 KB on the street, 799 → 262 KB walking |
+
+**Memory**, the page, the browser's graphics process and the graphics card together, middle of three runs (`pnpm qa:memory`, [`realism-phase-11-memory.json`](../reports/performance/realism-phase-11-memory.json)):
+
+| Held together | Before the programme | Phase 10 | Phase 11 | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Intel Iris Xe, desktop | 518 MB | 614 MB | 529 MB | −14 % |
+| Intel Iris Xe, desktop at 2x | 678 MB | 843 MB | 685 MB | −19 % |
+| Intel Iris Xe, phone profile | 377 MB | 404 MB | 354 MB | −12 % |
+| RTX 4060 Laptop, desktop | 414 MB | 469 MB | 435 MB | −7 % |
+| RTX 4060 Laptop, desktop at 2x | 534 MB | 613 MB | 516 MB | −16 % |
+| RTX 4060 Laptop, phone profile | 270 MB | 296 MB | 285 MB | −4 % |
+
+**Time**, both builds in turn:
+
+| Profile | View | Frame ms | FPS | CPU ms | GPU ms | Draw calls | Triangles |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop | Aerial | 13.8 → 12.9 | 72 → 78 | 0.5 → 0.4 | 8.6 → 8.5 | 58 | 210,565 |
+| Desktop | Campus | 12.5 → 12.9 | 80 → 78 | 1.0 → 0.9 | 7.8 → 7.7 | 50 | 208,422 |
+| Desktop | Street | 11.9 → 11.0 | 84 → 91 | 1.3 → 1.1 | 6.1 → 6.0 | 54 | 317,047 → 316,684 |
+| Desktop | Avenue | 13.6 → 13.2 | 74 → 76 | 0.7 → 0.5 | 8.0 → 7.8 | 38 | 219,830 |
+| Desktop | Gate | 13.0 → 12.4 | 77 → 81 | 1.6 → 1.4 | 7.3 → 7.1 | 65 | 246,623 |
+| Desktop | Sports ground | 12.1 → 10.8 | 83 → 93 | 1.5 → 1.1 | 6.5 → 6.3 | 55 | 227,871 |
+| Phone | Aerial | 6.7 → 6.2 | 149 → 161 | 2.0 → 1.5 | 2.2 → 2.2 | 45 | 89,911 |
+| Phone | Campus | 7.7 → 7.1 | 130 → 141 | 2.4 → 2.4 | 2.5 → 2.5 | 40 | 85,969 |
+| Phone | Street | 8.5 → 7.3 | 118 → 137 | 3.1 → 2.3 | 2.3 → 1.6 | 32 | 86,601 |
+| Phone | Avenue | 7.9 → 7.1 | 127 → 141 | 2.6 → 2.2 | 2.6 → 2.6 | 25 | 76,603 |
+| Phone | Gate | 8.9 → 8.8 | 112 → 114 | 3.2 → 2.4 | 2.8 → 3.0 | 43 | 90,796 |
+| Phone | Sports ground | 8.1 → 7.3 | 123 → 137 | 2.5 → 2.1 | 2.3 → 2.3 | 35 | 75,604 |
+
+| Cold start | Desktop | Phone |
+| --- | ---: | ---: |
+| Opening: first picture | 3.0 → 1.8 s | 4.6 → 2.8 s |
+| Opening: buildings begin to rise | 3.6 → 3.8 s | 5.4 → 4.5 s |
+| Without the opening (`?debug`): first picture of the campus | 3.3 → 3.1 s | 4.2 → 3.3 s |
+| Without the opening: clouds painted, all in place | 5.6 → 5.3 s | 6.3 → 5.4 s |
+| All scripts and styles, gzip | 608 → 609 KB | 608 → 609 KB |
+
+Before the programme the first picture of the opening came after 1.8 s, and 2.8 s on the phone profile: it is back there. The people in the street view walk, so its triangles move by a few hundred.
+
+Processor time of the scripts for one picture, at the screen's own pace on the RTX: 1.94 → 1.72 ms on the street, 1.67 → 1.28 ms walking.
+
+Flame graphs, before and after: start ([before](../reports/performance/flame/start-before.svg), [after](../reports/performance/flame/start-after.svg)), one picture on the street ([before](../reports/performance/flame/street-before.svg), [after](../reports/performance/flame/street-after.svg)), new objects while walking ([before](../reports/performance/flame/walk-objects-before.svg), [after](../reports/performance/flame/walk-objects-after.svg)).
+
+**Proof that nothing else changed.** 21 views on each of two graphics cards are the same pixel for pixel: desktop, phone, desktop with low detail, four times of day ([Intel](../reports/visual-qa/realism/compare/11-optimisation/regression-intel.json), [RTX](../reports/visual-qa/realism/compare/11-optimisation/regression-rtx.json)). 61 of 63 meshes are the same byte for byte, the other two (ground) hold the same triangles in another order. 106 people and vehicles stand at the same places after 240 simulated seconds, with three seeds.
+
+**Tried and left out**
+
+- Skipping uniform values that have not changed: 97 % of them, yet no measurable time in page or graphics process.
+- Uploading textures in strips, or waiting for the card between them: the page stood still for longer.
+- Dropping the blur behind the cards of the interface, or giving them layers of their own: no measurable time, 1 MB.
+
+**The whole programme**, every pull request in one run on an Intel Iris Xe, each build opened by itself:
+
+| Build | Desktop, aerial | Desktop, street | Phone, aerial | Phone, street | On the card, desktop / phone | JavaScript | First picture, desktop / phone |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 6.8 ms, 62 calls, 159k | 6.7 ms, 62 calls, 171k | 5.2 ms, 49 calls, 68k | 5.2 ms, 47 calls, 65k | 114 / 33 MB | 16 MB | 2.4 / 3.3 s |
+| Phase 1 | 7.4 ms, 62 calls, 195k | 7.6 ms, 63 calls, 232k | 5.8 ms, 49 calls, 69k | 6.4 ms, 48 calls, 73k | 127 / 36 MB | 16 MB | 2.8 / 4.0 s |
+| Phase 2 | 10.9 ms, 65 calls, 195k | 11.6 ms, 75 calls, 245k | 6.9 ms, 50 calls, 69k | 7.9 ms, 49 calls, 73k | 142 / 43 MB | 17 MB | 4.7 / 5.7 s |
+| Phase 3 | 11.9 ms, 62 calls, 125k | 11.7 ms, 68 calls, 251k | 8.0 ms, 48 calls, 72k | 8.0 ms, 41 calls, 77k | 156 / 51 MB | 18 MB | 4.5 / 6.0 s |
+| Phase 4 | 11.9 ms, 63 calls, 125k | 12.6 ms, 67 calls, 266k | 7.5 ms, 49 calls, 72k | 10.2 ms, 41 calls, 79k | 157 / 53 MB | 20 MB | 4.7 / 6.3 s |
+| Phase 5 | 12.1 ms, 63 calls, 129k | 12.0 ms, 60 calls, 264k | 8.1 ms, 49 calls, 73k | 10.0 ms, 41 calls, 79k | 158 / 53 MB | 22 MB | 5.4 / 8.1 s |
+| Phase 6 | 12.8 ms, 50 calls, 137k | 12.5 ms, 51 calls, 272k | 7.2 ms, 40 calls, 78k | 8.3 ms, 33 calls, 84k | 154 / 53 MB | 22 MB | 4.1 / 6.8 s |
+| Phase 7 | 13.4 ms, 50 calls, 137k | 13.0 ms, 51 calls, 272k | 7.3 ms, 40 calls, 78k | 8.3 ms, 33 calls, 84k | 168 / 56 MB | 22 MB | 4.4 / 6.8 s |
+| Phase 8 | 12.5 ms, 48 calls, 139k | 11.5 ms, 49 calls, 274k | 7.3 ms, 38 calls, 80k | 7.4 ms, 31 calls, 86k | 168 / 56 MB | 23 MB | 2.8 / 3.7 s |
+| Phase 9 | 14.2 ms, 57 calls, 206k | 11.6 ms, 53 calls, 312k | 6.9 ms, 44 calls, 88k | 7.8 ms, 31 calls, 84k | 174 / 58 MB | 24 MB | 3.0 / 4.0 s |
+| Phase 10 | 13.9 ms, 58 calls, 211k | 11.5 ms, 54 calls, 316k | 6.7 ms, 45 calls, 90k | 7.6 ms, 32 calls, 87k | 174 / 58 MB | 24 MB | 3.2 / 4.1 s |
+| Phase 11 | 13.7 ms, 58 calls, 211k | 10.5 ms, 54 calls, 316k | 6.4 ms, 45 calls, 90k | 6.7 ms, 32 calls, 87k | 165 / 56 MB | 24 MB | 3.2 / 3.2 s |
+
+**Still open**
+
+- On a card with memory of its own the saving is smaller, for its driver keeps no shader code in the graphics process.
+- On the desktop profile the buildings begin to rise 0.2 s later than before, since their shaders wait for the first picture.
+- No physical phone has been measured.

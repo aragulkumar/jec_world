@@ -18,9 +18,9 @@ import { filigreeMaterial } from './landmarks/gateLeaf'
 import { netMaterial } from './landmarks/Landmarks'
 import { clothMaterial, clothShade, sprayMaterial } from './landmarks/motionShaders'
 import { sunPatchMaterial } from './life/sunPatches'
-import { SHADE_LIGHTS } from './light/shade'
+import { depthOnly, SHADE_LIGHTS, shadeTarget } from './light/shade'
 import { painterOf } from './light/sheet'
-import { COMPOSE, CORNERS } from './light/stage'
+import { COMPOSE, CORNERS, samplesAt } from './light/stage'
 import { FLOOR, RIM } from './light/surround'
 import { atDetail } from './materials/patch'
 import { SURFACES } from './materials/surfaceMaps'
@@ -114,6 +114,7 @@ function kits(quality: Quality): Kits {
 
 /** The parts of three's programs that its types leave out. */
 interface Program {
+  program: WebGLProgram
   isReady: () => boolean
   getUniforms: () => unknown
   getAttributes: () => unknown
@@ -141,7 +142,10 @@ export class Shaders {
   constructor(
     private readonly gl: THREE.WebGLRenderer,
     private readonly scene: THREE.Scene,
-  ) {}
+  ) {
+    // three asks for the log of every shader, even of those that work, and each answer keeps the page waiting for the card.
+    gl.debug.checkShaderErrors = import.meta.env.DEV
+  }
 
   /** Starts what the first picture needs: with `flat` only the plan, else the campus too. What is left waits for `next`. */
   start(quality: Quality, flat: boolean) {
@@ -178,20 +182,24 @@ export class Shaders {
   settle(): boolean {
     const programs = (this.gl.info.programs ?? []) as unknown as Program[]
     if (!programs.every((program) => program.isReady())) return false
+    const context = this.gl.getContext() as WebGL2RenderingContext
     if (this.fresh.length) {
       // All questions first: each is answered only after everything before it is done.
       for (const program of programs) {
         program.getUniforms()
         program.getAttributes()
       }
+      // three deletes its compiled shaders but leaves them attached, and then the driver keeps them as long as
+      // the program lives. Mesa keeps over a megabyte for each program that way, a third of the graphics process.
+      for (const { program } of programs) {
+        for (const shader of context.getAttachedShaders(program) ?? []) context.detachShader(program, shader)
+      }
       for (const { quality, kit } of this.fresh.splice(0)) this.rehearse(quality, kit)
-      const context = this.gl.getContext() as WebGL2RenderingContext
       this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
       context.flush()
       return false
     }
     if (!this.fence) return true
-    const context = this.gl.getContext() as WebGL2RenderingContext
     if (context.getSyncParameter(this.fence, context.SYNC_STATUS) !== context.SIGNALED) return false
     context.deleteSync(this.fence)
     this.fence = null
@@ -224,10 +232,12 @@ export class Shaders {
       scene.children = [...objects, ...lights()]
       return scene
     }
-    const picture = new THREE.WebGLRenderTarget(4, 4, { samples: 4, colorSpace: THREE.SRGBColorSpace })
+    const picture = new THREE.WebGLRenderTarget(4, 4, { samples: samplesAt(this.gl.getPixelRatio()), colorSpace: THREE.SRGBColorSpace })
     picture.texture.internalFormat = 'RGBA8'
     this.draw(quality, Object.assign(picture, { isXRRenderTarget: true }), () => this.gl.render(stage(seen), camera))
-    this.draw(quality, new THREE.WebGLRenderTarget(4, 4, { format: THREE.RedFormat }), () => this.gl.render(stage(shadows), camera))
+    const shade = shadeTarget(4)
+    depthOnly(this.gl, shade)
+    this.draw(quality, shade, () => this.gl.render(stage(shadows), camera))
   }
 
   private draw(quality: Quality, target: THREE.WebGLRenderTarget | null, work: () => void) {

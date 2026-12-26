@@ -18,7 +18,7 @@ The owner's directive of 2026-12-26: make the campus as close to a real place as
 | 8 Performance | Done. 144 of 144 data tests passed. 77 of 78 browser tests on the graphics card passed; the phone limit for pictures with new shadows was over by 1 % and is met again. The 26 tests nearest to that fix passed afterwards. |
 | 9 Visual check | Done. The main gate is rebuilt from the owner's two street pictures, and the five most visible defects of the ten audit views are fixed. 156 of 156 data tests and 78 of 78 browser tests on the graphics card passed. |
 | 10 Final pass | Done. The model was looked at from random places and in motion, and what gave it away was fixed. 161 of 161 data tests and 78 of 78 browser tests on the graphics card passed. |
-| 11 Optimisation | In work |
+| 11 Optimisation | Done. The app holds 12 to 19 % less memory on an Intel card and 4 to 16 % less on an RTX, and the first picture of the opening comes about 40 % sooner; nothing else looks different. Pictures and measurements of all phases are gathered in [`reports/visual-qa/realism/README.md`](../reports/visual-qa/realism/README.md). 161 of 161 data tests and 79 of 79 browser tests on the graphics card passed. |
 
 ## Current state, 2026-12-25
 

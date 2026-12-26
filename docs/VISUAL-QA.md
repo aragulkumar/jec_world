@@ -18,7 +18,9 @@ By default the browser draws in software, which works everywhere and is slow. `E
 
 `pnpm test` runs the data check, data tests, build and Playwright suite together.
 
-Pictures for the realism programme come from ten fixed viewpoints: `pnpm qa:audit` (see [`REALISM.md`](REALISM.md)). `pnpm qa:bench` measures frame time and memory, `pnpm qa:motion` moves the camera along five paths and shows where one picture jumps to the next, `pnpm qa:compare` puts two builds side by side from the same cameras and measures how far they are apart (for a regression check on every kind of card there is: `--set regression --gpu gl,vulkan --max-change 1 --max-specks 40`), `pnpm qa:load` measures a cold start (`--net 10` over a connection of 10 Mbit/s), and `pnpm qa:opening` shows what a visitor sees second by second.
+Pictures for the realism programme come from ten fixed viewpoints: `pnpm qa:audit` (see [`REALISM.md`](REALISM.md)). `pnpm qa:bench` measures frame time and memory, `pnpm qa:motion` moves the camera along five paths and shows where one picture jumps to the next, `pnpm qa:compare` puts two builds side by side from the same cameras and measures how far they are apart (for a regression check on every kind of card there is: `--set regression --gpu gl,vulkan --max-change 1 --max-specks 40`), `pnpm qa:load` measures a cold start (`--net 10` over a connection of 10 Mbit/s, `--visitor` with the opening), and `pnpm qa:opening` shows what a visitor sees second by second.
+
+Two tools look inside. `pnpm qa:memory <build> <older build>` tells what the page, the browser's graphics process and the graphics card hold, as the system counts it. `pnpm qa:flame --dist <build with source maps> --stage start|street|walk --out <name>` writes a flame graph of processor time by source file, or with `--allocations` of new objects. Measure alone on the machine, and compare only builds measured in one run.
 
 ## Full suite, 2026-12-25 (name labels, dock and walk start)
 

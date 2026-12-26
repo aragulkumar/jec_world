@@ -63,7 +63,7 @@
     },
     {
       "file": "04-paving-near.jpg",
-      "title": "The same at eye level",
+      "title": "Dirt in the joints at eye level",
       "conditions": "desktop, day, high",
       "changePercent": 0.25,
       "changedPixelsPercent": 1,
@@ -101,7 +101,7 @@
     },
     {
       "file": "06-shore-above.jpg",
-      "title": "The same from above",
+      "title": "Edge of the strip along the lake, from above",
       "conditions": "desktop, day, high",
       "changePercent": 0.78,
       "changedPixelsPercent": 4.7,
@@ -139,7 +139,7 @@
     },
     {
       "file": "08-blades-court.jpg",
-      "title": "The same under a palm",
+      "title": "Blades of grass under a palm",
       "conditions": "desktop, day, high",
       "changePercent": 0.17,
       "changedPixelsPercent": 0.7,

@@ -49,21 +49,26 @@ export function placeLamps(): () => void {
   ]
   const list = new Float32Array(lamps.length * 4)
   lamps.forEach(({ x, y, z }, index) => list.set([x, y, z, 1], index * 4))
-  const grid = new Uint8Array(CELLS * CELLS * 4)
-  for (let row = 0; row < CELLS; row += 1) {
-    for (let column = 0; column < CELLS; column += 1) {
-      const [x0, z0] = [column * CELL_M - SURROUND_M, row * CELL_M - SURROUND_M]
-      const near = lamps
-        .map((lamp, index) => {
-          const dx = Math.max(x0 - lamp.x, 0, lamp.x - x0 - CELL_M)
-          const dz = Math.max(z0 - lamp.z, 0, lamp.z - z0 - CELL_M)
-          return { index, d: Math.hypot(dx, dz) }
-        })
-        .filter(({ d }) => d < REACH_M)
-        .sort((a, b) => a.d - b.d)
-        .slice(0, 4)
-      near.forEach(({ index }, k) => (grid[(row * CELLS + column) * 4 + k] = index + 1))
+  /** For each cell that any lamp reaches: which, and how far off. */
+  const reached = new Map<number, { index: number; d: number }[]>()
+  const cellOf = (metres: number) => Math.max(0, Math.min(CELLS - 1, Math.floor((metres + SURROUND_M) / CELL_M)))
+  lamps.forEach((lamp, index) => {
+    for (let row = cellOf(lamp.z - REACH_M); row <= cellOf(lamp.z + REACH_M); row += 1) {
+      for (let column = cellOf(lamp.x - REACH_M); column <= cellOf(lamp.x + REACH_M); column += 1) {
+        const [x0, z0] = [column * CELL_M - SURROUND_M, row * CELL_M - SURROUND_M]
+        const d = Math.hypot(Math.max(x0 - lamp.x, 0, lamp.x - x0 - CELL_M), Math.max(z0 - lamp.z, 0, lamp.z - z0 - CELL_M))
+        if (d >= REACH_M) continue
+        const cell = row * CELLS + column
+        const near = reached.get(cell)
+        if (near) near.push({ index, d })
+        else reached.set(cell, [{ index, d }])
+      }
     }
+  })
+  const grid = new Uint8Array(CELLS * CELLS * 4)
+  for (const [cell, near] of reached) {
+    near.sort((a, b) => a.d - b.d)
+    for (let k = 0; k < Math.min(4, near.length); k += 1) grid[cell * 4 + k] = near[k].index + 1
   }
   const gridMap = new THREE.DataTexture(grid, CELLS, CELLS)
   const listMap = new THREE.DataTexture(list, Math.max(1, lamps.length), 1, THREE.RGBAFormat, THREE.FloatType)

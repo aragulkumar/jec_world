@@ -1,0 +1,160 @@
+{
+  "set": "people",
+  "before": "#5",
+  "after": "#6",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "01-group.jpg",
+      "title": "Group in conversation",
+      "conditions": "desktop, day, high",
+      "changePercent": 2.99,
+      "changedPixelsPercent": 10.2,
+      "specks": [
+        32,
+        30
+      ],
+      "calls": [
+        54,
+        53
+      ],
+      "triangles": [
+        223315,
+        261287
+      ]
+    },
+    {
+      "file": "02-obelisk.jpg",
+      "title": "Group at the obelisk",
+      "conditions": "desktop, day, high",
+      "changePercent": 3.12,
+      "changedPixelsPercent": 10,
+      "specks": [
+        21,
+        40
+      ],
+      "calls": [
+        54,
+        53
+      ],
+      "triangles": [
+        222593,
+        260793
+      ]
+    },
+    {
+      "file": "03-pavilion.jpg",
+      "title": "Group at the pavilion",
+      "conditions": "desktop, day, high",
+      "changePercent": 3.33,
+      "changedPixelsPercent": 12.6,
+      "specks": [
+        1,
+        1
+      ],
+      "calls": [
+        56,
+        55
+      ],
+      "triangles": [
+        223246,
+        247763
+      ]
+    },
+    {
+      "file": "04-close.jpg",
+      "title": "Clothes and hair from close by",
+      "conditions": "desktop, day, high",
+      "changePercent": 9.64,
+      "changedPixelsPercent": 33.9,
+      "specks": [
+        62,
+        62
+      ],
+      "calls": [
+        52,
+        53
+      ],
+      "triangles": [
+        216855,
+        239082
+      ]
+    },
+    {
+      "file": "05-yard.jpg",
+      "title": "Beside the bus yard",
+      "conditions": "desktop, day, high",
+      "changePercent": 2.95,
+      "changedPixelsPercent": 8.7,
+      "specks": [
+        142,
+        145
+      ],
+      "calls": [
+        72,
+        71
+      ],
+      "triangles": [
+        370298,
+        402403
+      ]
+    },
+    {
+      "file": "06-bench.jpg",
+      "title": "Seated on a bench",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.77,
+      "changedPixelsPercent": 3.4,
+      "specks": [
+        199,
+        201
+      ],
+      "calls": [
+        61,
+        60
+      ],
+      "triangles": [
+        472005,
+        486875
+      ]
+    },
+    {
+      "file": "07-plaza.jpg",
+      "title": "Crowd at a distance",
+      "conditions": "desktop, day, high",
+      "changePercent": 0.48,
+      "changedPixelsPercent": 1.9,
+      "specks": [
+        17,
+        28
+      ],
+      "calls": [
+        59,
+        58
+      ],
+      "triangles": [
+        206127,
+        216480
+      ]
+    },
+    {
+      "file": "08-phone.jpg",
+      "title": "Group on a phone",
+      "conditions": "phone, day, low",
+      "changePercent": 5.89,
+      "changedPixelsPercent": 19.8,
+      "specks": [
+        1,
+        1
+      ],
+      "calls": [
+        38,
+        38
+      ],
+      "triangles": [
+        75801,
+        80309
+      ]
+    }
+  ]
+}

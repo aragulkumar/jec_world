@@ -9,14 +9,16 @@
  * four times. Both use this machine's GPU without a frame limit, so the numbers compare builds; they
  * do not predict a given phone. A laptop's clock changes from minute to minute, so only builds measured
  * in one run (--against) can be compared. `fps` counts pictures that the graphics card has finished, one after the
- * other: 1000 / frameMs, processor and graphics card together. Options: --dist, --gpu gl|vulkan, --only desktop|phone, --frames 90.
+ * other: 1000 / frameMs, processor and graphics card together. Options: --dist, --gpu gl|vulkan, --only desktop|phone,
+ * --frames 90, --views street,aerial, and for many builds --alone: each is opened by itself, for what waits still moves its clouds.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { DESKTOP, launch, openCampus, options, PHONE, serve } from './browser.mjs'
 import { BENCH_VIEWS } from './views.mjs'
 
-const { dist = 'dist', against, out, gpu = 'gl', only, frames: wanted = 90 } = options()
+const { dist = 'dist', against, out, gpu = 'gl', only, frames: wanted = 90, views: names, alone } = options()
+const VIEWS = BENCH_VIEWS.filter(({ name }) => !names || String(names).split(',').includes(name))
 const FRAMES = Number(wanted)
 /** How often the builds take turns at each view. */
 const ROUNDS = against ? 2 : 1
@@ -310,9 +312,17 @@ async function finish({ context, page, session, metrics, started, views }, name)
 /** Builds are measured in turn, view by view: a laptop changes its clock from minute to minute. */
 async function compare(browser, urls, name, device, slowdown) {
   const builds = []
-  for (const url of urls) builds.push(await open(browser, url, device, slowdown))
-  for (const view of BENCH_VIEWS) for (let round_ = 0; round_ < ROUNDS; round_ += 1) for (const build of builds) await time(build, view)
   const records = []
+  if (alone) {
+    for (const url of urls) {
+      const build = await open(browser, url, device, slowdown)
+      for (let round_ = 0; round_ < ROUNDS; round_ += 1) for (const view of VIEWS) await time(build, view)
+      records.push(await finish(build, name))
+    }
+    return records
+  }
+  for (const url of urls) builds.push(await open(browser, url, device, slowdown))
+  for (const view of VIEWS) for (let round_ = 0; round_ < ROUNDS; round_ += 1) for (const build of builds) await time(build, view)
   for (const build of builds) records.push(await finish(build, name))
   return records
 }

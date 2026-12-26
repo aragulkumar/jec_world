@@ -4,6 +4,7 @@
  * add their own shapes and data on top.
  */
 import * as THREE from 'three'
+import { Stack } from '../stack'
 import { kindCode, type Finish } from './kinds'
 
 export type Point = [number, number, number]
@@ -18,23 +19,40 @@ export type Edges = readonly [number, number, number, number]
 const NO_EDGE_M = 1000
 export const NO_EDGES: Edges = [NO_EDGE_M, NO_EDGE_M, NO_EDGE_M, NO_EDGE_M]
 
+// Everything below runs for every corner of every wall, bench and sign at the start, most of it before the browser has
+// compiled it. So there are no lists made on the way, and no Math.hypot, which costs ten times as much as a root.
+
 /** Distance of a point from the line through two others. */
 function fromLine(p: Point, a: Point, b: Point): number {
-  const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
-  const [vx, vy, vz] = [p[0] - a[0], p[1] - a[1], p[2] - a[2]]
-  return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / (Math.hypot(ux, uy, uz) || 1)
+  const ux = b[0] - a[0]
+  const uy = b[1] - a[1]
+  const uz = b[2] - a[2]
+  const vx = p[0] - a[0]
+  const vy = p[1] - a[1]
+  const vz = p[2] - a[2]
+  const x = uy * vz - uz * vy
+  const y = uz * vx - ux * vz
+  const z = ux * vy - uy * vx
+  return Math.sqrt((x * x + y * y + z * z) / (ux * ux + uy * uy + uz * uz || 1))
 }
 
 /** Even at an inner corner itself the distance is not quite 0, so that every point tells what kind of edge it is. */
 const INNER_M = 0.002
 const awayFrom = (kind: number, metres: number) => (kind === 0 ? NO_EDGE_M : kind > 0 ? metres : -metres - INNER_M)
 
-const tints = new Map<string, THREE.Color>()
-function tintOf(hex: string): THREE.Color {
+/** Colours as 16-bit numbers, by name. */
+const tints = new Map<string, readonly [number, number, number]>()
+function tintOf(hex: string): readonly [number, number, number] {
   let tint = tints.get(hex)
-  if (!tint) tints.set(hex, (tint = new THREE.Color(hex)))
+  if (!tint) {
+    const { r, g, b } = new THREE.Color(hex)
+    tints.set(hex, (tint = [Math.round(r * 65535), Math.round(g * 65535), Math.round(b * 65535)]))
+  }
   return tint
 }
+
+/** What a corner of a face is told about its edges, used again for the next corner. */
+const away: [number, number, number, number] = [0, 0, 0, 0]
 
 export interface Round {
   /** bands of the profile run into each other, as on a dome, where they otherwise keep their own slope */
@@ -44,47 +62,80 @@ export interface Round {
 }
 
 export class SurfaceMesh {
-  private readonly positions: number[] = []
-  private readonly normals: number[] = []
-  private readonly colors: number[] = []
-  private readonly panels: number[] = []
-  private readonly indices: number[] = []
+  private readonly positions = new Stack(Float32Array, 6144)
+  private readonly normals = new Stack(Int8Array, 8192)
+  private readonly colors = new Stack(Uint16Array, 8192)
+  private readonly panels = new Stack(Float32Array, 8192)
+  private readonly indices = new Stack(Uint32Array, 4096)
 
   /** Vertices so far. */
   protected get vertices() {
-    return this.positions.length / 3
+    return this.positions.size / 3
   }
 
   protected triangle(a: number, b: number, c: number) {
-    this.indices.push(a, b, c)
+    const at = this.indices.add(3)
+    const { data } = this.indices
+    data[at] = a
+    data[at + 1] = b
+    data[at + 2] = c
   }
 
   /** `coords` is a place in the face's own pattern, for classes that have one. */
-  protected vertex([x, y, z]: Point, [nx, ny, nz]: Point, { color, surface = 'plaster', wear }: Finish, edges: Edges, _coords?: readonly number[]) {
-    const tint = tintOf(color)
-    this.positions.push(x, y, z)
-    this.normals.push(nx, ny, nz)
-    this.colors.push(tint.r, tint.g, tint.b, kindCode(surface, wear))
-    this.panels.push(edges[0], edges[1], edges[2], edges[3])
+  protected vertex(point: Point, normal: Point, finish: Finish, edges: Edges, _coords?: readonly number[]) {
+    let at = this.positions.add(3)
+    const { data: positions } = this.positions
+    positions[at] = point[0]
+    positions[at + 1] = point[1]
+    positions[at + 2] = point[2]
+    at = this.normals.add(4)
+    const { data: normals } = this.normals
+    normals[at] = Math.round(normal[0] * 127)
+    normals[at + 1] = Math.round(normal[1] * 127)
+    normals[at + 2] = Math.round(normal[2] * 127)
+    const tint = tintOf(finish.color)
+    at = this.colors.add(4)
+    const { data: colors } = this.colors
+    colors[at] = tint[0]
+    colors[at + 1] = tint[1]
+    colors[at + 2] = tint[2]
+    // The fourth colour value names the material and its wear.
+    colors[at + 3] = Math.round(kindCode(finish.surface ?? 'plaster', finish.wear) * 65535)
+    at = this.panels.add(4)
+    const { data: panels } = this.panels
+    panels[at] = edges[0]
+    panels[at + 1] = edges[1]
+    panels[at + 2] = edges[2]
+    panels[at + 3] = edges[3]
   }
 
   /** Convex face with its corners in order; it is turned to face along the normal. Only four corners can have edges. */
   protected polygon(points: Point[], normal: Point, finish: Finish, edges?: Edges, coords?: readonly number[][]) {
-    const [a, b, c] = points
-    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
-    const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+    const a = points[0]
+    const b = points[1]
+    const c = points[2]
+    const ux = b[0] - a[0]
+    const uy = b[1] - a[1]
+    const uz = b[2] - a[2]
+    const vx = c[0] - a[0]
+    const vy = c[1] - a[1]
+    const vz = c[2] - a[2]
     const facing = (uy * vz - uz * vy) * normal[0] + (uz * vx - ux * vz) * normal[1] + (ux * vy - uy * vx) * normal[2]
     const first = this.vertices
-    points.forEach((point, index) => {
-      const away =
-        edges && points.length === 4
-          ? (edges.map((kind, side) => awayFrom(kind, fromLine(point, points[side], points[(side + 1) % 4]))) as unknown as Edges)
-          : NO_EDGES
-      this.vertex(point, normal, finish, away, coords?.[index])
-    })
-    for (let index = 2; index < points.length; index += 1) {
-      if (facing >= 0) this.indices.push(first, first + index - 1, first + index)
-      else this.indices.push(first, first + index, first + index - 1)
+    const count = points.length
+    for (let index = 0; index < count; index += 1) {
+      if (edges && count === 4) {
+        // A corner lies on the side that starts in it and on the one before.
+        for (let side = 0; side < 4; side += 1) {
+          const on = side === index || (side + 1) % 4 === index
+          away[side] = awayFrom(edges[side], on || edges[side] === 0 ? 0 : fromLine(points[index], points[side], points[(side + 1) % 4]))
+        }
+      }
+      this.vertex(points[index], normal, finish, edges && count === 4 ? away : NO_EDGES, coords?.[index])
+    }
+    for (let index = 2; index < count; index += 1) {
+      if (facing >= 0) this.triangle(first, first + index - 1, first + index)
+      else this.triangle(first, first + index, first + index - 1)
     }
   }
 
@@ -139,8 +190,8 @@ export class SurfaceMesh {
       const angle = (index / sides) * Math.PI * 2
       this.vertex([x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius], normal, finish, [0, NO_EDGE_M, NO_EDGE_M, NO_EDGE_M])
       if (index === sides) continue
-      if (up) this.indices.push(first, first + index + 2, first + index + 1)
-      else this.indices.push(first, first + index + 1, first + index + 2)
+      if (up) this.triangle(first, first + index + 2, first + index + 1)
+      else this.triangle(first, first + index + 1, first + index + 2)
     }
   }
 
@@ -156,7 +207,9 @@ export class SurfaceMesh {
       this.vertex(at, [normal.getX(index), normal.getY(index), normal.getZ(index)], aside ? flank : finish, NO_EDGES)
     }
     const order = source.index
-    for (let index = 0; index < (order?.count ?? position.count); index += 1) this.indices.push(first + (order?.getX(index) ?? index))
+    const count = order?.count ?? position.count
+    const at = this.indices.add(count)
+    for (let index = 0; index < count; index += 1) this.indices.data[at + index] = first + (order?.getX(index) ?? index)
   }
 
   /**
@@ -165,43 +218,77 @@ export class SurfaceMesh {
    * material that wants to be nearer (`LessDepth`) shows the same one as before.
    */
   protected highestFirst() {
-    const { indices, positions } = this
-    const top = (triangle: number) => Math.max(...[0, 1, 2].map((corner) => positions[indices[triangle * 3 + corner] * 3 + 1]))
-    const order = Array.from({ length: indices.length / 3 }, (_, index) => ({ index, y: top(index) }))
-    order.sort((a, b) => b.y - a.y || b.index - a.index)
-    const sorted = order.flatMap(({ index }) => indices.slice(index * 3, index * 3 + 3))
-    sorted.forEach((vertex, index) => (indices[index] = vertex))
+    const { positions: { data: at }, indices: { data: indices, size } } = this
+    const tops = new Float32Array(size / 3)
+    for (let triangle = 0; triangle < tops.length; triangle += 1) {
+      const first = triangle * 3
+      tops[triangle] = Math.max(at[indices[first] * 3 + 1], at[indices[first + 1] * 3 + 1], at[indices[first + 2] * 3 + 1])
+    }
+    const order = Uint32Array.from(tops, (_, index) => index).sort((a, b) => tops[b] - tops[a] || b - a)
+    const before = indices.slice(0, size)
+    order.forEach((triangle, place) => indices.set(before.subarray(triangle * 3, triangle * 3 + 3), place * 3))
   }
 
   /** Moves the triangles that stay below `height` to the end and tells how many indices come before them. */
   protected lowLast(height: number): number {
-    const { indices, positions } = this
-    const [tall, low]: number[][] = [[], []]
-    for (let first = 0; first < indices.length; first += 3) {
-      const corners = indices.slice(first, first + 3)
-      const rises = corners.some((corner) => positions[corner * 3 + 1] > height)
-      ;(rises ? tall : low).push(...corners)
+    const { positions: { data: at }, indices: { data: indices, size } } = this
+    const low = new Uint32Array(size)
+    const limit = Math.fround(height) // as the places are kept, or what lies just at it would count as higher
+    let [tall, lows] = [0, 0]
+    for (let first = 0; first < size; first += 3) {
+      const rises = at[indices[first] * 3 + 1] > limit || at[indices[first + 1] * 3 + 1] > limit || at[indices[first + 2] * 3 + 1] > limit
+      for (let corner = first; corner < first + 3; corner += 1) {
+        if (rises) indices[tall++] = indices[corner]
+        else low[lows++] = indices[corner]
+      }
     }
-    ;[...tall, ...low].forEach((vertex, index) => (indices[index] = vertex))
-    return tall.length
+    indices.set(low.subarray(0, lows), tall)
+    return tall
   }
 
   /** The vertices in small number formats, 32 bytes each. `bare` leaves out the material and the edges, `edgeless` only these. */
   protected pack(bare = false, edgeless = bare): THREE.BufferGeometry {
     const geometry = new THREE.BufferGeometry()
-    const count = this.vertices
-    const normals = new Int8Array(count * 4)
-    for (let index = 0; index < count; index += 1) {
-      for (let axis = 0; axis < 3; axis += 1) normals[index * 4 + axis] = Math.round(this.normals[index * 3 + axis] * 127)
-    }
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
-    geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 4, true))
-    // The fourth colour value names the material and its wear.
-    const colors = Uint16Array.from(this.colors, (value, index) => (bare && index % 4 === 3 ? 65535 : Math.round(value * 65535)))
+    const colors = this.colors.cut()
+    if (bare) for (let index = 3; index < colors.length; index += 4) colors[index] = 65535
+    geometry.setAttribute('position', new THREE.BufferAttribute(this.positions.cut(), 3))
+    geometry.setAttribute('normal', new THREE.BufferAttribute(this.normals.cut(), 4, true))
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4, true))
-    if (!edgeless) geometry.setAttribute('panel', new THREE.Float16BufferAttribute(Uint16Array.from(this.panels, THREE.DataUtils.toHalfFloat), 4))
-    geometry.setIndex(this.indices)
-    geometry.computeBoundingSphere()
+    if (!edgeless) geometry.setAttribute('panel', new THREE.Float16BufferAttribute(halves(this.panels), 4))
+    // 65535 is no corner but starts a new strip.
+    geometry.setIndex(new THREE.BufferAttribute(this.vertices > 65535 ? this.indices.cut() : Uint16Array.from(this.indices.data.subarray(0, this.indices.size)), 1))
+    geometry.boundingSphere = sphereAround(this.positions)
     return geometry
   }
+}
+
+/** Numbers of half the size. Nearly all of them say that there is no edge. */
+function halves({ data, size }: Stack<Float32Array>): Uint16Array<ArrayBuffer> {
+  const none = THREE.DataUtils.toHalfFloat(NO_EDGE_M)
+  const small = new Uint16Array(size)
+  for (let index = 0; index < size; index += 1) small[index] = data[index] === NO_EDGE_M ? none : THREE.DataUtils.toHalfFloat(data[index])
+  return small
+}
+
+/** As three finds it: around the middle of the box. */
+function sphereAround({ data, size }: Stack<Float32Array>): THREE.Sphere {
+  const low = [Infinity, Infinity, Infinity]
+  const high = [-Infinity, -Infinity, -Infinity]
+  for (let index = 0; index < size; index += 1) {
+    const axis = index % 3
+    if (data[index] < low[axis]) low[axis] = data[index]
+    if (data[index] > high[axis]) high[axis] = data[index]
+  }
+  if (!size) return new THREE.Sphere()
+  const x = (low[0] + high[0]) / 2
+  const y = (low[1] + high[1]) / 2
+  const z = (low[2] + high[2]) / 2
+  let far = 0
+  for (let index = 0; index < size; index += 3) {
+    const dx = data[index] - x
+    const dy = data[index + 1] - y
+    const dz = data[index + 2] - z
+    far = Math.max(far, dx * dx + dy * dy + dz * dz)
+  }
+  return new THREE.Sphere(new THREE.Vector3(x, y, z), Math.sqrt(far))
 }

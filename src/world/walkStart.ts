@@ -2,6 +2,7 @@
 import type { CollisionWorld } from '../contracts'
 import type { BuildingView, Vec2 } from '../data/campus'
 import { moveCircle } from '../data/collision'
+import { inRing } from '../data/plane'
 import { entranceFrame, ringEdges, wallPoint, type Edge } from './facade'
 
 export interface WalkStart {
@@ -17,16 +18,6 @@ const STAND_OFF_M = [22, 18, 14, 10, 7, 4, 2]
 const ALONG = [0.5, 0.35, 0.65, 0.2, 0.8]
 /** How far behind the student the follow camera sits. */
 const BEHIND_M = 8.5
-
-function inRing(x: number, z: number, ring: Vec2[]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, zi] = ring[i]
-    const [xj, zj] = ring[j]
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
-  }
-  return inside
-}
 
 /** Open ground on the campus. Courtyards are excluded: there is no way out of them on foot. */
 function isOpen(world: CollisionWorld, [x, z]: Vec2): boolean {

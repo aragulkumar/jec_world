@@ -17,6 +17,7 @@ import { WalkControls } from './ui/WalkControls'
 import { WalkReadout } from './ui/WalkReadout'
 import { useMedia } from './ui/useMedia'
 import { createStore } from './ui/walkStore'
+import { wantsCalm } from './world/motion/calm'
 import type {
   DriveBridge,
   DriveInput,
@@ -71,7 +72,7 @@ export function App() {
   const [walkDetails, setWalkDetails] = useState(false)
   // The app opens with the campus rising from its plan; "Fly over" asks for the tour.
   const [flight, setFlight] = useState<FlightRequest | null>(() =>
-    openingWanted(window.location.search, window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? { kind: 'opening', token: 0 } : null,
+    openingWanted(window.location.search, wantsCalm()) ? { kind: 'opening', token: 0 } : null,
   )
   const flightToken = useRef(0)
   const endFlight = useCallback(() => setFlight(null), [])
@@ -249,7 +250,7 @@ export function App() {
 
   return (
     <main className="app" data-lighting={lighting} data-mode={mode} data-flight={flight?.kind} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
-      <div className="stage">
+      <div className={sceneReady && !contextLost ? 'stage' : 'stage stage--empty'}>
         {webgl ? (
           <ErrorBoundary fallback={NO_3D} onFail={() => setSceneFailed(true)}>
             <Suspense fallback={null}>

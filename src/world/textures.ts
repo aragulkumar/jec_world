@@ -9,6 +9,30 @@ export function drawingSheet(width: number, height = width): CanvasRenderingCont
   return canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D
 }
 
+/**
+ * A texture from a drawing that does not stay in memory: it is let go once the card has it, and drawn again if the
+ * card ever loses it. `draw` gives a canvas, or two channels a pixel as plain numbers.
+ */
+export function drawnTexture(gl: THREE.WebGLRenderer, draw: () => HTMLCanvasElement | Uint8Array<ArrayBuffer>, width: number, height = width): THREE.Texture {
+  // Drawn at once, while the card is still busy with the shaders.
+  let ready: ReturnType<typeof draw> | null = draw()
+  const texture = new THREE.Texture({ width, height } as HTMLCanvasElement)
+  if (ready instanceof Uint8Array) texture.format = THREE.RGFormat
+  // three makes room for it and tells that it has; the picture itself is ours to send.
+  texture.source.dataReady = false
+  texture.needsUpdate = true
+  texture.onUpdate = () => {
+    const picture = ready ?? draw()
+    ready = null
+    const context = gl.getContext() as WebGL2RenderingContext
+    const { TEXTURE_2D, RG, RGBA, UNSIGNED_BYTE } = context
+    if (picture instanceof Uint8Array) context.texSubImage2D(TEXTURE_2D, 0, 0, 0, width, height, RG, UNSIGNED_BYTE, picture)
+    else context.texSubImage2D(TEXTURE_2D, 0, 0, 0, RGBA, UNSIGNED_BYTE, picture)
+    if (texture.generateMipmaps) context.generateMipmap(TEXTURE_2D)
+  }
+  return texture
+}
+
 /** Soft round shade to set things on the ground where there is no shadow map. */
 export function contactShade(): THREE.CanvasTexture {
   const context = drawingSheet(64)

@@ -12,6 +12,7 @@ import { Mesher, type Point } from '../landmarks/mesher'
 import { SURFACE_Y } from '../landmarks/plaza'
 import { surfaceMaterial } from '../materials/surfaceShader'
 import { useDisposable } from '../resources'
+import { wantsCalm } from './calm'
 
 const FRAME_MS = 1000 / 30
 /** Further away than this a pigeon is under two pixels: low detail hides the flock and nothing animates. */
@@ -119,7 +120,7 @@ export function Pigeons({ lighting, quality }: { lighting: Lighting; quality: Qu
     const now = performance.now()
     const dt = clock.current.last ? Math.min(0.1, (now - clock.current.last) / 1000) : 0
     clock.current.last = now
-    still.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    still.current = wantsCalm()
     if (!still.current && !document.hidden) clock.current.seconds += dt
 
     const { bodies, wings } = resources

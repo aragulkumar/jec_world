@@ -5,6 +5,7 @@
 import { appearance } from '../data/appearance'
 import type { Structure, CampusData, Vec2 } from '../data/campus'
 import { life } from '../data/life'
+import { inRing, nearLine, segmentDistance } from '../data/plane'
 import { siteDetails } from '../data/siteDetails'
 import { surroundings } from '../data/surroundings'
 import { entranceFrame, wallPoint } from './facade'
@@ -27,22 +28,6 @@ interface Region {
   test: (x: number, z: number) => boolean
 }
 
-function inRing(x: number, z: number, ring: Vec2[]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, zi] = ring[i]
-    const [xj, zj] = ring[j]
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
-  }
-  return inside
-}
-
-function segmentDistance(x: number, z: number, [ax, az]: Vec2, [bx, bz]: Vec2): number {
-  const [dx, dz] = [bx - ax, bz - az]
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
-  return Math.hypot(x - ax - dx * t, z - az - dz * t)
-}
-
 function bounds(points: Vec2[], margin: number) {
   const xs = points.map((point) => point[0])
   const zs = points.map((point) => point[1])
@@ -58,9 +43,7 @@ function bounds(points: Vec2[], margin: number) {
 function area(ring: Vec2[], margin = 0): Region {
   return {
     ...bounds(ring, margin),
-    test: (x, z) =>
-      inRing(x, z, ring) ||
-      (margin > 0 && ring.some((point, index) => segmentDistance(x, z, point, ring[(index + 1) % ring.length]) < margin)),
+    test: (x, z) => inRing(x, z, ring) || (margin > 0 && nearLine(x, z, ring, margin, true)),
   }
 }
 
@@ -145,7 +128,7 @@ export function campusTrees(campus: CampusData, buildings: Structure[]): Tree[] 
       !blocked(keepOut, x, z) &&
       !onLandmark(x, z, 4) &&
       !inClearing(x, z) &&
-      !posts.some(([px, pz, r]) => Math.abs(px - x) < r && Math.abs(pz - z) < r),
+      !posts.some((post) => Math.abs(post[0] - x) < post[2] && Math.abs(post[1] - z) < post[2]),
   )
   return campusCache
 }

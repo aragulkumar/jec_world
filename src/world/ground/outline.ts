@@ -1,5 +1,6 @@
 /** Which edges of flat pieces lie open: pieces that touch or overlap hide the edges between them. */
 import type { Vec2 } from '../../data/campus'
+import { inRing } from '../../data/plane'
 
 export interface Piece {
   ring: Vec2[]
@@ -22,16 +23,6 @@ const BESIDE_M = 0.04
 /** Pieces no farther apart in height than this count as one surface. */
 const LEVEL_M = 0.021
 const SHORTEST_M = 0.06
-
-export function pointInRing(x: number, z: number, ring: Vec2[]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, zi] = ring[i]
-    const [xj, zj] = ring[j]
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
-  }
-  return inside
-}
 
 /** Twice the area inside a ring; its sign tells which way round the ring runs. */
 const turning = (ring: Vec2[]) => ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)
@@ -62,7 +53,7 @@ function spansInside([ax, az]: Vec2, [bx, bz]: Vec2, ring: Vec2[]): Span[] {
   const spans: Span[] = []
   for (let i = 1; i < cuts.length; i += 1) {
     const middle = (cuts[i - 1] + cuts[i]) / 2
-    if (cuts[i] - cuts[i - 1] > 1e-7 && pointInRing(ax + dx * middle, az + dz * middle, ring)) spans.push([cuts[i - 1], cuts[i]])
+    if (cuts[i] - cuts[i - 1] > 1e-7 && inRing(ax + dx * middle, az + dz * middle, ring)) spans.push([cuts[i - 1], cuts[i]])
   }
   return spans
 }

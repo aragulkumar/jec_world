@@ -7,6 +7,7 @@ import type { BuildingView } from '../../data/campus'
 import { landmarks } from '../../data/landmarks'
 import { flightCaption } from '../../ui/flightCaption'
 import { planFlight, tourShots, type FlightPlan, type Pose } from '../../sim/flight'
+import { wantsCalm } from './calm'
 import { applyRise } from './rise'
 
 /** A slow frame advances a flight by at most this, so the path is never skipped. */
@@ -63,7 +64,7 @@ export function useFlight({ flight, onFlightEnd, held, walking, buildings, contr
       position: camera.position.toArray(),
       target: controls.current?.target.toArray() ?? home.target,
     }
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reducedMotion = wantsCalm()
     runRef.current = {
       plan: planFlight(flight.kind, { from, overview: home, shots, reducedMotion, aspect: size.width / Math.max(size.height, 1) }),
       time: 0,

@@ -9,13 +9,14 @@ export const SURROUND_M = 480
 /** The skyline is kept for eyes at 0, 3, 9 and 21 m above the ground. */
 export const RIM_LAYERS = 4
 
+// Lists are plain rows of numbers: three sends those as they are, but copies lists of vectors anew for every material.
 export const lightUniforms = {
   /** towards the sun or the moon, in world axes */
   sunWay: { value: new THREE.Vector3(0, 1, 0) },
   /** its light on a surface that faces it */
   sunLight: { value: new THREE.Vector3() },
   /** light the open sky sheds on a surface, by its normal */
-  skyLight: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) },
+  skyLight: { value: new Float32Array(9 * 3) },
   /** light on open, level ground */
   groundLight: { value: new THREE.Vector3() },
   /** share lost to the haze per metre */
@@ -28,7 +29,7 @@ export const lightUniforms = {
   stars: { value: 0 },
 
   /** sunlight, light of the sky and light from the ground as they reach the clouds */
-  cloudLight: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+  cloudLight: { value: new Float32Array(3 * 3) },
   /** a small picture of the clouds in the whole sky, for whatever mirrors them */
   cloudMirror: { value: null as THREE.Texture | null },
   /** share of the sun that comes through the clouds, by place on the ground */
@@ -41,15 +42,15 @@ export const lightUniforms = {
   shadeFar: { value: null as THREE.Texture | null },
   shadeLife: { value: null as THREE.Texture | null },
   /** from the world into each of the three */
-  shadeAt: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] },
+  shadeAt: { value: new Float32Array(3 * 16) },
   /** texels across, metres per texel; the third is 0 while nothing moves */
-  shadeSize: { value: [new THREE.Vector2(1, 1), new THREE.Vector2(1, 1), new THREE.Vector2(1, 0)] },
+  shadeSize: { value: new Float32Array([1, 1, 1, 1, 1, 0]) },
 
   /** see surround.ts */
   rimMap: { value: null as THREE.Texture | null },
   floorMap: { value: null as THREE.Texture | null },
   /** light sent back by walls that stand to the east, south, west and north */
-  wallLight: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
+  wallLight: { value: new Float32Array(4 * 3) },
   /** 1 once the surround maps are painted */
   surroundOn: { value: 0 },
 
@@ -62,8 +63,8 @@ export const lightUniforms = {
 
   /** headlamps that are on, see beams.ts */
   beams: { value: 0 },
-  beamFrom: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
-  beamWay: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
+  beamFrom: { value: new Float32Array(4 * 4) },
+  beamWay: { value: new Float32Array(4 * 3) },
 
   /** 1 keeps the share of soft light in the picture's alpha, for the picture stage; 0 leaves it opaque */
   softKept: { value: 0 },

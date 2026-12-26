@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Lighting, Quality, ViewMode } from '../../contracts'
 import { runtimeState } from '../debug'
+import { wantsCalm } from '../motion/calm'
 import { Cast } from './cast'
 import { FRAME_ORDER } from './frameOrder'
 import type { FleetVehicle, LifeStore } from './store'
@@ -80,7 +81,7 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
     const animate =
       (mode !== 'orbit' || camera.position.distanceTo(runtimeState.target) < CLOSE_VIEW_M) &&
       !document.hidden &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      !wantsCalm()
     if (animate) {
       store.step(dt)
       clock.current.ran += dt

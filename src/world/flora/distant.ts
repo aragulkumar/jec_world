@@ -92,15 +92,12 @@ void main() {
   color /= ${(OVER * OVER).toFixed(1)};
 }`
 
-/** Lays out the layers and tells the shader; the pictures themselves come from \`paint\`. */
+/** Lays out the layers and tells the shader; the pictures themselves come from `paint`. */
 export class FarPictures {
   readonly target: THREE.WebGLArrayRenderTarget
   private readonly layers: number
 
-  constructor(
-    private readonly shapes: THREE.BufferGeometry[],
-    view: number,
-  ) {
+  constructor(view: number) {
     let layer = -1
     let shared = 4
     SHAPES.forEach((_, index) => {
@@ -128,8 +125,8 @@ export class FarPictures {
     floraUniforms.farView.value = view
   }
 
-  /** Paints all pictures: at the start, and again after a lost graphics context has come back. */
-  paint(gl: THREE.WebGLRenderer) {
+  /** Paints all pictures: at the start, and again after a lost graphics context has come back. The shapes are not kept. */
+  paint(gl: THREE.WebGLRenderer, shapes: THREE.BufferGeometry[]) {
     const { width, height, texture } = this.target
     const large = new THREE.WebGLRenderTarget(width * OVER, height * OVER, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
     const brush = plantBrush()
@@ -153,12 +150,13 @@ export class FarPictures {
         brush.uniforms.tile.value.set(tile.z, tile.w, tile.y)
         // One copy for every direction.
         const all = new THREE.InstancedBufferGeometry()
-        all.index = this.shapes[index].index
-        for (const name of ['position', 'normal', 'uv', 'part']) all.setAttribute(name, this.shapes[index].getAttribute(name))
+        all.index = shapes[index].index
+        for (const name of ['position', 'normal', 'uv', 'part']) all.setAttribute(name, shapes[index].getAttribute(name))
         all.instanceCount = VIEWS.turns * VIEWS.rises.length
         const plant = new THREE.Mesh(all, brush)
         plant.frustumCulled = false
         gl.render(plant, camera)
+        all.dispose()
       })
       texture.mipmapsAutoUpdate = layer === this.layers - 1
       sheet.paint(gl, this.target, shrink, layer)

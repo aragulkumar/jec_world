@@ -8,6 +8,7 @@ import type * as THREE from 'three'
 import type { Lighting, Quality } from '../../contracts'
 import { runtimeState } from '../debug'
 import { lightOf } from '../light/light'
+import { wantsCalm } from '../motion/calm'
 import { usePainted } from '../usePainted'
 import { Clouds } from './clouds'
 
@@ -35,7 +36,7 @@ export function Weather({ lighting, quality }: { lighting: Lighting; quality: Qu
     const now = performance.now()
     const passed = (now - last.current) / 1000
     last.current = now
-    const windy = !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const windy = !document.hidden && !wantsCalm()
     const wanted = clouds.step(gl, lightOf(lighting), passed, windy, !runtimeState.lightSettled)
     runtimeState.skySettled = wanted !== 0
     window.clearTimeout(timer.current)

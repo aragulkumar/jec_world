@@ -1,6 +1,7 @@
 /** Spatial grid over walls and circles, so many small agents can stay off them cheaply. */
 import type { CollisionWorld } from '../contracts'
 import type { Vec2 } from '../data/campus'
+import { inRing } from '../data/plane'
 
 const CELL_M = 4
 /** Largest agent radius the grid is built for. */
@@ -18,16 +19,6 @@ export interface Obstacles {
   resolve(point: { x: number; z: number }, radius: number): void
   /** Whether a disc on the ground touches none of the circles: trunks, posts, furniture. */
   clear(x: number, z: number, radius: number): boolean
-}
-
-function inRing(x: number, z: number, ring: Vec2[]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const zi = ring[i][1]
-    const zj = ring[j][1]
-    if (zi > z !== zj > z && x < ((ring[j][0] - ring[i][0]) * (z - zi)) / (zj - zi) + ring[i][0]) inside = !inside
-  }
-  return inside
 }
 
 export function createObstacles(world: CollisionWorld): Obstacles {
@@ -52,18 +43,20 @@ export function createObstacles(world: CollisionWorld): Obstacles {
   for (const item of world.circles) {
     each(item.x - item.r, item.x + item.r, item.z - item.r, item.z + item.r, (cell) => cell.circles.push(item))
   }
-  const bounds = world.polygons.map((polygon) => {
-    const xs = polygon[0].map((p) => p[0])
-    const zs = polygon[0].map((p) => p[1])
-    return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
-  })
+  /** Low and high x and z of each footprint, in one row: everybody who walks asks for all of them at every step. */
+  const bounds = Float64Array.from(
+    world.polygons.flatMap((polygon) => {
+      const xs = polygon[0].map((p) => p[0])
+      const zs = polygon[0].map((p) => p[1])
+      return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
+    }),
+  )
 
   return {
     solid(x, z) {
       if (world.boundary.length > 2 && !inRing(x, z, world.boundary)) return true
-      for (let i = 0; i < bounds.length; i += 1) {
-        const [minX, maxX, minZ, maxZ] = bounds[i]
-        if (x < minX || x > maxX || z < minZ || z > maxZ) continue
+      for (let i = 0; i < world.polygons.length; i += 1) {
+        if (x < bounds[i * 4] || x > bounds[i * 4 + 1] || z < bounds[i * 4 + 2] || z > bounds[i * 4 + 3]) continue
         const polygon = world.polygons[i]
         if (!inRing(x, z, polygon[0])) continue
         let courtyard = false
@@ -82,7 +75,7 @@ export function createObstacles(world: CollisionWorld): Obstacles {
         const t = length2 === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - a[0]) * dx + (point.z - a[1]) * dz) / length2))
         const ox = point.x - a[0] - t * dx
         const oz = point.z - a[1] - t * dz
-        const distance = Math.hypot(ox, oz)
+        const distance = Math.sqrt(ox * ox + oz * oz)
         if (distance >= radius || distance < 1e-9) continue
         point.x += (ox * (radius - distance)) / distance
         point.z += (oz * (radius - distance)) / distance
@@ -91,7 +84,7 @@ export function createObstacles(world: CollisionWorld): Obstacles {
         const ox = point.x - item.x
         const oz = point.z - item.z
         const reach = item.r + radius
-        const distance = Math.hypot(ox, oz)
+        const distance = Math.sqrt(ox * ox + oz * oz)
         if (distance >= reach || distance < 1e-9) continue
         point.x += (ox * (reach - distance)) / distance
         point.z += (oz * (reach - distance)) / distance
