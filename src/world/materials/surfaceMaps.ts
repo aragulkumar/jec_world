@@ -4,6 +4,7 @@
  * image files are shipped or copied.
  */
 import * as THREE from 'three'
+import { painterOf, Sheet } from '../light/sheet'
 
 /** Layers of the array, in the order in which they are painted. */
 export const SURFACE = {
@@ -25,13 +26,6 @@ export const SURFACE = {
 } as const
 
 const LAYERS = Object.keys(SURFACE).length
-
-const VERTEX = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}`
 
 interface Recipe {
   /** soft noises summed over octaves: cells across, cells up, octaves */
@@ -69,9 +63,12 @@ const RECIPES: Record<keyof typeof SURFACE, Recipe> = {
  * Each noise is called in one place only and the loops run to a number the compiler does not know:
  * some drivers otherwise unroll all of it and need seconds to compile the program.
  */
-const FRAGMENT = /* glsl */ `
+export const SURFACES = /* glsl */ `
+precision highp float;
 precision highp int;
-varying vec2 vUv;
+precision highp sampler2D;
+in vec2 spot;
+out vec4 made;
 uniform int layer;
 uniform float texel;
 /** 256 by 256 texels of random numbers */
@@ -202,13 +199,13 @@ vec4 surface(vec2 uv) {
 void main() {
   vec4 at[3];
   // Here, a texel to the right and a texel up: the differences in height are the slope.
-  for (int k = 0; k < nine / 3; k += 1) at[k] = surface(vUv + texel * vec2(k == 1, k == 2));
+  for (int k = 0; k < nine / 3; k += 1) at[k] = surface(spot + texel * vec2(k == 1, k == 2));
   if (layer == ${SURFACE.macro}) {
-    gl_FragColor = at[0];
+    made = at[0];
     return;
   }
   vec2 slope = (vec2(at[1].x, at[2].x) - at[0].x) / (texel * 100.0);
-  gl_FragColor = vec4(0.5 + 0.5 * clamp(slope, -1.0, 1.0), clamp(at[0].yz, 0.0, 1.0));
+  made = vec4(0.5 + 0.5 * clamp(slope, -1.0, 1.0), clamp(at[0].yz, 0.0, 1.0));
 }`
 
 /** Random numbers that are the same at every start. */
@@ -248,32 +245,22 @@ const filled = (list: number[][], size: number, width: number) =>
 /** Paints every layer. Runs once at start and again when the browser has lost and restored the context. */
 export function paintSurfaces(renderer: THREE.WebGLRenderer, target: THREE.WebGLArrayRenderTarget) {
   const dice = diceTexture()
-  const material = new THREE.ShaderMaterial({
-    vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
-    uniforms: {
-      layer: { value: 0 },
-      texel: { value: 1 / target.width },
-      dice: { value: dice },
-      clouds: { value: [] as number[] },
-      ripples: { value: [] as number[] },
-      grains: { value: [] as number[] },
-      blades: { value: [] as number[] },
-      counts: { value: [] as number[] },
-      bend: { value: 0 },
-      nine: { value: 9 },
-    },
-    depthTest: false,
-    depthWrite: false,
-    toneMapped: false,
+  const painter = painterOf(SURFACES, {
+    layer: { value: 0 },
+    texel: { value: 1 / target.width },
+    dice: { value: dice },
+    clouds: { value: [] as number[] },
+    ripples: { value: [] as number[] },
+    grains: { value: [] as number[] },
+    blades: { value: [] as number[] },
+    counts: { value: [] as number[] },
+    bend: { value: 0 },
+    nine: { value: 9 },
   })
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)
-  quad.frustumCulled = false
-  const camera = new THREE.Camera()
-  const before = renderer.getRenderTarget()
+  const sheet = new Sheet()
   for (const [name, layer] of Object.entries(SURFACE)) {
     const { clouds, ripples = [], grains = [], blades = [], bend = 0 } = RECIPES[name as keyof typeof SURFACE]
-    const { uniforms } = material
+    const { uniforms } = painter
     uniforms.layer.value = layer
     uniforms.clouds.value = filled(clouds, 3, 3)
     uniforms.ripples.value = filled(ripples, 3, 2)
@@ -281,11 +268,7 @@ export function paintSurfaces(renderer: THREE.WebGLRenderer, target: THREE.WebGL
     uniforms.blades.value = filled(blades.map((count) => [count]), 3, 1)
     uniforms.counts.value = [clouds.length, ripples.length, grains.length, blades.length]
     uniforms.bend.value = bend
-    renderer.setRenderTarget(target, layer)
-    renderer.render(quad, camera)
+    sheet.paint(renderer, target, painter, layer)
   }
-  renderer.setRenderTarget(before)
-  quad.geometry.dispose()
-  material.dispose()
-  dice.dispose()
+  for (const part of [sheet, painter, dice]) part.dispose()
 }

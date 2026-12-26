@@ -7,13 +7,14 @@ import type { Quality } from '../contracts'
 import type { Vec2 } from '../data/campus'
 import { surroundings, type SurroundingRoadClass } from '../data/surroundings'
 import { OUTSIDE_LEVEL_M, ROAD_LAYER_Y } from './config'
-import { noise } from './foliage'
+import { noise } from './noise'
 import { buildBanks } from './ground/edges'
 import { groundMaterial, HORIZON_M } from './ground/groundShader'
 import { openEdges } from './ground/outline'
 import { roadPieces } from './ground/roads'
 import { buildShore } from './ground/shore'
 import { GROUND_ORDER } from './GroundLayers'
+import { Instances } from './Instances'
 import { Mesher, type Flat } from './landmarks/mesher'
 import { ringDistance } from './landmarks/replaced'
 import type { Finish } from './materials/kinds'
@@ -121,7 +122,7 @@ export function Surroundings({ boundary, quality }: { boundary: Vec2[]; quality:
         ground: outsideGround(boundary),
         groundMaterial: groundMaterial(),
         massing: massing(quality === 'high'),
-        massingMaterial: surfaceMaterial({ vertexColors: true }, { panel: true }),
+        massingMaterial: surfaceMaterial(),
       }),
       [boundary, quality],
     ),
@@ -130,7 +131,7 @@ export function Surroundings({ boundary, quality }: { boundary: Vec2[]; quality:
   return (
     <group name="surroundings">
       <mesh name="context-ground" geometry={resources.ground} material={resources.groundMaterial} receiveShadow renderOrder={GROUND_ORDER + 100} dispose={null} />
-      <mesh name="context-buildings" geometry={resources.massing} material={resources.massingMaterial} dispose={null} />
+      <Instances name="context-buildings" geometry={resources.massing} material={resources.massingMaterial} />
     </group>
   )
 }

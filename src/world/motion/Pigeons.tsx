@@ -8,8 +8,9 @@ import * as THREE from 'three'
 import type { Lighting, Quality } from '../../contracts'
 import { landmarks } from '../../data/landmarks'
 import { GROUND_Y, pigeonFlock } from '../../sim/birds'
+import { Mesher, type Point } from '../landmarks/mesher'
 import { SURFACE_Y } from '../landmarks/plaza'
-import { patchMaterial } from '../materials/patch'
+import { surfaceMaterial } from '../materials/surfaceShader'
 import { useDisposable } from '../resources'
 
 const FRAME_MS = 1000 / 30
@@ -20,26 +21,30 @@ const SIZE = 1.15
 /** With reduced motion the flock sits still, at a time when all of it is on the ground. */
 const STILL_AT_S = 30
 
-type Triangle = [number[], number[], number[], string]
+type Triangle = [Point, Point, Point, string]
 
-function solid(triangles: Triangle[]): THREE.BufferGeometry {
-  const color = new THREE.Color()
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(triangles.flatMap(([a, b, c]) => [...a, ...b, ...c]), 3))
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(triangles.flatMap(([, , , hex]) => Array(3).fill(color.set(hex).toArray()).flat()), 3))
-  geometry.computeVertexNormals()
-  return geometry
+/** Closed shapes are seen from outside only, given with their middle; `thin` ones from both sides. */
+function solid(closed: [middle: Point, faces: Triangle[]][], thin: Triangle[]): THREE.BufferGeometry {
+  const mesh = new Mesher()
+  for (const [middle, faces] of closed) {
+    for (const [a, b, c, color] of faces) {
+      const out = [0, 1, 2].map((axis) => (a[axis] + b[axis] + c[axis]) / 3 - middle[axis]) as Point
+      mesh.faceTri(a, b, c, out, { color, surface: 'feather' })
+    }
+  }
+  for (const [a, b, c, color] of thin) mesh.tri(a, b, c, { color, surface: 'feather' }).tri(a, c, b, { color, surface: 'feather' })
+  return mesh.geometry()
 }
 
 /** Faces -Z, like the vehicles. The legs reach the paving when the bird stands at GROUND_Y. */
 function bodyGeometry(): THREE.BufferGeometry {
-  const [breast, rump, back, belly] = [[0, 0.03, -0.17], [0, 0.02, 0.2], [0, 0.11, -0.02], [0, -0.08, -0.03]]
-  const [left, right] = [[-0.09, 0.01, -0.03], [0.09, 0.01, -0.03]]
-  const [beak, nape, crown, throat] = [[0, 0.13, -0.29], [0, 0.13, -0.11], [0, 0.2, -0.18], [0, 0.05, -0.14]]
-  const [cheekLeft, cheekRight] = [[-0.05, 0.13, -0.18], [0.05, 0.13, -0.18]]
+  const [breast, rump, back, belly]: Point[] = [[0, 0.03, -0.17], [0, 0.02, 0.2], [0, 0.11, -0.02], [0, -0.08, -0.03]]
+  const [left, right]: Point[] = [[-0.09, 0.01, -0.03], [0.09, 0.01, -0.03]]
+  const [beak, nape, crown, throat]: Point[] = [[0, 0.13, -0.29], [0, 0.13, -0.11], [0, 0.2, -0.18], [0, 0.05, -0.14]]
+  const [cheekLeft, cheekRight]: Point[] = [[-0.05, 0.13, -0.18], [0.05, 0.13, -0.18]]
   const feet = (GROUND_Y - SURFACE_Y) / SIZE
   const [grey, pale, dark] = ['#7b8494', '#a2a8b3', '#4d5b72']
-  return solid([
+  const body: Triangle[] = [
     [breast, back, left, grey],
     [breast, right, back, grey],
     [rump, left, back, grey],
@@ -48,6 +53,8 @@ function bodyGeometry(): THREE.BufferGeometry {
     [breast, belly, right, pale],
     [rump, belly, left, pale],
     [rump, right, belly, pale],
+  ]
+  const head: Triangle[] = [
     [beak, crown, cheekLeft, dark],
     [beak, cheekRight, crown, dark],
     [beak, cheekLeft, throat, dark],
@@ -56,17 +63,20 @@ function bodyGeometry(): THREE.BufferGeometry {
     [nape, crown, cheekRight, dark],
     [nape, throat, cheekLeft, dark],
     [nape, cheekRight, throat, dark],
+  ]
+  const tailAndLegs: Triangle[] = [
     [rump, [-0.07, 0.01, 0.31], [0.07, 0.01, 0.31], '#3f4654'],
     [[-0.035, -0.05, 0], [-0.025, -feet, -0.02], [-0.035, -0.05, -0.025], '#b0655a'],
     [[0.035, -0.05, 0], [0.025, -feet, -0.02], [0.035, -0.05, -0.025], '#b0655a'],
-  ])
+  ]
+  return solid([[[0, 0.02, 0], body], [[0, 0.12, -0.18], head]], tailAndLegs)
 }
 
 /** One wing reaching along +X from its root; the same shape fore and aft, so it serves both sides. */
 function wingGeometry(): THREE.BufferGeometry {
-  const [front, back] = [[0, 0, -0.09], [0, 0, 0.09]]
-  const [midFront, midBack, tip] = [[0.22, 0, -0.065], [0.22, 0, 0.065], [0.42, 0, 0]]
-  return solid([
+  const [front, back]: Point[] = [[0, 0, -0.09], [0, 0, 0.09]]
+  const [midFront, midBack, tip]: Point[] = [[0.22, 0, -0.065], [0.22, 0, 0.065], [0.42, 0, 0]]
+  return solid([], [
     [front, midBack, midFront, '#737b8a'],
     [front, back, midBack, '#737b8a'],
     [midFront, midBack, tip, '#4a505d'],
@@ -80,11 +90,13 @@ export function Pigeons({ lighting, quality }: { lighting: Lighting; quality: Qu
   const centre = useMemo(() => new THREE.Sphere(new THREE.Vector3(...flock.centre), flock.radius), [flock])
   const resources = useDisposable(
     useMemo(() => {
-      const material = patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+      const material = surfaceMaterial()
       const body = bodyGeometry()
       const wing = wingGeometry()
       const bodies = new THREE.InstancedMesh(body, material, flock.count)
       const wings = new THREE.InstancedMesh(wing, material, flock.count * 2)
+      // With a colour of their own they share the shader program of everything built.
+      for (const mesh of [bodies, wings]) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * 3).fill(1), 3)
       bodies.name = 'pigeons'
       wings.name = 'pigeon-wings'
       // Their bounds move every frame.

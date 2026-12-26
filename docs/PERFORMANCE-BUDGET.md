@@ -54,14 +54,14 @@ Measured with `pnpm qa:bench` before the programme and after each phase; the tab
 
 | Area | Target | Phase | Status |
 | --- | --- | --- | --- |
-| Initial compressed JS + CSS + fonts | ≤ 1.2 MB; ideally ≤ 0.6 MB | 5 | 0.37 MB — met for Phase 1; hold after detail phases |
-| Steady-state draw calls | < 100 on phone quality | 3–5 | 84 for the 18-building massing baseline; re-measure after every Phase 2/3 batch |
-| Rendered triangles | < 150,000 on phone quality | 3–5 | 1,277 for the massing baseline |
-| Device pixel ratio | ≤ 1.75, adaptive reduction on slow frames | 5 | Capped at 1.75 on high detail and 1.25 on low detail; adaptive reduction not added |
-| Shadow cost | One 2048² map desktop; lower size or disabled on phone quality | 5 | 2048² in Phase 1 |
-| Repeated detail | Instanced windows, trees, lamps; merged static meshes; LODs for foliage | 3–5 | Not started |
+| Initial compressed JS + CSS + fonts | ≤ 1.2 MB; ideally ≤ 0.6 MB | 5 | 0.60 MB; the interface alone needs 0.17 MB |
+| Steady-state draw calls | < 110 on phone quality | 3–5 | At most 45, checked by `tests/e2e/budget.spec.ts` |
+| Rendered triangles | < 150,000 on phone quality | 3–5 | At most 102,000, checked by the same test |
+| Device pixel ratio | ≤ 1.75, adaptive reduction on slow frames | 5 | Capped at 1.75 on high detail and 1.25 on low detail; reduced in steps on slow graphics cards (`src/sim/resolution.ts`) |
+| Shadow cost | One 2048² map desktop; lower size or disabled on phone quality | 5 | Two maps of 2048² and one of 1024² on high detail, two of 1024² on low; still things are drawn into them only when needed |
+| Repeated detail | Instanced windows, trees, lamps; merged static meshes; LODs for foliage | 3–5 | Done |
 | External requests | None at runtime | 1–5 | None |
-| Walk-mode code and photos | Lazy-loaded; not in initial bundle | 4–5 | Not started |
+| 3D view, full map, photos, credits | Lazy-loaded; not in the first script | 4–5 | Done |
 | Physical mid-range phone | Sustained target 30 FPS | 5 | Unmeasured; report as unverified |
 
 ## How to re-measure

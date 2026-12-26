@@ -15,8 +15,8 @@ const RISING = [
   'landmarks-water',
   'landmarks-flags',
   'landmarks-nets',
-  'landmarks-kerbs',
   'vehicles',
+  'life-sun-patches',
   'people',
 ]
 /** Hides and shows itself, so only its height is touched. */

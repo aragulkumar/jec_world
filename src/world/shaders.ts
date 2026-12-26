@@ -1,0 +1,238 @@
+/**
+ * Has the graphics card compile the shader programs of the scene while the scene itself is still being
+ * built. A program depends on the kind of object and on its material, not on what is drawn, so one empty
+ * object of each kind is enough. `tests/e2e/loading.spec.ts` fails when something is drawn that has none here.
+ */
+import * as THREE from 'three'
+import type { Quality } from '../contracts'
+import { facadeMaterials } from './buildings/facadeMaterial'
+import { signMaterial } from './BuildingMassing'
+import { plantBrush, SHRINK } from './flora/distant'
+import { floraMaterials } from './flora/floraShader'
+import { footMaterial } from './flora/footShade'
+import { grassMaterial } from './flora/grassShader'
+import { groundMaterial } from './ground/groundShader'
+import { PLAN, planBrushes } from './ground/groundMap'
+import { netMaterial } from './landmarks/Landmarks'
+import { clothMaterial, clothShade, sprayMaterial } from './landmarks/motionShaders'
+import { sunPatchMaterial } from './life/sunPatches'
+import { SHADE_LIGHTS } from './light/shade'
+import { painterOf } from './light/sheet'
+import { COMPOSE, CORNERS } from './light/stage'
+import { FLOOR, RIM } from './light/surround'
+import { atDetail } from './materials/patch'
+import { SURFACES } from './materials/surfaceMaps'
+import { surfaceMaterial } from './materials/surfaceShader'
+import { peopleMaterials } from './people/people'
+import { haloMaterial } from './Scenery'
+import { NOISE } from './sky/cloudNoise'
+import { MIRROR } from './sky/clouds'
+import { MARCH, SHADE } from './sky/cloudShader'
+import { skyMaterial } from './sky/Sky'
+import { drawingSheet } from './textures'
+import { vehicleMaterials } from './vehicles/vehicles'
+
+/** One triangle with everything a material may ask for, and one with only its corners. Neither covers a pixel. */
+const corners = () => new THREE.Float32BufferAttribute(new Float32Array(9), 3)
+const full = new THREE.BufferGeometry()
+  .setAttribute('position', corners())
+  .setAttribute('normal', corners())
+  .setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12), 4))
+const bare = new THREE.BufferGeometry().setAttribute('position', corners())
+
+const one = (material: THREE.Material, geometry = full) => new THREE.Mesh(geometry, material)
+function many(material: THREE.Material, tinted = true) {
+  const mesh = new THREE.InstancedMesh(full, material, 1)
+  if (tinted) mesh.setColorAt(0, new THREE.Color())
+  return mesh
+}
+function batch(material: THREE.Material, tinted: boolean) {
+  const mesh = new THREE.BatchedMesh(1, 3, 0, material)
+  const instance = mesh.addInstance(mesh.addGeometry(full))
+  if (tinted) mesh.setColorAt(instance, new THREE.Color())
+  mesh.perObjectFrustumCulled = mesh.sortObjects = false
+  return mesh
+}
+/** A material as three sets it up to draw the shadow of something made of `of`. */
+function shadow(of: THREE.Material, own: THREE.Material = new THREE.MeshDepthMaterial()) {
+  own.side = THREE.DoubleSide
+  own.alphaTest = of.alphaToCoverage ? 0.5 : of.alphaTest
+  return own
+}
+
+interface Kit {
+  /** what paints textures and does the last steps of a picture */
+  painters?: THREE.Object3D[]
+  seen?: THREE.Object3D[]
+  shadows?: THREE.Object3D[]
+}
+
+interface Kits {
+  /** the land with its trees and the buildings around, on which the opening starts */
+  plan: Kit
+  /** what stands on the campus */
+  campus: Kit
+  /** people, plants and vehicles close by, and the night */
+  rest: Kit[]
+}
+
+function kits(quality: Quality): Kits {
+  const blank = new THREE.Texture()
+  const surface = surfaceMaterial()
+  const plants = floraMaterials(quality === 'high')
+  const vehicles = vehicleMaterials(blank, blank)
+  const people = peopleMaterials({ value: null })
+  const painters = [SURFACES, SHRINK, PLAN, RIM, NOISE, MARCH, SHADE, FLOOR]
+  // Phones draw straight to the screen, and their glass mirrors a plain sky.
+  if (quality === 'high') painters.push(MIRROR, CORNERS, COMPOSE)
+  return {
+    plan: {
+      painters: [...painters.map((fragment) => painterOf(fragment, {})), plantBrush(), ...planBrushes(new THREE.Vector4())].map((material) => one(material)),
+      seen: [...[groundMaterial(), skyMaterial(), plants.far].map((material) => one(material)), one(footMaterial(blank), bare), many(surface)],
+      shadows: [many(shadow(surface)), one(shadow(plants.far, plants.farShade))],
+    },
+    campus: {
+      seen: [
+        ...[facadeMaterials('#fff').wall, signMaterial(blank), clothMaterial(), sprayMaterial(), netMaterial(blank)].map((material) => one(material)),
+        batch(vehicles.solid, true),
+        many(vehicles.shade),
+        many(sunPatchMaterial(), false),
+      ],
+      shadows: [one(shadow(surface))],
+    },
+    rest: [
+      { seen: [batch(plants.near, true)], shadows: [batch(shadow(plants.near, plants.nearShade), true)] },
+      { seen: [batch(people.seen, false)], shadows: [batch(shadow(people.seen, people.shade), false)] },
+      { seen: [batch(vehicles.panes, true)], shadows: [batch(shadow(vehicles.solid), true), one(shadow(surface, clothShade()))] },
+      { seen: [one(grassMaterial(), bare), new THREE.Points(bare, haloMaterial(blank))] },
+    ],
+  }
+}
+
+/** The parts of three's programs that its types leave out. */
+interface Program {
+  isReady: () => boolean
+  getUniforms: () => unknown
+  getAttributes: () => unknown
+}
+
+const camera = new THREE.PerspectiveCamera()
+
+function lights() {
+  return Array.from({ length: SHADE_LIGHTS }, () => {
+    const light = new THREE.DirectionalLight()
+    light.castShadow = true
+    light.shadow.autoUpdate = false
+    return light
+  })
+}
+
+export class Shaders {
+  /** kept, because a program goes when the last material that uses it goes */
+  private readonly made = new Map<Quality, Kits>()
+  private readonly waiting: (() => void)[] = []
+  /** compiled, but not drawn with yet */
+  private readonly fresh: { quality: Quality; kit: Kit }[] = []
+  private fence: WebGLSync | null = null
+
+  constructor(
+    private readonly gl: THREE.WebGLRenderer,
+    private readonly scene: THREE.Scene,
+  ) {}
+
+  /** Starts what the first picture needs: with `flat` only the plan, else the campus too. What is left waits for `next`. */
+  start(quality: Quality, flat: boolean) {
+    if (this.made.has(quality)) return
+    // Once the card is compiling, questions like these are answered only when it is done, and the first canvas has to wait too.
+    drawingSheet(1).fillRect(0, 0, 1, 1)
+    this.gl.extensions.has('WEBGL_multi_draw')
+    this.gl.extensions.has('WEBGL_clip_cull_distance')
+    this.gl.capabilities.getMaxAnisotropy()
+    const made = atDetail(quality === 'high', () => kits(quality))
+    this.made.set(quality, made)
+    this.compile(quality, made.plan)
+    if (!flat) this.compile(quality, made.campus)
+    for (const kit of [...(flat ? [made.campus] : []), ...made.rest]) this.waiting.push(() => this.compile(quality, kit))
+    // Sent off now: the page is busy for a while from here on.
+    this.gl.getContext().flush()
+  }
+
+  /** Starts another piece of the rest and tells whether there was one. */
+  next(): boolean {
+    const work = this.waiting.shift()
+    work?.()
+    return work !== undefined
+  }
+
+  /** Forgets everything, after the graphics context has been lost. */
+  forget() {
+    this.made.clear()
+    this.waiting.length = this.fresh.length = 0
+    this.fence = null
+  }
+
+  /** Looks after what has been started, without ever waiting for the card, and tells whether all of it can be drawn with. */
+  settle(): boolean {
+    const programs = (this.gl.info.programs ?? []) as unknown as Program[]
+    if (!programs.every((program) => program.isReady())) return false
+    if (this.fresh.length) {
+      // All questions first: each is answered only after everything before it is done.
+      for (const program of programs) {
+        program.getUniforms()
+        program.getAttributes()
+      }
+      for (const { quality, kit } of this.fresh.splice(0)) this.rehearse(quality, kit)
+      const context = this.gl.getContext() as WebGL2RenderingContext
+      this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      context.flush()
+      return false
+    }
+    if (!this.fence) return true
+    const context = this.gl.getContext() as WebGL2RenderingContext
+    if (context.getSyncParameter(this.fence, context.SYNC_STATUS) !== context.SIGNALED) return false
+    context.deleteSync(this.fence)
+    this.fence = null
+    return true
+  }
+
+  private compile(quality: Quality, kit: Kit) {
+    const { painters = [], seen = [], shadows = [] } = kit
+    const { gl, scene } = this
+    const group = (objects: THREE.Object3D[]) => Object.assign(new THREE.Group(), { children: objects })
+    // The scene remembers its lights, so its first shadows already find the right programs.
+    const missing = scene.children.some((child) => (child as THREE.Light).isLight) ? [] : lights()
+    // Whatever is painted or drawn as a shadow keeps plain numbers, unlike a picture for the screen.
+    this.draw(quality, new THREE.WebGLRenderTarget(1, 1), () => {
+      gl.compile(group(painters), camera)
+      gl.compile(group([...shadows, ...missing]), camera, scene)
+    })
+    this.draw(quality, null, () => gl.compile(group([...seen, ...missing]), camera, scene))
+    this.fresh.push({ quality, kit })
+  }
+
+  /**
+   * Draws everything once, too small to see. Many drivers finish a program only when it is first drawn
+   * with, for the kind of picture it is drawn into, and that would hold up the first real picture.
+   */
+  private rehearse(quality: Quality, { seen = [], shadows = [] }: Kit) {
+    const stage = (objects: THREE.Object3D[]) => {
+      const scene = new THREE.Scene()
+      for (const object of objects) object.frustumCulled = false
+      scene.children = [...objects, ...lights()]
+      return scene
+    }
+    const picture = new THREE.WebGLRenderTarget(4, 4, { samples: 4, colorSpace: THREE.SRGBColorSpace })
+    picture.texture.internalFormat = 'RGBA8'
+    this.draw(quality, Object.assign(picture, { isXRRenderTarget: true }), () => this.gl.render(stage(seen), camera))
+    this.draw(quality, new THREE.WebGLRenderTarget(4, 4, { format: THREE.RedFormat }), () => this.gl.render(stage(shadows), camera))
+  }
+
+  private draw(quality: Quality, target: THREE.WebGLRenderTarget | null, work: () => void) {
+    const { gl } = this
+    const before = gl.getRenderTarget()
+    gl.setRenderTarget(target)
+    atDetail(quality === 'high', work)
+    gl.setRenderTarget(before)
+    target?.dispose()
+  }
+}

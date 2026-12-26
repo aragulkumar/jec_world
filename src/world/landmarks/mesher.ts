@@ -28,6 +28,8 @@ interface Data {
   motion?: boolean
   /** drawn by a material that knows nothing of kinds and edges */
   bare?: boolean
+  /** what stays below this height throws no shadow, in metres; see Instances.tsx */
+  shadowsFrom?: number
 }
 
 const finishOf = (look: Look): Finish => (typeof look === 'string' ? { color: look } : look)
@@ -274,7 +276,10 @@ export class Mesher extends SurfaceMesh {
   }
 
   geometry(): THREE.BufferGeometry {
+    if (this.data.laid) this.highestFirst()
+    const casting = this.data.shadowsFrom ? this.lowLast(this.data.shadowsFrom) : undefined
     const geometry = this.pack(this.data.bare, this.data.laid)
+    if (casting !== undefined) geometry.userData.casting = casting
     if (this.data.laid) geometry.setAttribute('laid', new THREE.Float32BufferAttribute(this.slabs, 4))
     if (this.data.uv) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
     if (this.data.motion) geometry.setAttribute('motion', new THREE.Float32BufferAttribute(this.extra, 3))

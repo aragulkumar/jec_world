@@ -12,6 +12,9 @@ const SHADED = (plant: Plant) => SHAPES[plant.shape].name !== 'reed'
 /** Above the ground, clear of the layers that lie on it. */
 const LIFT_M = 0.03
 
+export const footMaterial = (map: THREE.Texture) =>
+  new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetUnits: -4 })
+
 export function footShade(all: Plant[]): THREE.Mesh {
   const plants = all.filter(SHADED)
   const position = new Float32Array(plants.length * 12)
@@ -30,10 +33,7 @@ export function footShade(all: Plant[]): THREE.Mesh {
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true))
   geometry.setIndex(new THREE.BufferAttribute(index, 1))
-  const mesh = new THREE.Mesh(
-    geometry,
-    new THREE.MeshBasicMaterial({ map: contactShade(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetUnits: -4 }),
-  )
+  const mesh = new THREE.Mesh(geometry, footMaterial(contactShade()))
   mesh.name = 'plants-foot'
   mesh.frustumCulled = false
   return mesh

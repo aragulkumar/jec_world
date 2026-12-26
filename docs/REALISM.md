@@ -327,3 +327,57 @@ GPU memory: 153 → 167 MB on the desktop profile, 53 → 56 MB on the phone pro
 - Phones: no dust in the light, and glass and water mirror the clear sky without clouds.
 - The far shore is not mirrored in ponds.
 - It never rains, and the cloud cover is the same at every time of day.
+
+## Phase 8: performance
+
+Start and regression pairs from identical cameras: [`compare/8-performance`](../reports/visual-qa/realism/compare/8-performance). Numbers: [`realism-phase-8.json`](../reports/performance/realism-phase-8.json), [`realism-phase-8-load.json`](../reports/performance/realism-phase-8-load.json).
+
+**What limited it.** The page stood still while the graphics card compiled 38 programs, 1.9 s in all on an Intel Iris Xe, and again whenever something was first seen from close by. The interface waited for three.js. The ground took 42 % of the GPU time at street level. Slow graphics cards got every pixel, however long that took.
+
+**What changed**
+
+- Shaders are compiled in the background while the scene is built, 29 programs instead of 38. The opening starts as soon as the plan of the campus can be drawn; buildings rise when theirs are ready. Nothing is compiled after the start.
+- The first script holds the interface and the maps only: 124 instead of 247 KB gzip.
+- Ground and walls: each costly function is called once, work in shade is skipped, hidden pixels are rejected by depth first. A soft shadow takes five reads instead of nine wherever those agree.
+- Walls, landmarks and street furniture share one material and one program.
+- People find their way with a grid of obstacles instead of testing each one.
+- On a slow graphics card the resolution goes down in steps, and up again where that does not help.
+
+**What it brings**, measured in turn with phase 7 on an Intel Iris Xe:
+
+| Profile | View | Frame ms | FPS | CPU ms | GPU ms | Draw calls | Triangles |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop | Aerial | 14.0 → 12.9 | 71 → 78 | 0.6 → 0.4 | 8.2 → 7.8 | 50 → 48 | 136,937 → 138,939 |
+| Desktop | Campus | 13.4 → 12.4 | 75 → 81 | 1.2 → 1.1 | 7.4 → 7.2 | 45 → 43 | 136,894 → 138,896 |
+| Desktop | Street | 12.4 → 11.5 | 81 → 87 | 1.3 → 1.3 | 7.3 → 5.8 | 51 → 49 | 272,573 → 274,475 |
+| Desktop | Avenue | 13.3 → 13.2 | 75 → 76 | 0.6 → 0.6 | 8.1 → 7.9 | 31 → 30 | 171,198 → 173,490 |
+| Desktop | Gate | 13.0 → 11.9 | 77 → 84 | 1.6 → 1.3 | 7.3 → 6.6 | 56 → 54 | 181,799 → 184,017 |
+| Desktop | Sports ground | 12.3 → 11.3 | 81 → 88 | 1.4 → 1.3 | 6.7 → 6.0 | 50 → 48 | 163,527 → 165,745 |
+| Phone | Aerial | 7.3 → 6.8 | 137 → 147 | 2.1 → 1.7 | 2.7 → 2.4 | 40 → 38 | 78,114 → 79,900 |
+| Phone | Campus | 7.8 → 7.6 | 128 → 132 | 2.7 → 2.4 | 2.8 → 2.3 | 36 → 34 | 76,232 → 78,018 |
+| Phone | Street | 9.7 → 8.0 | 103 → 125 | 3.3 → 3.0 | 2.5 → 1.6 | 33 → 31 | 83,928 → 85,930 |
+| Phone | Avenue | 7.1 → 6.8 | 141 → 147 | 2.5 → 2.3 | 1.9 → 1.6 | 22 → 21 | 73,296 → 75,372 |
+| Phone | Gate | 10.6 → 9.2 | 94 → 109 | 3.1 → 2.6 | 3.5 → 2.3 | 42 → 40 | 87,812 → 89,598 |
+| Phone | Sports ground | 9.7 → 9.0 | 103 → 111 | 2.8 → 2.3 | 2.4 → 3.0 | 36 → 34 | 73,319 → 75,105 |
+
+| | Desktop | Phone |
+| --- | ---: | ---: |
+| First picture, cold start | 4.33 → 2.86 s | 6.93 → 3.72 s |
+| Complete | 5.99 → 5.14 s | 8.61 → 5.86 s |
+| Script time until then | 5.48 → 3.04 s | 7.83 → 4.83 s |
+| Interface at 10 Mbit/s | 0.43 → 0.31 s | 0.58 → 0.43 s |
+| GPU memory | 167 → 167 MB | 56 → 56 MB |
+| JavaScript heap | 22.8 → 23.2 MB | 22.3 → 22.6 MB |
+
+Nothing visible changed: over 19 views on each of two graphics cards the largest difference is 0.29 % of full brightness, and no view has more than 6 more pixels that stand alone ([Intel](../reports/visual-qa/realism/compare/8-performance/regression-intel.json), [RTX](../reports/visual-qa/realism/compare/8-performance/regression-rtx.json)).
+
+That was not so at first. The rounded edges of surfaces took derivatives behind a condition, where GLSL leaves them undefined, and Intel's compiler returned leftovers: [black dots along the edges of roofs](../reports/visual-qa/realism/compare/8-performance/edges-intel.jpg), 1,373 lone pixels in the campus view instead of 195. The comparison had only been made on the RTX card. `pnpm qa:compare` now takes several cards (`--gpu gl,vulkan`) and counts lone pixels (`--max-specks`).
+
+**Tried and left out.** Uploading textures in turns over several pictures, and shaders compiled for 16 lanes: neither gave a gain that could be measured.
+
+**Still open**
+
+- Memory is unchanged; that is phase 11.
+- 0.36 s of the opening still pass in one piece, while buildings are handed to the graphics card.
+- Clouds drift at rest on computers, six pictures a second. Phase 7 took such a computer for a slow one, because the compiling at the start held it up, and left them standing.
+- No physical phone has been measured.

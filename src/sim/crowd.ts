@@ -6,9 +6,9 @@
  * they take, the company they keep and whoever comes towards them; only what must never happen, two
  * people in one place or somebody inside a wall or a vehicle, is put right at once.
  */
-import type { CollisionWorld, LifeData } from '../contracts'
+import type { LifeData } from '../contracts'
 import type { Actors } from './actors'
-import { createObstacles, type Obstacles } from './obstacles'
+import type { Obstacles } from './obstacles'
 import { createRandom } from './random'
 import { VEHICLE_SPECS } from './vehicle'
 
@@ -210,13 +210,12 @@ const IN_TWOS = 0.45
 
 export function createCrowd(
   life: LifeData,
-  world: CollisionWorld,
+  obstacles: Obstacles,
   options: { seed?: number; walkers?: number; gatherings?: boolean; seats?: readonly Seat[] } = {},
 ): Crowd {
   const { seed = 1, walkers = 40, gatherings = true, seats = [] } = options
   const random = createRandom(seed)
   const between = (low: number, high: number) => low + random() * (high - low)
-  const obstacles = createObstacles(world)
   const paths = buildPaths(life, obstacles)
   const total = paths.reduce((sum, path) => sum + path.weight, 0)
   const spot: Spot = { x: 0, z: 0, fx: 0, fz: -1 }

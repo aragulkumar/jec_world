@@ -2,29 +2,29 @@
  * Side-by-side captures of two builds: same camera, time of day, window and quality, and a measured difference.
  *
  *   node scripts/qa/compare.mjs --set ground --before /path/to/old/dist --after dist --out reports/visual-qa/realism/compare/6-ground
- *   node scripts/qa/compare.mjs --set regression --before /path/to/old/dist --max-change 1
+ *   node scripts/qa/compare.mjs --set regression --before /path/to/old/dist --gpu gl,vulkan --max-change 1 --max-specks 40
  *
  * Both halves are screenshots of the running app. Moving things stand still (reduced motion), so that both show the
- * same moment. With --max-change the run fails if any view differs by more than that many percent of full brightness.
- * Options: --only name,name  --gpu gl|vulkan|swiftshader (gl)  --pages 3  --before-label, --after-label (caption text).
+ * same moment. With --max-change the run fails if any view differs by more than that many percent of full brightness,
+ * with --max-specks if any has that many more pixels standing alone among four much darker or much brighter ones:
+ * a shader gone wrong at an edge shows as such dots, often on one kind of graphics card only, and hardly moves the mean.
+ * Options: --only name,name  --gpu gl|vulkan|swiftshader or several (gl)  --pages 3  --before-label, --after-label (caption text).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DESKTOP, frames, launch, openCampus, options, PHONE, serve, setLight } from './browser.mjs'
 import { COMPARE_SETS } from './compare-views.mjs'
 
-const { set, before, after = 'dist', out = 'test-results/compare', only, gpu = 'gl', pages = 3, 'max-change': most, 'before-label': was = 'before', 'after-label': now = 'after' } = options()
+const { set, before, after = 'dist', out = 'test-results/compare', only, gpu: cards = 'gl', pages = 3, 'max-change': most, 'max-specks': mostSpecks, 'before-label': was = 'before', 'after-label': now = 'after' } = options()
 if (!COMPARE_SETS[set] || !before) throw new Error(`Usage: --before <dist> --set ${Object.keys(COMPARE_SETS).join('|')}`)
 const wanted = only ? String(only).split(',') : null
 const views = COMPARE_SETS[set].filter(({ name }) => !wanted || wanted.includes(name))
-mkdirSync(out, { recursive: true })
-
 const servers = await Promise.all([before, after].map(serve))
-const browser = await launch(gpu)
 const problems = new Set()
+const over = []
 
 /** One build in one kind of window, with everything that moves standing still. */
-async function open(url, phone) {
+async function open(browser, url, phone) {
   const context = await browser.newContext({ ...(phone ? PHONE : DESKTOP), reducedMotion: 'reduce' })
   const page = await context.newPage()
   page.on('pageerror', (error) => problems.add(error.message))
@@ -72,60 +72,87 @@ async function join2(page, pictures, captions, phone) {
         if (off > 36) changed += 1
       }
       const count = pixels[0].length / 4
+      const specks = images.map((image) => {
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+        context.drawImage(image, 0, 0)
+        const { data, width } = context.getImageData(0, 0, image.width, image.height)
+        const grey = Float32Array.from({ length: data.length / 4 }, (_, at) => 0.3 * data[at * 4] + 0.59 * data[at * 4 + 1] + 0.11 * data[at * 4 + 2])
+        let found = 0
+        for (let at = width; at < grey.length - width; at += 1) {
+          const around = [grey[at - 1], grey[at + 1], grey[at - width], grey[at + width]]
+          if (Math.min(...around) - grey[at] >= 60 || grey[at] - Math.max(...around) >= 60) found += 1
+        }
+        return found
+      })
       const blob = await sheet.convertToBlob({ type: 'image/jpeg', quality: 0.84 })
       const bytes = new Uint8Array(await blob.arrayBuffer())
       let text = ''
       for (let at = 0; at < bytes.length; at += 32768) text += String.fromCharCode(...bytes.subarray(at, at + 32768))
-      return { data: btoa(text), mean: (sum / count / 765) * 100, changed: (changed / count) * 100 }
+      return { data: btoa(text), mean: (sum / count / 765) * 100, changed: (changed / count) * 100, specks }
     },
     { sources: pictures.map((picture) => picture.toString('base64')), captions, half: phone ? 390 : 960 },
   )
-}
-
-const rows = []
-async function work(list, phone) {
-  if (!list.length) return
-  const both = await Promise.all(servers.map(({ url }) => open(url, phone)))
-  for (const view of list) {
-    const shots = await Promise.all(both.map((page) => shoot(page, view)))
-    const how = [phone ? 'phone' : 'desktop', view.light ?? 'day', view.quality ?? (phone ? 'low' : 'high')].join(', ')
-    const { data, mean, changed } = await join2(both[1], shots.map(({ picture }) => picture), [`Before: ${was}`, `After: ${now}  (${how})`], phone)
-    const file = `${view.name}.jpg`
-    writeFileSync(join(out, file), Buffer.from(data, 'base64'))
-    const [a, b] = shots
-    rows.push({ file, title: view.title, conditions: how, changePercent: Number(mean.toFixed(2)), changedPixelsPercent: Number(changed.toFixed(1)), calls: [a.calls, b.calls], triangles: [a.triangles, b.triangles] })
-  }
-  await Promise.all(both.map((page) => page.context().close()))
 }
 
 /** Deals views out in turn, grouped by time of day so that the light changes as seldom as possible. */
 const desktop = views.filter((view) => !view.phone).sort((a, b) => (a.light ?? 'day').localeCompare(b.light ?? 'day'))
 const each = Math.ceil(desktop.length / Math.max(1, Number(pages) - 1))
 const hands = Array.from({ length: Math.max(1, Number(pages) - 1) }, (_, hand) => desktop.slice(hand * each, (hand + 1) * each))
-try {
-  await Promise.all([...hands.map((list) => work(list, false)), work(views.filter((view) => view.phone), true)])
-} finally {
-  await browser.close()
-  for (const server of servers) server.close()
-}
 
-const order = views.map(({ name }) => `${name}.jpg`)
-const found = [...rows]
-if (wanted) {
-  // Only some were taken again: keep what is known of the others.
+/** All views on one graphics card. */
+async function run(gpu, folder) {
+  mkdirSync(folder, { recursive: true })
+  const browser = await launch(gpu)
+  const rows = []
+  async function work(list, phone) {
+    if (!list.length) return
+    const both = await Promise.all(servers.map(({ url }) => open(browser, url, phone)))
+    for (const view of list) {
+      const shots = await Promise.all(both.map((page) => shoot(page, view)))
+      const how = [phone ? 'phone' : 'desktop', view.light ?? 'day', view.quality ?? (phone ? 'low' : 'high')].join(', ')
+      const { data, mean, changed, specks } = await join2(both[1], shots.map(({ picture }) => picture), [`Before: ${was}`, `After: ${now}  (${how})`], phone)
+      const file = `${view.name}.jpg`
+      writeFileSync(join(folder, file), Buffer.from(data, 'base64'))
+      const [a, b] = shots
+      rows.push({ file, title: view.title, conditions: how, changePercent: Number(mean.toFixed(2)), changedPixelsPercent: Number(changed.toFixed(1)), specks, calls: [a.calls, b.calls], triangles: [a.triangles, b.triangles] })
+    }
+    await Promise.all(both.map((page) => page.context().close()))
+  }
   try {
-    const { pairs } = JSON.parse(readFileSync(join(out, 'index.json'), 'utf8'))
-    found.push(...pairs.filter(({ file }) => !order.includes(file)))
-    order.push(...pairs.map(({ file }) => file).filter((file) => !order.includes(file)))
-  } catch {
-    // nothing there yet
+    await Promise.all([...hands.map((list) => work(list, false)), work(views.filter((view) => view.phone), true)])
+  } finally {
+    await browser.close()
+  }
+
+  const order = views.map(({ name }) => `${name}.jpg`)
+  const found = [...rows]
+  if (wanted) {
+    // Only some were taken again: keep what is known of the others.
+    try {
+      const { pairs } = JSON.parse(readFileSync(join(folder, 'index.json'), 'utf8'))
+      found.push(...pairs.filter(({ file }) => !order.includes(file)))
+    } catch {
+      // nothing there yet
+    }
+  }
+  const all = COMPARE_SETS[set].map(({ name }) => `${name}.jpg`)
+  found.sort((a, b) => all.indexOf(a.file) - all.indexOf(b.file))
+  writeFileSync(join(folder, 'index.json'), `${JSON.stringify({ set, before: was, after: now, gpu, pairs: found }, null, 2)}\n`)
+  console.log(gpu)
+  console.table(rows.map(({ file, conditions, changePercent, changedPixelsPercent, specks, calls, triangles }) => ({ file, conditions, changePercent, changedPixelsPercent, specks: specks.join(' > '), calls: calls.join(' > '), triangles: triangles.join(' > ') })))
+  for (const { file, changePercent, specks } of rows) {
+    if (most !== undefined && changePercent > Number(most)) over.push(`${gpu} ${file}: ${changePercent} % change`)
+    if (mostSpecks !== undefined && specks[1] - specks[0] > Number(mostSpecks)) over.push(`${gpu} ${file}: ${specks[1] - specks[0]} more pixels stand alone`)
   }
 }
-const all = COMPARE_SETS[set].map(({ name }) => `${name}.jpg`)
-found.sort((a, b) => all.indexOf(a.file) - all.indexOf(b.file))
-writeFileSync(join(out, 'index.json'), `${JSON.stringify({ set, before: was, after: now, gpu, pairs: found }, null, 2)}\n`)
-console.table(rows.map(({ file, conditions, changePercent, changedPixelsPercent, calls, triangles }) => ({ file, conditions, changePercent, changedPixelsPercent, calls: calls.join(' > '), triangles: triangles.join(' > ') })))
+
+const list = String(cards).split(',')
+try {
+  // Both cards work at the same time; what is drawn does not depend on how long it takes.
+  await Promise.all(list.map((gpu) => run(gpu, list.length > 1 ? join(out, gpu) : out)))
+} finally {
+  for (const server of servers) server.close()
+}
 if (problems.size) console.error(`Problems on the pages:\n${[...problems].join('\n')}`)
-const over = most === undefined ? [] : rows.filter(({ changePercent }) => changePercent > Number(most))
-if (over.length) console.error(`More than ${most} % change: ${over.map(({ file }) => file).join(', ')}`)
+if (over.length) console.error(`Over the limit:\n${over.join('\n')}`)
 if (problems.size || over.length) process.exitCode = 1

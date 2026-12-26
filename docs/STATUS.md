@@ -15,7 +15,7 @@ The owner's directive of 2026-12-26: make the campus as close to a real place as
 | 5 Vehicles | Done. 124 of 124 data tests and 73 of 73 browser tests on the graphics card passed. Two traffic tests counted frames and failed on a fast, idle machine; they now wait for simulated time. |
 | 6 Ground and roads | Done. 131 of 131 data tests, ten of them new for the ground, and 73 of 73 browser tests on the graphics card passed. |
 | 7 Sky, wind and water | Done. 135 of 135 data tests and 75 of 75 browser tests on the graphics card passed. |
-| 8 Performance | Not started |
+| 8 Performance | Done. 144 of 144 data tests passed. 77 of 78 browser tests on the graphics card passed; the phone limit for pictures with new shadows was over by 1 % and is met again. The 26 tests nearest to that fix passed afterwards. |
 | 9 Visual QA, 10 final pass, 11 profiling | Not started |
 
 ## Current state, 2026-12-25

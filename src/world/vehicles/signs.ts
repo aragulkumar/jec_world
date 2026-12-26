@@ -3,15 +3,13 @@
  * Nothing here is taken from a photograph or a video frame.
  */
 import * as THREE from 'three'
+import { drawingSheet } from '../textures'
 
 const WORD = 'JEPPIAAR'
 
 /** Two rows on a clear ground: white for dark glass above, dark for yellow paint below. */
 export function letteringTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 128
-  const context = canvas.getContext('2d') as CanvasRenderingContext2D
+  const context = drawingSheet(512, 128)
   context.font = 'bold 60px Georgia, "Times New Roman", serif'
   context.textAlign = 'center'
   context.textBaseline = 'middle'
@@ -21,7 +19,7 @@ export function letteringTexture(): THREE.CanvasTexture {
     context.fillStyle = ink
     context.fillText(WORD, 0, 0)
   }
-  const texture = new THREE.CanvasTexture(canvas)
+  const texture = new THREE.CanvasTexture(context.canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
   return texture

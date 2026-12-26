@@ -12,6 +12,7 @@ import { life } from '../../data/life'
 import { laneLines } from '../../sim/traffic'
 import { wallRuns } from '../furniture'
 import { kerbRuns } from '../landmarks/plaza'
+import { painterOf, Sheet } from '../light/sheet'
 import { boxOf } from './outline'
 import { groundOf } from './pads'
 
@@ -80,11 +81,8 @@ flat in int channel;
 out vec4 inside;
 void main() { inside = vec4(channel == 0, channel == 1, 0.0, 0.0); }`
 
-const FULL_VERTEX = /* glsl */ `
-in vec2 position;
-void main() { gl_Position = vec4(position, 0.0, 1.0); }`
-
-const FINISH_FRAGMENT = /* glsl */ `
+/** Puts lines and areas together. */
+export const PLAN = /* glsl */ `
 precision highp float;
 uniform sampler2D lines;
 uniform sampler2D inside;
@@ -161,7 +159,27 @@ function walls(campus: CampusData, buildings: Structure[]): Line[] {
   return [...built, ...compound, ...kerbs, ...lines]
 }
 
-/** Paints the picture and hands it to the ground; the result frees it again. */
+/** One for lines, which keep the least distance to any of them, one for areas, of which the two kinds may overlap. */
+export function planBrushes(frame: THREE.Vector4) {
+  const brush = (fragmentShader: string, blendEquation: THREE.BlendingEquation) =>
+    new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: SPAN_VERTEX,
+      fragmentShader,
+      uniforms: { frame: { value: frame } },
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      transparent: true,
+      blending: THREE.CustomBlending,
+      blendEquation,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneFactor,
+    })
+  return [brush(SPAN_FRAGMENT, THREE.MinEquation), brush(INSIDE_FRAGMENT, THREE.MaxEquation)]
+}
+
+/** The picture and what is done with it. */
 export function groundMap(campus: CampusData, buildings: Structure[], quality: Quality) {
   const { pads, sandy, edges, sandyEdges } = groundOf(campus, buildings)
   const [minX, maxX, minZ, maxZ] = boxOf(campus.boundary, MARGIN_M)
@@ -185,59 +203,35 @@ export function groundMap(campus: CampusData, buildings: Structure[], quality: Q
       laneLines(life).flatMap(along),
     ])
     const areas = areaGeometry([pads.map(({ ring }) => ring), sandy])
-    const sheet = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 3, -1, -1, 3], 2))
-    const painter = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, least = false) =>
-      new THREE.RawShaderMaterial({
-        glslVersion: THREE.GLSL3,
-        vertexShader,
-        fragmentShader,
-        uniforms,
-        depthTest: false,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        ...(least && { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
-      })
-    const materials = [
-      painter(SPAN_VERTEX, SPAN_FRAGMENT, { frame: { value: frame } }, true),
-      // Areas of the two kinds may overlap; each keeps its own channel.
-      new THREE.RawShaderMaterial({
-        glslVersion: THREE.GLSL3,
-        vertexShader: SPAN_VERTEX,
-        fragmentShader: INSIDE_FRAGMENT,
-        uniforms: { frame: { value: frame } },
-        depthTest: false,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        transparent: true,
-        blending: THREE.CustomBlending,
-        blendEquation: THREE.MaxEquation,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneFactor,
-      }),
-      painter(FULL_VERTEX, FINISH_FRAGMENT, { lines: { value: scratch[0].texture }, inside: { value: scratch[1].texture } }),
-    ]
+    const brushes = planBrushes(frame)
+    const plan = painterOf(PLAN, { lines: { value: scratch[0].texture }, inside: { value: scratch[1].texture } })
+    const sheet = new Sheet()
     const camera = new THREE.Camera()
     const before = gl.getRenderTarget()
     const clear = gl.getClearColor(new THREE.Color())
     const clearAlpha = gl.getClearAlpha()
-    ;[lines, areas, sheet].forEach((geometry, step) => {
+    ;[lines, areas].forEach((geometry, step) => {
       // Places here are pairs of numbers, which three cannot measure.
       geometry.boundingSphere = new THREE.Sphere()
-      const mesh = new THREE.Mesh(geometry, materials[step])
+      const mesh = new THREE.Mesh(geometry, brushes[step])
       mesh.frustumCulled = false
       gl.setClearColor(step === 0 ? '#ffffff' : '#000000', step === 0 ? 1 : 0)
-      gl.setRenderTarget(scratch[step] ?? target)
+      gl.setRenderTarget(scratch[step])
       gl.clear()
       gl.render(mesh, camera)
     })
-    gl.setRenderTarget(before)
     gl.setClearColor(clear, clearAlpha)
-    for (const part of [...scratch, ...materials, lines, areas, sheet]) part.dispose()
+    sheet.paint(gl, target, plan)
+    gl.setRenderTarget(before)
+    for (const part of [...scratch, ...brushes, plan, sheet, lines, areas]) part.dispose()
   }
-  groundMapUniforms.planFrame.value.copy(frame)
-  groundMapUniforms.groundPlan.value = target.texture
   return {
     paint,
+    /** Hands the picture to the ground. */
+    use() {
+      groundMapUniforms.planFrame.value.copy(frame)
+      groundMapUniforms.groundPlan.value = target.texture
+    },
     dispose() {
       if (groundMapUniforms.groundPlan.value === target.texture) groundMapUniforms.groundPlan.value = null
       target.dispose()

@@ -8,6 +8,7 @@ import { life } from '../../data/life'
 import { landmarks, landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { createCrowd, type CrowdPerson, type Seat } from '../../sim/crowd'
+import { createObstacles } from '../../sim/obstacles'
 import { createTraffic, type TrafficVehicle } from '../../sim/traffic'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
 import { facadeFor } from '../facade'
@@ -148,13 +149,14 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
   }))
   const world: CollisionWorld = { boundary: base.boundary, polygons: base.polygons, circles: base.circles.slice() }
   // Vehicles move, so the crowd learns of them as it goes and is only walled in by what stands still.
-  const crowd = createCrowd(life, base, { seed: 7, seats: benchSeats(campus, buildings) })
+  const obstacles = createObstacles(base)
+  const crowd = createCrowd(life, obstacles, { seed: 7, seats: benchSeats(campus, buildings) })
   const [gate, obelisk] = ['main-gate', 'globe-obelisk'].map((id) => landmarks.structures.find((item) => item.id === id))
   const sim = createTraffic(life, {
     seed: 11,
     kinds: TRAFFIC,
     convoy: gate && { count: CONVOY_BUSES, from: [gate.x, gate.z], via: obelisk && [obelisk.x, obelisk.z] },
-    clear: (x, z, radius) => !base.circles.some((post) => Math.hypot(post.x - x, post.z - z) < post.r + radius),
+    clear: obstacles.clear,
     canRelocate: (from, to) => !store.onScreen(from.x, from.z) && !store.onScreen(to.x, to.z),
   })
   const traffic: FleetVehicle[] = sim.vehicles.map(({ id, kind, x, z, heading }, index) => ({

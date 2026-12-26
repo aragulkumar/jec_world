@@ -10,18 +10,11 @@ import type { CampusData, Structure } from '../../data/campus'
 import { plantsOf } from '../flora/plants'
 import { groundPicture, heightPicture, PLAN_TOP_M } from './groundPlan'
 import { LAMP_GLSL } from './lamps'
+import { painterOf, Sheet } from './sheet'
 import { lightUniforms, RIM_LAYERS, SURROUND_M } from './state'
 
-const FULL = /* glsl */ `
-in vec3 position;
-out vec2 spot;
-void main() {
-  spot = position.xy * 0.5 + 0.5;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}`
-
 /** Walks away from each place in four directions and keeps the steepest view of a roof or a crown. */
-const RIM = /* glsl */ `
+export const RIM = /* glsl */ `
 precision highp float;
 precision highp int;
 in vec2 spot;
@@ -67,7 +60,7 @@ void main() {
 }`
 
 /** Light the ground sends back: its colour under the sun with all long shadows, the sky and the lamps. */
-const FLOOR = /* glsl */ `
+export const FLOOR = /* glsl */ `
 precision highp float;
 precision highp int;
 precision highp sampler2DShadow;
@@ -106,9 +99,7 @@ export class Surround {
   private readonly floor: THREE.WebGLRenderTarget
   private readonly rimPainter: THREE.RawShaderMaterial
   private readonly floorPainter: THREE.RawShaderMaterial
-  private readonly scene = new THREE.Scene()
-  private readonly camera = new THREE.Camera()
-  private readonly sheet: THREE.Mesh<THREE.BufferGeometry, THREE.Material>
+  private readonly sheet = new Sheet()
 
   constructor(campus: CampusData, buildings: Structure[], quality: Quality) {
     const size = SIZE[quality]
@@ -134,40 +125,27 @@ export class Surround {
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
     })
-    const painter = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
-      new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FULL, fragmentShader, uniforms, depthTest: false, depthWrite: false })
-    this.rimPainter = painter(RIM, { heights: { value: this.heights }, eye: { value: 0 }, steps: { value: 16 } })
+    this.rimPainter = painterOf(RIM, { heights: { value: this.heights }, eye: { value: 0 }, steps: { value: 16 } })
     const { shadeFar, shadeAt, shadeSize, sunWay, sunLight, groundLight, lampGrid, lampList, lampLevel } = lightUniforms
-    this.floorPainter = painter(FLOOR, {
+    this.floorPainter = painterOf(FLOOR, {
       heights: { value: this.heights },
       ground: { value: this.ground },
       ...{ shadeFar, shadeAt, shadeSize, sunWay, sunLight, groundLight, lampGrid, lampList, lampLevel },
     })
-    this.sheet = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), this.rimPainter)
-    this.sheet.frustumCulled = false
-    this.scene.add(this.sheet)
-  }
-
-  private paint(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, material: THREE.Material, layer = 0) {
-    const before = gl.getRenderTarget()
-    this.sheet.material = material
-    gl.setRenderTarget(target, layer)
-    gl.render(this.scene, this.camera)
-    gl.setRenderTarget(before)
   }
 
   /** The skyline; it only depends on what stands where. */
   paintRim(gl: THREE.WebGLRenderer) {
     for (let layer = 0; layer < RIM_LAYERS; layer += 1) {
       this.rimPainter.uniforms.eye.value = 3 * (2 ** layer - 1)
-      this.paint(gl, this.rim, this.rimPainter, layer)
+      this.sheet.paint(gl, this.rim, this.rimPainter, layer)
     }
     lightUniforms.rimMap.value = this.rim.texture
   }
 
   /** The light sent back by the ground; reads the shadow map of the campus, so that has to be up to date. */
   paintFloor(gl: THREE.WebGLRenderer) {
-    this.paint(gl, this.floor, this.floorPainter)
+    this.sheet.paint(gl, this.floor, this.floorPainter)
     lightUniforms.floorMap.value = this.floor.texture
     lightUniforms.surroundOn.value = 1
   }
@@ -175,6 +153,6 @@ export class Surround {
   dispose() {
     lightUniforms.surroundOn.value = 0
     lightUniforms.rimMap.value = lightUniforms.floorMap.value = null
-    for (const part of [this.heights, this.ground, this.rim, this.floor, this.rimPainter, this.floorPainter, this.sheet.geometry]) part.dispose()
+    for (const part of [this.heights, this.ground, this.rim, this.floor, this.rimPainter, this.floorPainter, this.sheet]) part.dispose()
   }
 }

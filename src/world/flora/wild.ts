@@ -6,7 +6,7 @@ import type { CampusData, Structure, Vec2 } from '../../data/campus'
 import { siteDetails } from '../../data/siteDetails'
 import { surroundings } from '../../data/surroundings'
 import { OUTSIDE_LEVEL_M } from '../config'
-import { clump, noise } from '../foliage'
+import { clump, noise } from '../noise'
 import { inRing, openGround, porchesOf, roadClearance, segmentDistance, wallRuns } from '../furniture'
 
 export interface Tuft {

@@ -5,6 +5,7 @@
  * hour falls on them as on everything else.
  */
 import * as THREE from 'three'
+import { painterOf, Sheet } from '../light/sheet'
 import { FILL, floraUniforms, VIEWS } from './floraShader'
 import type { Plant } from './plants'
 import { SHAPES, SPECIES } from './species'
@@ -68,13 +69,18 @@ void main() {
   color.a = 1.0;
 }`
 
-const SHRINK_VERTEX = /* glsl */ `
-precision highp float;
-in vec3 position;
-void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`
+/** Draws a grown plant from every side at once. */
+export const plantBrush = () =>
+  new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader: PAINT_VERTEX,
+    fragmentShader: PAINT_FRAGMENT,
+    side: THREE.DoubleSide,
+    uniforms: { leaves: floraUniforms.leaves, size: { value: new THREE.Vector2() }, tile: { value: new THREE.Vector3() } },
+  })
 
 /** Averages what was drawn larger; all values stay weighted by the cover. */
-const SHRINK_FRAGMENT = /* glsl */ `
+export const SHRINK = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
 out vec4 color;
@@ -126,23 +132,9 @@ export class FarPictures {
   paint(gl: THREE.WebGLRenderer) {
     const { width, height, texture } = this.target
     const large = new THREE.WebGLRenderTarget(width * OVER, height * OVER, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
-    const brush = new THREE.RawShaderMaterial({
-      glslVersion: THREE.GLSL3,
-      vertexShader: PAINT_VERTEX,
-      fragmentShader: PAINT_FRAGMENT,
-      side: THREE.DoubleSide,
-      uniforms: { leaves: floraUniforms.leaves, size: { value: new THREE.Vector2() }, tile: { value: new THREE.Vector3() } },
-    })
-    const shrink = new THREE.RawShaderMaterial({
-      glslVersion: THREE.GLSL3,
-      vertexShader: SHRINK_VERTEX,
-      fragmentShader: SHRINK_FRAGMENT,
-      depthTest: false,
-      depthWrite: false,
-      uniforms: { large: { value: large.texture } },
-    })
-    const sheet = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), shrink)
-    sheet.frustumCulled = false
+    const brush = plantBrush()
+    const shrink = painterOf(SHRINK, { large: { value: large.texture } })
+    const sheet = new Sheet()
     const camera = new THREE.Camera()
     const before = gl.getRenderTarget()
     const { autoClear } = gl
@@ -169,17 +161,13 @@ export class FarPictures {
         gl.render(plant, camera)
       })
       texture.mipmapsAutoUpdate = layer === this.layers - 1
-      gl.setRenderTarget(this.target, layer)
-      gl.render(sheet, camera)
+      sheet.paint(gl, this.target, shrink, layer)
     }
     texture.mipmapsAutoUpdate = false
     gl.setRenderTarget(before)
     gl.setClearColor(clear, clearAlpha)
     gl.autoClear = autoClear
-    large.dispose()
-    brush.dispose()
-    shrink.dispose()
-    sheet.geometry.dispose()
+    for (const part of [large, brush, shrink, sheet]) part.dispose()
   }
 
   dispose() {

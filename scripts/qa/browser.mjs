@@ -1,7 +1,8 @@
 /** Shared plumbing of the QA tools: a static server for a built folder and a browser on a real GPU. */
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, normalize, resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { chromium } from '@playwright/test'
 
 const TYPES = {
@@ -17,9 +18,10 @@ const TYPES = {
   '.ktx2': 'image/ktx2',
 }
 
-/** Serves a built folder on a free port of this machine only. */
-export async function serve(folder) {
+/** Serves a built folder on a free port of this machine only; with `gzip` in the size a web host would send. */
+export async function serve(folder, { gzip = false } = {}) {
   const root = resolve(folder)
+  const packed = new Map()
   if (!existsSync(join(root, 'index.html'))) throw new Error(`${root} has no index.html; run pnpm build first`)
   const server = createServer((request, response) => {
     const path = normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname))
@@ -27,7 +29,12 @@ export async function serve(folder) {
     if (!file.startsWith(root)) return void response.writeHead(403).end()
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
     if (!existsSync(file)) return void response.writeHead(404).end()
-    response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
+    const headers = { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }
+    if (gzip && /\.(js|css|html|svg|json)$/.test(file)) {
+      if (!packed.has(file)) packed.set(file, gzipSync(readFileSync(file)))
+      return void response.writeHead(200, { ...headers, 'content-encoding': 'gzip' }).end(packed.get(file))
+    }
+    response.writeHead(200, headers)
     createReadStream(file).pipe(response)
   })
   await new Promise((done) => server.listen(0, '127.0.0.1', done))

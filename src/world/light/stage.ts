@@ -5,15 +5,8 @@
  * is soft light travels in the picture's alpha.
  */
 import * as THREE from 'three'
+import { painterOf, Sheet } from './sheet'
 import { lightUniforms } from './state'
-
-const FULL = /* glsl */ `
-in vec3 position;
-out vec2 spot;
-void main() {
-  spot = position.xy * 0.5 + 0.5;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}`
 
 /** How far around a point something still keeps light away, in metres. */
 const REACH_M = 1.3
@@ -32,7 +25,7 @@ const FAR_CODE = /* glsl */ `
 float farCode(float d) { return clamp(log2(max(d, 0.5)) / 12.0 + 1.0 / 12.0, 0.0, 1.0); }`
 
 /** After "Scalable Ambient Obscurance" by McGuire, Mara and Luebke, with the slope found from depth alone. */
-const CORNERS = /* glsl */ `
+export const CORNERS = /* glsl */ `
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -119,7 +112,7 @@ void main() {
   found.r = 1.0 - shade;
 }`
 
-const COMPOSE = /* glsl */ `
+export const COMPOSE = /* glsl */ `
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -167,9 +160,6 @@ void main() {
   }
 }`
 
-const passOf = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
-  new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FULL, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false })
-
 export class Stage {
   private readonly picture: THREE.WebGLRenderTarget
   private readonly corners = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.LinearFilter })
@@ -179,7 +169,7 @@ export class Stage {
     lens: { value: new THREE.Vector4() },
     size: { value: new THREE.Vector2() },
   }
-  private readonly find = passOf(CORNERS, {
+  private readonly find = painterOf(CORNERS, {
     ...this.shared,
     shafts: { value: 0 },
     looks: { value: 12 },
@@ -189,19 +179,14 @@ export class Stage {
     shadeFar: lightUniforms.shadeFar,
     shadeAt: lightUniforms.shadeAt,
   })
-  private readonly compose = passOf(COMPOSE, {
+  private readonly compose = painterOf(COMPOSE, {
     ...this.shared,
     picture: { value: null as THREE.Texture | null },
     corners: { value: this.corners.texture },
     fine: { value: 1 },
     dust: { value: new THREE.Vector3() },
   })
-  private readonly sheet = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(
-    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)),
-    this.find,
-  )
-  private readonly room = new THREE.Scene()
-  private readonly eye = new THREE.Camera()
+  private readonly sheet = new Sheet()
   private readonly size = new THREE.Vector2()
 
   constructor() {
@@ -213,14 +198,6 @@ export class Stage {
     Object.assign(this.picture, { isXRRenderTarget: true })
     this.shared.depth.value = depthTexture
     this.compose.uniforms.picture.value = this.picture.texture
-    this.sheet.frustumCulled = false
-    this.room.add(this.sheet)
-  }
-
-  private pass(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget | null, material: THREE.Material) {
-    this.sheet.material = material
-    gl.setRenderTarget(target)
-    gl.render(this.room, this.eye)
   }
 
   render(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, fine: boolean) {
@@ -243,12 +220,13 @@ export class Stage {
     this.find.uniforms.shafts.value = low
     this.find.uniforms.toWorld.value.copy(camera.matrixWorld)
     this.compose.uniforms.dust.value.copy(lightUniforms.sunLight.value).multiplyScalar(low * DUST.perM * DUST.reachM * PHASE_TOP * gl.toneMappingExposure * 0.72)
-    if (fine) this.pass(gl, this.corners, this.find)
-    this.pass(gl, null, this.compose)
+    gl.setRenderTarget(null)
+    if (fine) this.sheet.paint(gl, this.corners, this.find)
+    this.sheet.paint(gl, null, this.compose)
   }
 
   dispose() {
     this.picture.depthTexture?.dispose()
-    for (const part of [this.picture, this.corners, this.find, this.compose, this.sheet.geometry]) part.dispose()
+    for (const part of [this.picture, this.corners, this.find, this.compose, this.sheet]) part.dispose()
   }
 }

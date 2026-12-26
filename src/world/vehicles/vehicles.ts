@@ -180,6 +180,25 @@ if (vOutline.z > 0.0) {
 }`,
 }
 
+export function vehicleMaterials(signs: THREE.Texture, spot: THREE.Texture) {
+  // What a pane mirrors is added to the picture, what lies behind it is dimmed; the share of soft light in alpha stays as it is.
+  const glass = new THREE.MeshStandardMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  })
+  const flat = new THREE.MeshBasicMaterial({ map: spot, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
+  return {
+    solid: patchMaterial(new THREE.MeshStandardMaterial(), vehiclePatch({ value: signs })),
+    panes: patchMaterial(glass, panePatch),
+    shade: patchMaterial(flat, SHADE_PATCH),
+  }
+}
+
 const SOFT = new THREE.Color()
 const X = new THREE.Vector3(1, 0, 0)
 
@@ -210,27 +229,17 @@ export class Vehicles {
       this.disposables.push(item)
       return item
     }
-    const signs = { value: keep(letteringTexture()) }
-    this.solid = new Batch('vehicle-bodies', INSTANCES, keep(patchMaterial(new THREE.MeshStandardMaterial(), vehiclePatch(signs))))
+    const materials = vehicleMaterials(keep(letteringTexture()), keep(contactShade()))
+    for (const material of Object.values(materials)) keep(material)
+    this.solid = new Batch('vehicle-bodies', INSTANCES, materials.solid)
     this.solid.mesh.castShadow = this.solid.mesh.receiveShadow = true
-    // What a pane mirrors is added to the picture, what lies behind it is dimmed; the share of soft light in alpha stays as it is.
-    const glass = new THREE.MeshStandardMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.ZeroFactor,
-      blendDstAlpha: THREE.OneFactor,
-    })
-    this.panes = new Batch('vehicle-panes', PANES, keep(patchMaterial(glass, panePatch)))
+    this.panes = new Batch('vehicle-panes', PANES, materials.panes)
     this.panes.mesh.renderOrder = 1
     for (const { mesh } of [this.solid, this.panes]) {
       keep(mesh)
       this.group.add(mesh)
     }
-    const flat = new THREE.MeshBasicMaterial({ map: keep(contactShade()), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
-    this.shade = keep(new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), keep(patchMaterial(flat, SHADE_PATCH)), SHADES))
+    this.shade = keep(new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), materials.shade, SHADES))
     this.shade.setColorAt(0, SOFT.setRGB(0, 0, 0))
     this.shade.name = 'life-shade'
     this.shade.frustumCulled = false

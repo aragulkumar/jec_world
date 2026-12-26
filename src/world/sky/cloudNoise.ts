@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { diceTexture } from '../materials/surfaceMaps'
 import { painterOf, type Sheet } from '../light/sheet'
 
-const FRAGMENT = /* glsl */ `
+export const NOISE = /* glsl */ `
 precision highp float;
 precision highp int;
 in vec2 spot;
@@ -81,7 +81,7 @@ export function noiseBlock(size: number): THREE.WebGL3DRenderTarget {
 export function paintNoise(gl: THREE.WebGLRenderer, block: THREE.WebGL3DRenderTarget, sheet: Sheet) {
   const dice = diceTexture()
   const finest = block.width >= 96 ? 32 : 16
-  const painter = painterOf(FRAGMENT, {
+  const painter = painterOf(NOISE, {
     dice: { value: dice },
     deep: { value: 0 },
     sizes: { value: [[4, 3], [8, 6], [16, 12], [finest, 1]].map(([lump, soft]) => new THREE.Vector2(lump, soft)) },

@@ -10,6 +10,7 @@ import { surroundings } from '../../data/surroundings'
 import { COLORS, ROAD_WIDTH_M, TRACK_LINE_WIDTH_M } from '../config'
 import { forecourtRing, PAVED, plazaApron, roadStretches } from '../landmarks/replaced'
 import type { Plant } from '../flora/plants'
+import { drawingSheet } from '../textures'
 import { SURROUND_M } from './state'
 
 /** Heights are stored as a share of this; nothing stands taller. */
@@ -29,9 +30,7 @@ const SURFACE: Record<string, string> = {
 }
 
 function canvas(size: number, background: string) {
-  const element = document.createElement('canvas')
-  element.width = element.height = size
-  const context = element.getContext('2d') as CanvasRenderingContext2D
+  const context = drawingSheet(size)
   context.fillStyle = background
   context.fillRect(0, 0, size, size)
   const scale = size / (SURROUND_M * 2)

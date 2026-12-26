@@ -31,7 +31,9 @@ import type {
   WalkStatus,
 } from './contracts'
 
-const SceneView = lazy(() => import('./ui/SceneView'))
+// Asked for before React draws anything, so that both go on side by side.
+const scene = import('./ui/SceneView')
+const SceneView = lazy(() => scene)
 const CreditsDialog = lazy(() => import('./ui/CreditsDialog').then((module) => ({ default: module.CreditsDialog })))
 const FullMap = lazy(() => import('./ui/map/FullMap').then((module) => ({ default: module.FullMap })))
 const PhotoLightbox = lazy(() => import('./ui/PhotoLightbox').then((module) => ({ default: module.PhotoLightbox })))

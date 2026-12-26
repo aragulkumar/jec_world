@@ -1,5 +1,5 @@
 /** Flies the camera along the plans of src/sim/flight.ts and hands it back at the first touch. */
-import { useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useThree } from '@react-three/fiber'
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { FlightRequest } from '../../contracts'
@@ -26,6 +26,8 @@ interface Run {
 interface FlightOptions {
   flight: FlightRequest | null | undefined
   onFlightEnd: (() => void) | undefined
+  /** wait at the beginning */
+  held: boolean
   /** walk and drive own the camera */
   walking: boolean
   buildings: BuildingView[]
@@ -34,7 +36,7 @@ interface FlightOptions {
 }
 
 /** Returns the step to call from the camera's frame loop; it is true while the flight owns the camera. */
-export function useFlight({ flight, onFlightEnd, walking, buildings, controls, overview }: FlightOptions) {
+export function useFlight({ flight, onFlightEnd, held, walking, buildings, controls, overview }: FlightOptions) {
   const camera = useThree((state) => state.camera)
   const size = useThree((state) => state.size)
   const scene = useThree((state) => state.scene)
@@ -89,12 +91,16 @@ export function useFlight({ flight, onFlightEnd, walking, buildings, controls, o
     // A new token is a new flight; the other values are read when it starts.
   }, [flight?.token, flight?.kind, walking])
 
+  useEffect(() => {
+    if (!held) invalidate()
+  }, [held, invalidate])
+
   return () => {
     const run = runRef.current
     if (!run || !controls.current) return false
     const now = performance.now()
     run.time += run.last === null ? 0 : Math.min(MAX_STEP_S, (now - run.last) / 1000)
-    run.last = now
+    run.last = held ? null : now
     const { pose, rise, caption } = run.plan.at(run.time)
     if (rise !== run.rise) {
       run.rise = rise
@@ -112,7 +118,7 @@ export function useFlight({ flight, onFlightEnd, walking, buildings, controls, o
       flightCaption.set(null)
       if (owns) onEnd.current?.()
     } else if (run.released && rise >= 1) runRef.current = null
-    invalidate()
+    if (!held) invalidate()
     return owns
   }
 }

@@ -14,7 +14,7 @@ import * as THREE from 'three'
 import { surroundings } from '../../data/surroundings'
 import { COLORS } from '../config'
 import { SURROUND_M } from '../light/state'
-import { KIND_COUNT, KIND_STEPS, kindCode, kindIndex, type KindName } from '../materials/kinds'
+import { KIND_COUNT, KIND_STEPS, kindIndex, type KindName } from '../materials/kinds'
 import { patchMaterial } from '../materials/patch'
 import { SURFACE } from '../materials/surfaceMaps'
 import { surfaceUniforms } from '../materials/surfaceShader'
@@ -76,12 +76,8 @@ float lineOn(float off, float wide, float pixel) {
  * grass) and groundTall (its height in metres).
  */
 const COLOR = /* glsl */ `
-#ifdef USE_COLOR_ALPHA
-  float groundCode = vColor.a * ${KIND_STEPS}.0;
-  diffuseColor.a = 1.0;
-#else
-  float groundCode = GROUND_PLAIN;
-#endif
+float groundCode = vColor.a * ${KIND_STEPS}.0;
+diffuseColor.a = 1.0;
 int groundKind = int(groundCode);
 float groundWear = clamp((groundCode - float(groundKind) - 0.01) / 0.98, 0.0, 1.0);
 vec4 groundFine = surfaceKinds[groundKind * 2];
@@ -96,9 +92,14 @@ vec3 groundUp = vUp;
   vec3 told = diffuseColor.rgb;
   bool natural = ${is('open', 'land', 'lawn', 'water', 'marsh', 'shore')};
   bool upright = abs(vUp.y) < 0.5;
+  // Derivatives are taken here for all that follows; behind a condition they are undefined.
+  vec2 px = dFdx(groundAt);
+  vec2 py = dFdy(groundAt);
+  vec2 laidX = dFdx(vLaid.xy);
+  vec2 laidY = dFdy(vLaid.xy);
   /** metres of ground in one pixel, the long way */
-  float pixel = max(length(dFdx(groundAt)), length(dFdy(groundAt)));
-  vec2 laidPixel = max(fwidth(vLaid.xy), vec2(0.0004));
+  float pixel = max(length(px), length(py));
+  vec2 laidPixel = max(abs(laidX) + abs(laidY), vec2(0.0004));
   /** 1 beside the viewer, 0 where single blotches and grains can no longer be told apart */
   float near = 1.0 - smoothstep(0.12, 0.55, pixel);
   /** the same for the grain of the surface maps, whose repeat would show from above */
@@ -107,10 +108,10 @@ vec3 groundUp = vUp;
   float beyond = smoothstep(-0.12, -0.3, vPlace.y);
 
   // Noise of three sizes. Each lies at its own angle and is pushed about a little by the one before, so that no repeat shows.
-  vec4 broad = macroAt(vec2(0.8 * groundAt.x - 0.6 * groundAt.y, 0.6 * groundAt.x + 0.8 * groundAt.y) / 139.0 + 0.21);
-  vec4 middle = macroAt((groundAt + (broad.xy - 0.5) * 13.0) / 31.0 + 0.4);
+  vec4 broad = macroOnce(vec2(0.8 * groundAt.x - 0.6 * groundAt.y, 0.6 * groundAt.x + 0.8 * groundAt.y) / 139.0 + 0.21, pixel / 139.0);
+  vec4 middle = macroOnce((groundAt + (broad.xy - 0.5) * 13.0) / 31.0 + 0.4, pixel / 31.0);
   vec4 small = vec4(0.5);
-  if (near > 0.0) small = mix(small, macroAt(vec2(0.6 * groundAt.x + 0.8 * groundAt.y, 0.6 * groundAt.y - 0.8 * groundAt.x) / 5.3 + middle.yx * 0.2), near);
+  if (near > 0.0) small = mix(small, macroOnce(vec2(0.6 * groundAt.x + 0.8 * groundAt.y, 0.6 * groundAt.y - 0.8 * groundAt.x) / 5.3 + middle.yx * 0.2, pixel / 5.3), near);
 
   vec4 plan = planAt(groundAt);
   /** metres from the edge of made ground, negative on it */
@@ -131,16 +132,20 @@ vec3 groundUp = vUp;
   vec2 openSlope = vec2(0.0);
   float openRough = 1.0;
   if (natural || edge > -0.9) {
-    Detail blades = detailAt(groundAt, ${SURFACE.turf.toFixed(1)}, 1.3);
-    Detail earth = detailAt(groundAt + 3.1, ${SURFACE.soil.toFixed(1)}, 2.3);
-    blades.tone = mix(1.0, blades.tone, close);
-    earth.tone = mix(1.0, earth.tone, close);
+    Detail blades = Detail(vec2(0.0), 1.0, 1.0);
+    Detail earth = blades;
+    if (near > 0.0) {
+      blades = detailAt(groundAt, ${SURFACE.turf.toFixed(1)}, 1.3);
+      earth = detailAt(groundAt + 3.1, ${SURFACE.soil.toFixed(1)}, 2.3);
+      blades.tone = mix(1.0, blades.tone, close);
+      earth.tone = mix(1.0, earth.tone, close);
+    }
 
     /** how well things grow here, about -1 to 1, and how dry the soil is */
     float thrive = (broad.y - 0.5) * 1.7 + (middle.x - 0.5) * 1.7 + (small.y - 0.5) * 0.9 + 0.04;
     float dry = 0.55 + (broad.x - 0.5) * 1.5 + (middle.y - 0.5) * 0.7;
     if (beyond > 0.0) {
-      vec4 vast = macroAt(groundAt / 1310.0 + 0.4);
+      vec4 vast = macroOnce(groundAt / 1310.0 + 0.4, pixel / 1310.0);
       thrive += ((vast.x - 0.5) * 3.0 + (vast.y - 0.5) * 1.6) * beyond;
       dry += (vast.y - 0.5) * -1.6 * beyond;
     }
@@ -195,7 +200,7 @@ vec3 groundUp = vUp;
 
     if (beyond > 0.0 && pixel > 0.4) {
       // Far off, roofs and yards show as pale patches between the green. Made up, and too far away to tell.
-      vec4 country = macroAt(groundAt / 5200.0 + 0.21);
+      vec4 country = macroOnce(groundAt / 5200.0 + 0.21, pixel / 5200.0);
       float off = smoothstep(700.0, 1500.0, length(groundAt));
       openColor = mix(openColor, vec3(0.33, 0.31, 0.27), 0.6 * off * smoothstep(0.53, 0.68, country.y) * smoothstep(0.45, 0.62, middle.w * 0.4 + broad.w * 0.6));
     }
@@ -219,13 +224,18 @@ vec3 groundUp = vUp;
     groundSlope = openSlope;
     groundRough = openRough;
   } else {
-    Detail fine = detailAt(groundAt, groundFine.x, groundFine.y);
-    fine.tone = mix(1.0, fine.tone, close);
+    Detail fine = Detail(vec2(0.0), 1.0, 1.0);
+    if (near > 0.0) {
+      fine = detailAt(groundAt, groundFine.x, groundFine.y);
+      fine.tone = mix(1.0, fine.tone, close);
+    }
     groundSlope = fine.slope * groundFine.z * near;
     groundRough += (fine.rough - 1.0) * 0.3;
     /** how much soil lies on it */
     float dust = 0.0;
+    /** how much grass comes up through it, and its blades */
     float grown = 0.0;
+    Detail blades = Detail(vec2(0.0), 1.0, 1.0);
 
     if (upright) {
       // Rain and soil darken the sides of slabs. One too thin to see takes after the top, or it would show as a row of dots.
@@ -281,7 +291,7 @@ vec3 groundUp = vUp;
         if (pixel < 0.02) {
           // The rims are rounded. The place in the pattern changes evenly across a joint, which the distance to it does not.
           vec2 rim = smoothstep(0.03, 0.006, off) * step(wide * 0.5, off) * sign(cell + 0.5 - grid) * smoothstep(0.012, 0.004, laidPixel) * 0.5;
-          groundSlope += growth(groundAt, vLaid.x) * rim.x + growth(groundAt, vLaid.y) * rim.y;
+          groundSlope += growth(px, py, laidX.x, laidY.x) * rim.x + growth(px, py, laidX.y, laidY.y) * rim.y;
         }
         if (covers) {
           // Two holes to lift each cover by, and every tenth one an iron grating.
@@ -299,7 +309,7 @@ vec3 groundUp = vUp;
             // Here and there a slab has cracked: a line that wanders across it from edge to edge.
             float turn = (other - 0.5) * 1.6;
             vec2 from = vLaid.xy - (cell + 0.5 + (vec2(hash21(cell + 5.1), hash21(cell + 9.7)) - 0.5) * 0.5) * bay;
-            float wander = (macroAt(groundAt / 2.9).x - 0.5) * 0.42;
+            float wander = (macroOnce(groundAt / 2.9, pixel / 2.9).x - 0.5) * 0.42;
             float split = abs(dot(from, vec2(cos(turn), sin(turn))) + wander);
             float open = lineOn(split, 0.003 + 0.004 * small.y, pixel) * smoothstep(0.3, 0.45, small.w + 0.2);
             diffuseColor.rgb *= 1.0 - 0.6 * open - 0.1 * exp(-split / 0.02) * near;
@@ -341,6 +351,7 @@ vec3 groundUp = vUp;
       // Lines of lime are scuffed by whoever runs over them.
       diffuseColor.rgb = mix(diffuseColor.rgb, CLAY, smoothstep(0.5, 0.65, told.b) * (0.12 + 0.62 * smoothstep(0.42, 0.62, small.x * 0.5 + middle.y * 0.5 + (fine.tone - 1.0) * 0.4)));
       grown = smoothstep(0.52, 0.72, broad.y * 0.55 + middle.x * 0.35 + small.y * 0.1) * groundWear * 0.75;
+      blades = detailAt(groundAt, ${SURFACE.turf.toFixed(1)}, 1.3);
       dust = smoothstep(1.0, 0.0, -edge + ragged * 1.4) * 0.6;
     }
 
@@ -349,7 +360,6 @@ vec3 groundUp = vUp;
     groundRough += 0.1 * dust;
     if (grown > 0.0) {
       // Grass comes up through bare ground that nobody rolls.
-      Detail blades = detailAt(groundAt, ${SURFACE.turf.toFixed(1)}, 1.3);
       groundGrass = smoothstep(0.1, 0.7, grown + (blades.tone - 1.0) * 0.5 * near);
       groundTall = 0.12 * groundGrass;
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.225, 0.19, 0.088), vec3(0.11, 0.135, 0.045), middle.w) * mix(1.0, blades.tone, 0.9 * near), groundGrass);
@@ -389,16 +399,10 @@ if (groundGrass > 0.0) {
 const OUTPUT = /* glsl */ `
 if (length(vPlace.xz) > ${MELT_M.toFixed(1)}) outgoingLight = mix(outgoingLight, skyAt(vec3(vPlace.x - cameraPosition.x, 0.0, vPlace.z - cameraPosition.z), 1.5), smoothstep(${MELT_M.toFixed(1)}, ${(HORIZON_M * 0.93).toFixed(1)}, length(vPlace.xz)));`
 
-interface GroundOptions {
-  /** what it is made of, for a geometry that does not carry it in its colours */
-  kind?: KindName
-  wear?: number
-}
-
 /** For geometry of a Mesher that has slabs `laid`. */
-export function groundMaterial(parameters: THREE.MeshStandardMaterialParameters = { vertexColors: true }, { kind = 'open', wear = 0 }: GroundOptions = {}) {
-  const material = new THREE.MeshStandardMaterial(parameters)
-  material.defines = { ...material.defines, GROUND_PLAIN: (kindCode(kind, wear) * KIND_STEPS).toFixed(4) }
+export function groundMaterial() {
+  // The highest layer is drawn first and stays, also where the depth buffer cannot tell two apart.
+  const material = new THREE.MeshStandardMaterial({ depthFunc: THREE.LessDepth, vertexColors: true })
   material.userData.ground = true
   return patchMaterial(material, {
     key: 'ground',
@@ -406,6 +410,7 @@ export function groundMaterial(parameters: THREE.MeshStandardMaterialParameters 
     vertexPars: VERTEX_PARS,
     vertexMain: VERTEX_MAIN,
     fragmentPars: PARS,
+    sun: { facing: 'vUp' },
     color: COLOR,
     rough: 'roughnessFactor = clamp(groundRough, 0.05, 1.0);',
     normal: NORMAL,

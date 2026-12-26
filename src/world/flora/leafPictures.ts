@@ -4,6 +4,7 @@
  * colour alone), green how far it turns to yellow and brown, blue how much light shines through.
  */
 import * as THREE from 'three'
+import { drawingSheet } from '../textures'
 
 /** Pictures by name: column, row and size in cells of the atlas. */
 export const PICTURE = {
@@ -242,10 +243,7 @@ const DRAW: Record<PictureName, (c: CanvasRenderingContext2D, random: () => numb
 
 /** Draws every picture on one canvas of `size` texels a side. */
 export function drawLeaves(size: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  // Thousands of small shapes: far quicker on the processor than handed to the graphics card one by one.
-  const c = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D
+  const c = drawingSheet(size)
   const scale = size / (CELLS * 256)
   let seed = 7
   for (const name of Object.keys(PICTURE) as PictureName[]) {
@@ -261,7 +259,7 @@ export function drawLeaves(size: number): HTMLCanvasElement {
       c.restore()
     })
   }
-  return canvas
+  return c.canvas
 }
 
 export function leafTexture(size: number, anisotropy: number): THREE.CanvasTexture {

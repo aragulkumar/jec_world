@@ -139,7 +139,9 @@ export function Life({ store, lighting, quality, mode }: LifeProps) {
   return (
     <>
       <primitive object={vehicles.group} dispose={null} />
-      <primitive object={sunPatches.mesh} dispose={null} />
+      <group name="life-sun-patches">
+        <primitive object={sunPatches.mesh} dispose={null} />
+      </group>
       <primitive object={cast.people.mesh} dispose={null} />
     </>
   )
