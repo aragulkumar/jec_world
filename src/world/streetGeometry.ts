@@ -1,7 +1,7 @@
 /** The compound wall, street furniture and lamps as small merged meshes. Their shapes are estimates. */
 import type * as THREE from 'three'
 import type { CampusData } from '../data/campus'
-import { wallRuns } from './furniture'
+import { COMPOUND_WALL_M, wallRuns } from './furniture'
 import { Mesher, type Flat } from './landmarks/mesher'
 import type { Finish } from './materials/kinds'
 
@@ -28,7 +28,7 @@ export function wallGeometry(campus: CampusData, detail: boolean): THREE.BufferG
     }
     mesh.prism(strip(0, length, 0.3), 0, 0.35, FOOTING)
     mesh.prism(strip(0, length, 0.22), 0.35, 1.8, WALL)
-    mesh.prism(strip(0, length, 0.34), 1.8, 1.94, COPING)
+    mesh.prism(strip(0, length, 0.34), 1.8, COMPOUND_WALL_M, COPING)
     const piers = Math.max(1, Math.round(length / (detail ? 5 : 9)))
     for (let pier = 0; pier < piers; pier += 1) {
       const u = (pier / piers) * length

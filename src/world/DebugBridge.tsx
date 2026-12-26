@@ -54,7 +54,9 @@ declare global {
 export function DebugBridge() {
   const get = useThree((state) => state.get)
   const held = useRef<HeldView | null>(null)
+  /** What the camera gets back, and what it was given meanwhile. */
   const before = useRef<{ position: THREE.Vector3; fov: number; near: number } | null>(null)
+  const given = useRef<{ fov: number; near: number } | null>(null)
 
   // Some of what the camera sees is chosen before this runs, so a new pose takes one more frame.
   const settled = useRef(true)
@@ -72,10 +74,14 @@ export function DebugBridge() {
     const pose = held.current
     if (!pose) return
     const camera = active as THREE.PerspectiveCamera
+    // Walking or driving may have begun since, and has set the camera up for itself.
+    for (const what of ['fov', 'near'] as const) {
+      if (before.current && given.current && camera[what] !== given.current[what]) before.current[what] = camera[what]
+    }
+    given.current = { fov: pose.fov ?? 50, near: pose.near ?? 0.5 }
     camera.position.fromArray(pose.position)
     camera.lookAt(...pose.target)
-    camera.fov = pose.fov ?? 50
-    camera.near = pose.near ?? 0.5
+    Object.assign(camera, given.current)
     camera.clearViewOffset()
     camera.updateMatrixWorld()
     runtimeState.target.fromArray(pose.target)
@@ -151,7 +157,7 @@ export function DebugBridge() {
           camera.fov = before.current.fov
           camera.near = before.current.near
           camera.updateProjectionMatrix()
-          before.current = null
+          before.current = given.current = null
         }
         held.current = pose
         settled.current = false

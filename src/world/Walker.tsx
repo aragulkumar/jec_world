@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'rea
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { DriveBridge, WalkInput, WalkStatus } from '../contracts'
-import { unnumberedStructures, type BuildingView, type Vec2 } from '../data/campus'
+import { campus, unnumberedStructures, type BuildingView, type Vec2 } from '../data/campus'
 import { moveCircle } from '../data/collision'
 import { siteDetails } from '../data/siteDetails'
 import { canopyView } from './canopy'
@@ -11,7 +11,7 @@ import { runtimeState } from './debug'
 import { FRAME_ORDER } from './life/frameOrder'
 import type { LifeStore, Walking } from './life/store'
 import { groundLevel } from './ground/level'
-import { clearFraction, wallSegments } from './walkCamera'
+import { clearFraction, compoundWall, pitchOver, pitchUnder, wallSegments } from './walkCamera'
 import { walkStart } from './walkStart'
 
 const WALK_SPEED = 3.6
@@ -19,6 +19,7 @@ const RUN_SPEED = 8.5
 const RADIUS = 0.45
 const BOOM_M = 8.5
 const HEAD_M = 1.6
+const LOW_M = 2
 const LOOK_YAW = 0.0055
 const LOOK_PITCH = 0.004
 const STATUS_MS = 200
@@ -59,7 +60,11 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
   const gl = useThree((state) => state.gl)
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const invalidate = useThree((state) => state.invalidate)
-  const walls = useMemo(() => wallSegments([...buildings, ...unnumberedStructures]), [buildings])
+  /** Low walls behind the student are seen over from higher up, all others keep the camera in front of them. */
+  const { low, tall } = useMemo(() => {
+    const walls = [...wallSegments([...buildings, ...unnumberedStructures]), ...compoundWall(campus)]
+    return { low: walls.filter(({ height }) => height <= LOW_M), tall: walls.filter(({ height }) => height > LOW_M) }
+  }, [buildings])
   const nearCallback = useRef(onNear)
   nearCallback.current = onNear
   const nearId = useRef<string | null>(null)
@@ -74,6 +79,8 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     heading: siteDetails.spawn.heading,
     yaw: siteDetails.spawn.heading,
     pitch: 0.28,
+    /** how much steeper the camera looks down to see over a low wall, or less steeply to pass under a roof */
+    climb: 0,
     boom: BOOM_M,
     /** height of the ground under the student, eased over kerbs */
     lift: 0,
@@ -104,6 +111,7 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     walk.position = start.position
     walk.heading = walk.yaw = start.heading
     walk.pitch = 0.28
+    walk.climb = 0
     walk.boom = BOOM_M
     walk.lift = groundLevel(...start.position)
     walk.moved = true
@@ -299,9 +307,12 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     // Follow camera: pulled in immediately by a wall, eased back out afterwards.
     const { head, eye } = scratch
     head.set(x, HEAD_M, z)
-    const flat = Math.cos(walk.pitch) * BOOM_M
-    eye.set(x - Math.sin(walk.yaw) * flat, HEAD_M + Math.sin(walk.pitch) * BOOM_M, z + Math.cos(walk.yaw) * flat)
-    const open = Math.min(clearFraction(walls, head, eye), clearFraction(life.busWalls(), head, eye))
+    const climb = pitchUnder(pitchOver(walk.pitch, low, head, walk.yaw, BOOM_M), head, walk.yaw, BOOM_M) - walk.pitch
+    walk.climb += (climb - walk.climb) * Math.min(1, dt * 6)
+    const pitch = walk.pitch + walk.climb
+    const flat = Math.cos(pitch) * BOOM_M
+    eye.set(x - Math.sin(walk.yaw) * flat, HEAD_M + Math.sin(pitch) * BOOM_M, z + Math.cos(walk.yaw) * flat)
+    const open = Math.min(clearFraction(tall, head, eye), clearFraction(life.busWalls(), head, eye))
     const free = Math.max(0.8, open * BOOM_M - 0.5)
     walk.boom = free < walk.boom ? free : walk.boom + (free - walk.boom) * Math.min(1, dt * 5)
     camera.position.copy(head).lerp(eye, walk.boom / BOOM_M)
@@ -311,7 +322,7 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     canopyView.active.value = 1
     canopyView.head.value.copy(head)
 
-    if (strength > 0.02 || free - walk.boom > 0.05) invalidate()
+    if (strength > 0.02 || free - walk.boom > 0.05 || Math.abs(climb - walk.climb) > 0.01) invalidate()
   }, FRAME_ORDER.mover)
 
   return null

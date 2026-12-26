@@ -27,6 +27,7 @@ const PARTS = [
   ['10-final', 'Final pass', 12],
   ['11-optimisation', 'Optimisation: two samples in place of four on sharp displays', 13],
   ['12-software', 'Without a graphics card: the detail the app chooses by itself'],
+  ['12-camera', 'The camera behind walker and bus'],
 ]
 
 const { part, base = 'compare', only } = options()

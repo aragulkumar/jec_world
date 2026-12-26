@@ -2,13 +2,15 @@
  * Cameras for side-by-side comparisons, one set for each part of the world. Metres of the campus, as in views.mjs.
  * `light` is the time of day, `phone` the touch screen of 390 × 844 at 2×, `sharp` a desktop display with two pixels to
  * a point, `title` what to look at, `crop` the part shown of a picture of 1440 × 900 (sharp 2880 × 1800, phones
- * 390 × 844): left, top, width, height.
+ * 390 × 844): left, top, width, height. With `at` it is the app's own camera behind somebody who stands there and
+ * looks to `yaw`, or behind the vehicle they `drive`.
  */
 import { AUDIT_VIEWS, BENCH_VIEWS } from './views.mjs'
 
-/** @typedef {{ name: string, title: string, position: number[], target: number[], fov?: number, light?: 'day' | 'noon' | 'golden' | 'dusk' | 'night', phone?: boolean, sharp?: boolean, quality?: 'high' | 'low', crop?: number[] }} CompareView */
+/** @typedef {{ name: string, title: string, position?: number[], target?: number[], fov?: number, at?: number[], yaw?: number, drive?: string, light?: 'day' | 'noon' | 'golden' | 'dusk' | 'night', phone?: boolean, sharp?: boolean, quality?: 'high' | 'low', crop?: number[] }} CompareView */
 
 const view = (name, title, position, target, fov = 50, more = {}) => ({ name, title, position, target, fov, ...more })
+const behind = (name, title, at, more) => ({ name, title, at, ...more })
 const night = { light: 'night' }
 const dusk = { light: 'dusk' }
 const golden = { light: 'golden' }
@@ -202,6 +204,17 @@ export const COMPARE_SETS = {
     view('24-phone-campus', 'Phone, over the campus', [150, 40, 120], [-10, 4, 10], 60, phone),
     view('25-phone-golden', 'Phone, golden hour', [300, 60, 300], [-200, 66, -300], 65, { ...phone, ...golden }),
     view('26-phone-night', 'Phone, night', [66, 4, 4], [-60, 6, 26], 60, { ...phone, ...night }),
+  ],
+  /** The build before must have the debug bridge of today: an older one leaves the camera blind for what is near. */
+  camera: [
+    behind('01-gate-pier', 'Pier of the main gate behind the walker', [327, 37], { yaw: 0.3 }),
+    behind('02-board', 'Admissions board', [334, 62.5], { yaw: 1.6 }),
+    behind('03-obelisk', 'Obelisk', [11.5, 17], { yaw: 2.2 }),
+    behind('04-court-wall', 'White wall of the sports courts', [-48, 157], { yaw: 0.23 }),
+    behind('05-shelter', 'Shelter at the entrance', [312, 24], { yaw: 0.2 }),
+    behind('06-compound-wall', 'Compound wall: seen over from higher up', [8.1, 315.6], { yaw: 0 }),
+    behind('07-bus', 'Bus that has just passed the main gate', [340, 38.5], { drive: 'bus' }),
+    behind('08-phone', 'Pier of the main gate on a phone', [327, 37], { yaw: 0.3, ...phone }),
   ],
   /** Must look the same after work on speed alone. */
   regression: [

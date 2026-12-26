@@ -1,0 +1,160 @@
+{
+  "set": "camera",
+  "before": "main, debug bridge of now",
+  "after": "now",
+  "gpu": "gl",
+  "pairs": [
+    {
+      "file": "01-gate-pier.jpg",
+      "title": "Pier of the main gate behind the walker",
+      "conditions": "desktop, day, high, on foot",
+      "changePercent": 35.12,
+      "changedPixelsPercent": 87.4,
+      "specks": [
+        42,
+        67
+      ],
+      "calls": [
+        38,
+        38
+      ],
+      "triangles": [
+        311602,
+        305317
+      ]
+    },
+    {
+      "file": "02-board.jpg",
+      "title": "Admissions board",
+      "conditions": "desktop, day, high, on foot",
+      "changePercent": 28.9,
+      "changedPixelsPercent": 83.5,
+      "specks": [
+        64,
+        139
+      ],
+      "calls": [
+        39,
+        37
+      ],
+      "triangles": [
+        252490,
+        250791
+      ]
+    },
+    {
+      "file": "03-obelisk.jpg",
+      "title": "Obelisk",
+      "conditions": "desktop, day, high, on foot",
+      "changePercent": 20.89,
+      "changedPixelsPercent": 83.3,
+      "specks": [
+        5,
+        108
+      ],
+      "calls": [
+        46,
+        45
+      ],
+      "triangles": [
+        292646,
+        316411
+      ]
+    },
+    {
+      "file": "04-court-wall.jpg",
+      "title": "White wall of the sports courts",
+      "conditions": "desktop, day, high, on foot",
+      "changePercent": 11.79,
+      "changedPixelsPercent": 80.7,
+      "specks": [
+        0,
+        3
+      ],
+      "calls": [
+        54,
+        54
+      ],
+      "triangles": [
+        287632,
+        295393
+      ]
+    },
+    {
+      "file": "05-shelter.jpg",
+      "title": "Shelter at the entrance",
+      "conditions": "desktop, day, high, on foot",
+      "changePercent": 32.61,
+      "changedPixelsPercent": 94.9,
+      "specks": [
+        17,
+        15
+      ],
+      "calls": [
+        39,
+        35
+      ],
+      "triangles": [
+        296287,
+        280703
+      ]
+    },
+    {
+      "file": "06-compound-wall.jpg",
+      "title": "Compound wall: seen over from higher up",
+      "conditions": "desktop, day, high, on foot",
+      "changePercent": 16.79,
+      "changedPixelsPercent": 62.4,
+      "specks": [
+        38,
+        43
+      ],
+      "calls": [
+        60,
+        60
+      ],
+      "triangles": [
+        288787,
+        286652
+      ]
+    },
+    {
+      "file": "07-bus.jpg",
+      "title": "Bus that has just passed the main gate",
+      "conditions": "desktop, day, high, driving the bus",
+      "changePercent": 23.62,
+      "changedPixelsPercent": 82,
+      "specks": [
+        50,
+        34
+      ],
+      "calls": [
+        36,
+        36
+      ],
+      "triangles": [
+        235097,
+        250452
+      ]
+    },
+    {
+      "file": "08-phone.jpg",
+      "title": "Pier of the main gate on a phone",
+      "conditions": "phone, day, low, on foot",
+      "changePercent": 26.46,
+      "changedPixelsPercent": 74.5,
+      "specks": [
+        1,
+        0
+      ],
+      "calls": [
+        21,
+        20
+      ],
+      "triangles": [
+        69711,
+        68992
+      ]
+    }
+  ]
+}

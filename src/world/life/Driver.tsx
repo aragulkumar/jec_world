@@ -8,7 +8,7 @@ import { createVehicle, exitPosition, stepVehicle, VEHICLE_SPECS, type VehicleIn
 import { canopyView } from '../canopy'
 import { runtimeState } from '../debug'
 import { wantsCalm } from '../motion/calm'
-import { clearFraction, wallSegments } from '../walkCamera'
+import { clearFraction, pitchUnder, wallSegments } from '../walkCamera'
 import { FRAME_ORDER } from './frameOrder'
 import { STANDING, type FleetVehicle, type LifeStore } from './store'
 
@@ -270,12 +270,13 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
       const flat = Math.cos(pitch) * boom
       return eye.set(state.x - Math.sin(yaw) * flat, chase.aim + 0.4 + Math.sin(pitch) * boom, state.z + Math.cos(yaw) * flat)
     }
-    // A bus behind would swallow the camera: climb until it can be seen over.
+    // A bus behind would swallow the camera: climb until it can be seen over. Under the canopy of the gate it stays low.
     const buses = store.busWalls()
-    const over = [memory.pitch, 0.55, 0.8].find((pitch) => pitch >= memory.pitch && clearFraction(buses, head, aimFrom(pitch)) === 1) ?? 1.1
+    const clear = [memory.pitch, 0.55, 0.8].find((pitch) => pitch >= memory.pitch && clearFraction(buses, head, aimFrom(pitch)) === 1) ?? 1.1
+    const over = pitchUnder(clear, { x: state.x, y: chase.aim + 0.4, z: state.z }, yaw, boom)
     memory.over += (over - memory.over) * (reduced ? 1 : 1 - Math.exp(-4 * elapsed))
     aimFrom(memory.over)
-    // A building wall behind brings the camera closer to the vehicle's centre.
+    // A wall behind brings the camera closer to the vehicle's centre.
     const share = (boom - 0.6) / boom
     const flat = Math.cos(memory.over) * boom
     const open = clearFraction(walls, head, eye)

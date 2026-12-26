@@ -192,6 +192,9 @@ function onBuildingWall(campus: CampusData, x: number, z: number): boolean {
   return rings.some((box) => outOf(box, x, z) < 0.3 && nearLine(x, z, box.points, 0.3, true))
 }
 
+/** Height of the compound wall with its coping (estimated). */
+export const COMPOUND_WALL_M = 1.94
+
 /**
  * Splits the boundary into solid wall and gate openings, where a road crosses or reaches it. Where a
  * building stands on the boundary there is neither, or the compound wall would cover its doors and windows.

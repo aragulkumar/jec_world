@@ -65,11 +65,35 @@ const paintClouds = (page, pose) =>
     }
   }, pose)
 
+/** Radians that a pixel of the mouse turns the walker's view (LOOK_YAW in Walker.tsx). */
+const RAD_PER_PIXEL = 0.0055
+
+/** From the view that is held to the place it looks at: on foot and turned to `yaw` with the mouse, or at the wheel of `drive`. */
+async function follow(page, { yaw, drive }) {
+  const click = (id) => page.locator(`[data-testid="${id}"]`).evaluate((button) => button.click())
+  await frames(page, 5)
+  if (drive) await click('vehicle-menu')
+  await click(drive ? `vehicle-${drive}` : 'mode-walk')
+  await page.waitForFunction((mode) => window.__JEC_WORLD__.snapshot()[mode], drive ? 'drive' : 'walk')
+  await page.evaluate(() => window.__JEC_WORLD__.view(null))
+  await page.waitForTimeout(900)
+  if (!drive) {
+    const { walk, camera } = await page.evaluate(() => window.__JEC_WORLD__.snapshot())
+    const left = yaw - Math.atan2(walk.position[0] - camera.position[0], camera.position[2] - walk.position[1])
+    const { width, height } = page.viewportSize()
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 + Math.atan2(Math.sin(left), Math.cos(left)) / RAD_PER_PIXEL, height / 2, { steps: 12 })
+    await page.mouse.up()
+  }
+  await page.waitForTimeout(1500)
+}
+
 const looks = new WeakMap()
 
 async function shoot(page, view, queue) {
-  const { position, target, fov = 50, light = 'day', sharp } = view
-  const pose = { position, target, fov }
+  const { position, target, at, fov = 50, light = 'day', sharp } = view
+  const pose = at ? { position: [at[0], 90, at[1] + 60], target: [at[0], 0, at[1]] } : { position, target, fov }
   await setDetail(page, detailOf(view))
   await setLight(page, light)
   if (looks.get(page) !== orderOf(view)) {
@@ -78,6 +102,7 @@ async function shoot(page, view, queue) {
     await queue.last
   }
   await page.evaluate((pose) => window.__JEC_WORLD__.view(pose), pose)
+  if (at) await follow(page, view)
   // Shadows, plants and people near the camera follow a few pictures later.
   await frames(page, 12)
   await page.waitForTimeout(600)
@@ -101,9 +126,18 @@ async function run(gpu, folder) {
     if (!list.length) return
     const both = await Promise.all(servers.map(({ url }) => open(browser, url, kind)))
     for (const view of list) {
-      const shots = await Promise.all(both.map((page) => shoot(page, view, queue)))
+      // Whoever walks or drives begins on a page of their own.
+      const pages = view.at ? await Promise.all(servers.map(({ url }) => open(browser, url, kind))) : both
+      const shots = await Promise.all(pages.map((page) => shoot(page, view, queue)))
+      if (view.at) await Promise.all(pages.map((page) => page.context().close()))
       const enlarged = view.crop && HALF[kind] / view.crop[2]
-      const how = [kind === 'sharp' ? 'desktop at 2x' : kind, view.light ?? 'day', detailOf(view), ...(enlarged > 1 ? [`enlarged ${enlarged.toFixed(1)}x`] : [])].join(', ')
+      const how = [
+        kind === 'sharp' ? 'desktop at 2x' : kind,
+        view.light ?? 'day',
+        detailOf(view),
+        ...(view.at ? [view.drive ? `driving the ${view.drive}` : 'on foot'] : []),
+        ...(enlarged > 1 ? [`enlarged ${enlarged.toFixed(1)}x`] : []),
+      ].join(', ')
       const { data, mean, changed, specks } = await sideBySide(both[1], shots.map(({ picture }) => picture), [`Before: ${was}`, `After: ${now}  (${how})`], HALF[kind], view.crop)
       const file = `${view.name}.jpg`
       writeFileSync(join(folder, file), Buffer.from(data, 'base64'))

@@ -113,14 +113,19 @@ export function gateLeaves(gate: LandmarkStructure): GateLeaf[] {
   )
 }
 
-/** The gate's pillars, and its leaves as they stand for whoever comes: both openings stay free. */
-function gateSolids(gate: LandmarkStructure): Vec2[][][] {
+function gatePiers(gate: LandmarkStructure): Vec2[][][] {
   const half = gate.widthM / 2
   const front = gate.depthM / 2
   const opening = gate.openingM ?? half / 2
   const edges = [-half, ...gateOpenings(gate).flatMap((centre) => [centre - opening / 2, centre + opening / 2]), half]
-  const polygons: Vec2[][][] = []
-  for (let i = 0; i < edges.length; i += 2) polygons.push(box(gate, edges[i], edges[i + 1], -front, front))
+  const piers: Vec2[][][] = []
+  for (let i = 0; i < edges.length; i += 2) piers.push(box(gate, edges[i], edges[i + 1], -front, front))
+  return piers
+}
+
+/** The gate's pillars, and its leaves as they stand for whoever comes: both openings stay free. */
+function gateSolids(gate: LandmarkStructure): Vec2[][][] {
+  const polygons = gatePiers(gate)
   for (const leaf of gateLeaves(gate)) {
     const [dx, dz] = leafWay(leaf, leaf.open)
     polygons.push(thick(leaf.hinge, [leaf.hinge[0] + dx * leaf.lengthM, leaf.hinge[1] + dz * leaf.lengthM], 0.24))
@@ -206,4 +211,33 @@ export function landmarkSolids(file: LandmarkFile = landmarks): LandmarkSolids {
   for (const [a, b] of nets) polygons.push(thick(a, b, WALL_M['mesh-fence'] as number))
   circles.push(...masts.map(([x, z]) => ({ x, z, r: MAST_M })))
   return { polygons, circles }
+}
+
+/** Something that hides whoever is behind it: its outline, and from what height to what height it does. */
+export interface Screen {
+  ring: Vec2[]
+  footM: number
+  heightM: number
+}
+
+/** All screens among the landmarks. Nets, bars, columns and low things are none. */
+export function landmarkScreens(file: LandmarkFile = landmarks): Screen[] {
+  const screens: Screen[] = []
+  for (const item of file.structures) {
+    const { kind, heightM, widthM, depthM, clearM = heightM } = item
+    const add = (ring: Vec2[], footM = 0) => screens.push({ ring, footM, heightM })
+    if (kind === 'gate') {
+      for (const [ring] of gatePiers(item)) add(ring)
+      // The canopy, which reaches out on all sides.
+      add(box(item, -widthM / 2 - 1.6, widthM / 2 + 1.6, -depthM / 2 - 0.7, depthM / 2 + 0.7)[0], clearM)
+    } else if (kind === 'shelter') {
+      // Its roof comes down on both sides, to a head's height a little inside of its feet. The ends are open.
+      for (const side of [-0.42, 0.42]) add([at(item, side * widthM, -depthM / 2), at(item, side * widthM, depthM / 2)])
+    } else if (kind === 'board' || kind === 'obelisk' || kind === 'shed') add(footprint(item))
+  }
+  for (const { kind, points, heightM } of file.lines) {
+    if (kind !== 'white-wall' && kind !== 'green-wall') continue
+    for (let i = 1; i < points.length; i += 1) screens.push({ ring: thick(points[i - 1], points[i], WALL_M[kind] as number)[0], footM: 0, heightM })
+  }
+  return screens
 }
