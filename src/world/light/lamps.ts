@@ -1,9 +1,11 @@
 /**
- * Street lamps as real lights. A small picture tells for every spot on the campus which lamps reach
+ * Street lamps, and the lamp of the main gate, as real lights. A small picture tells for every spot on the campus which lamps reach
  * it, so that each surface adds up at most four of them, however many there are.
  */
 import * as THREE from 'three'
+import { landmarks } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
+import { gateLamp, toWorld } from '../landmarks/layout'
 import { lightUniforms, SURROUND_M } from './state'
 
 export const LAMP_HEIGHT_M = 5
@@ -37,9 +39,16 @@ vec3 lampsAt(vec3 at, vec3 n) {
 
 /** Tells every material where the lamps stand. Returns what frees the two pictures. */
 export function placeLamps(): () => void {
-  const lamps = siteDetails.lamps
+  const lamps = [
+    ...siteDetails.lamps.map(({ x, z }) => ({ x, y: LAMP_HEIGHT_M - 0.1, z })),
+    ...landmarks.structures.filter(({ kind }) => kind === 'gate').map((gate) => {
+      const [across, y, ahead] = gateLamp(gate)
+      const [x, z] = toWorld(gate, across, ahead)
+      return { x, y: y - 0.05, z }
+    }),
+  ]
   const list = new Float32Array(lamps.length * 4)
-  lamps.forEach((lamp, index) => list.set([lamp.x, LAMP_HEIGHT_M - 0.1, lamp.z, 1], index * 4))
+  lamps.forEach(({ x, y, z }, index) => list.set([x, y, z, 1], index * 4))
   const grid = new Uint8Array(CELLS * CELLS * 4)
   for (let row = 0; row < CELLS; row += 1) {
     for (let column = 0; column < CELLS; column += 1) {

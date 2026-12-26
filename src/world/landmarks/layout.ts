@@ -12,53 +12,37 @@ export function localX({ x, z, heading }: { x: number; z: number; heading: numbe
   return -(px - x) * Math.cos(heading) - (pz - z) * Math.sin(heading)
 }
 
-/** The gate's open concrete, in its own frame: metres beyond each end of it, behind and in front. */
+/** The open ground round the gate, in its own frame: metres beyond each end of it, behind and in front. */
 export const FORECOURT = { south: 4, north: 16, behind: 7, front: 42 }
+/** South of the drive a green verge with the boards begins here; from the second place on it draws back to the road. */
+const VERGE = { x: -11.6, to: 7.4, back: 14.6 }
 
-export function forecourtCorners(gate: { x: number; z: number; heading: number; widthM: number }): Vec2[] {
-  const [left, right] = [-gate.widthM / 2 - FORECOURT.south, gate.widthM / 2 + FORECOURT.north]
-  return [
-    toWorld(gate, left, -FORECOURT.behind),
-    toWorld(gate, right, -FORECOURT.behind),
-    toWorld(gate, right, FORECOURT.front),
-    toWorld(gate, left, FORECOURT.front),
-  ]
+/** The ground round the gate in convex pieces: gravel before and under it as far as the verge, concrete behind it. */
+export function forecourtPieces(gate: { x: number; z: number; heading: number; widthM: number; depthM: number }): { gravel: Vec2[][]; concrete: Vec2[][] } {
+  const [left, end, right] = [-gate.widthM / 2 - FORECOURT.south, gate.widthM / 2, gate.widthM / 2 + FORECOURT.north]
+  const { behind, front } = FORECOURT
+  const back = -gate.depthM / 2 - 0.3
+  const place = (rings: Vec2[][]) => rings.map((ring) => ring.map(([lx, lz]) => toWorld(gate, lx, lz)))
+  return {
+    gravel: place([
+      [[VERGE.x, back], [VERGE.x, front], [right, front], [right, back]],
+      [[VERGE.x, VERGE.to], [left, VERGE.back], [left, front], [VERGE.x, front]],
+    ]),
+    concrete: place([[[VERGE.x, -behind], [VERGE.x, back], [end, back], [end, -behind]]]),
+  }
 }
 
-/** How far the iron leaves stand open: enough for a bus, still visible from outside. */
-const LEAF_OPEN = (75 * Math.PI) / 180
-
-export interface GateLeaf {
-  hinge: Vec2
-  /** unit direction from the hinge to the free edge, in the gate's frame */
-  along: Vec2
-  length: number
+/** The lamp under the beam of the gate's northern opening, in the gate's frame: across, up, ahead. */
+export function gateLamp(gate: LandmarkStructure): [number, number, number] {
+  const [, [, from], [to]] = gatePillars(gate)
+  return [(from + to) / 2, (gate.clearM ?? gate.heightM - 0.8) - 0.04, 0.6]
 }
 
-export interface GateLayout {
-  /** [from, to] across the front, left to right */
-  pillars: Vec2[]
-  leaves: GateLeaf[]
-}
-
-export function gateLayout(gate: LandmarkStructure): GateLayout {
+/** Where the gate's pillars stand: [from, to] across the front, left to right. */
+export function gatePillars(gate: LandmarkStructure): Vec2[] {
   const half = gate.widthM / 2
   const opening = gate.openingM ?? half / 2
   const centres = (gate.openings ?? []).map((point) => localX(gate, point)).sort((a, b) => a - b)
-  const pillars: Vec2[] = []
-  const leaves: GateLeaf[] = []
-  let from = -half
-  for (const centre of centres) {
-    pillars.push([from, centre - opening / 2])
-    from = centre + opening / 2
-    for (const side of [1, -1]) {
-      leaves.push({
-        hinge: [centre - (side * opening) / 2 + side * 0.14, gate.depthM / 2 - 0.45],
-        along: [side * Math.cos(LEAF_OPEN), -Math.sin(LEAF_OPEN)],
-        length: opening / 2 - 0.18,
-      })
-    }
-  }
-  pillars.push([from, half])
-  return { pillars, leaves }
+  const edges = [-half, ...centres.flatMap((centre) => [centre - opening / 2, centre + opening / 2]), half]
+  return Array.from({ length: edges.length / 2 }, (_, index): Vec2 => [edges[index * 2], edges[index * 2 + 1]])
 }

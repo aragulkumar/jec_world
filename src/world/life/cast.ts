@@ -8,7 +8,7 @@ import type { Quality } from '../../contracts'
 import type { CrowdPerson } from '../../sim/crowd'
 import { CUTS, type Detail } from '../people/body'
 import { Figure, type Hold, type Moment } from '../people/figure'
-import { driverLook, personLook, STUDENT_LOOK, type PersonLook } from '../people/looks'
+import { driverLook, guardLook, personLook, STUDENT_LOOK, type PersonLook } from '../people/looks'
 import { People } from '../people/people'
 import type { FleetVehicle, Walking } from './store'
 import type { SunPatches } from './sunPatches'
@@ -153,7 +153,7 @@ export class Cast {
     seen.sort((a, b) => a.distance - b.distance)
     let left = this.level.budget
     seen.forEach(({ person, index, distance }, order) => {
-      const actor = this.actor(`person-${index}`, () => personLook(index))
+      const actor = this.actor(`person-${index}`, () => (person.guard === undefined ? personLook(index) : guardLook(person.guard)))
       const spare = left - (seen.length - order - 1) * FAR_COST
       let detail = this.detailAt(distance)
       while (detail < 3 && this.people.cost(actor.look, detail) > spare) detail = (detail + 1) as Detail

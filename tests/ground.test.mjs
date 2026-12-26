@@ -12,7 +12,7 @@ const { AREA_LAYER_Y, ROAD_WIDTH_M } = await import('../src/world/config.ts')
 const { buildBuildingViews, campus, unnumberedStructures } = await import('../src/data/campus.ts')
 const { surroundings } = await import('../src/data/surroundings.ts')
 const { life } = await import('../src/data/life.ts')
-const { forecourtRing, PAVED, roadStretches } = await import('../src/world/landmarks/replaced.ts')
+const { forecourt, PAVED, roadStretches } = await import('../src/world/landmarks/replaced.ts')
 
 const ground = groundOf(campus, [...buildBuildingViews(), ...unnumberedStructures])
 const buildings = [...buildBuildingViews(), ...unnumberedStructures].flatMap(({ geometry }) => geometry.polygons.map(([ring]) => ring))
@@ -27,7 +27,9 @@ const area = (ring) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(
 test('roads, avenue and paving lie at their own heights, open ground at 0', () => {
   assert.equal(groundLevel(-400, -300), 0, 'nothing is drawn there')
   for (const ring of PAVED) if (pointInRing(...middle(ring), ring)) assert.ok(groundLevel(...middle(ring)) >= TOP.avenue)
-  assert.ok(groundLevel(...middle(forecourtRing(campus))) >= TOP.forecourt)
+  const before = forecourt(campus)
+  assert.ok(before.gravel.length > 1 && before.concrete.length)
+  for (const ring of [...before.gravel, ...before.concrete]) assert.ok(groundLevel(...middle(ring)) >= TOP.forecourt)
   let roads = 0
   for (const { surface, points } of roadStretches(campus)) {
     if (surface !== 'concrete') continue

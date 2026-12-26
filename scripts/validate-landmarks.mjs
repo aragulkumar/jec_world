@@ -10,12 +10,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => JSON.parse(readFileSync(resolve(ROOT, path), 'utf8'))
 
 const SURFACE_KINDS = new Set(['turf', 'path', 'concrete', 'clay', 'gravel', 'earth', 'cricket', 'sports-turf'])
-const STRUCTURE_KINDS = new Set(['gate', 'letters', 'platform', 'flagpole', 'obelisk', 'pavilion', 'channel', 'shed', 'net', 'goal'])
-const LINE_KINDS = new Set(['net-fence', 'mesh-fence', 'white-wall', 'post-wall', 'palm-median'])
+const STRUCTURE_KINDS = new Set(['gate', 'letters', 'platform', 'flagpole', 'obelisk', 'pavilion', 'channel', 'shed', 'net', 'goal', 'board', 'post', 'shelter'])
+const LINE_KINDS = new Set(['net-fence', 'mesh-fence', 'white-wall', 'post-wall', 'palm-median', 'green-wall', 'bar-fence', 'kerb'])
 /** What may be parked, by the owner's rule of 2026-12-26: cars and buses inside the gate, students' bikes outside it. */
 const PARKED_INSIDE = new Set(['car', 'bus'])
 /** How far from the gate still counts as the ground in front of it. */
-const GATE_FRONT_M = 30
+const GATE_FRONT_M = 36
+/** How far from the middle of the gate its guards may stand. */
+const GUARD_M = 14
 
 export function outsideGate({ x, z }, gate) {
   const [dx, dz] = [x - gate.x, z - gate.z]
@@ -89,6 +91,12 @@ function checkLife(life, gate, campus, checkGround, errors) {
   life.gatherings.forEach((group, index) => {
     if (!within(group.count, 2, 5) || !['stand', 'sit'].includes(group.pose)) errors.push(`gathering ${index}: 2 to 5 people, standing or sitting`)
     else checkGround(`gathering ${index}`, [[group.x, group.z]], 0)
+  })
+  // The owner wants two of them, in front of the gate.
+  if (life.guards?.length !== 2) errors.push('guards: two of them watch the gate')
+  life.guards?.forEach((guard, index) => {
+    const there = [guard.x, guard.z, guard.heading].every(Number.isFinite) && gate && outsideGate(guard, gate)
+    if (!there || Math.hypot(guard.x - gate.x, guard.z - gate.z) > GUARD_M) errors.push(`guard ${index}: stands in front of the gate, with x, z and heading`)
   })
 }
 

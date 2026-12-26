@@ -1,11 +1,12 @@
 /**
- * The landmarks seen in the owner's campus video, placed from data/landmarks.json. Everything is
+ * The landmarks seen in the owner's campus video and pictures, placed from data/landmarks.json. Everything is
  * merged into a few vertex-coloured meshes so that phones pay very few draw calls for it.
  */
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import type { CampusData } from '../../data/campus'
+import { signMaterial } from '../BuildingMassing'
 import { groundMaterial } from '../ground/groundShader'
 import { GROUND_ORDER } from '../GroundLayers'
 import { Instances } from '../Instances'
@@ -13,6 +14,7 @@ import { patchMaterial } from '../materials/patch'
 import { surfaceMaterial } from '../materials/surfaceShader'
 import { useDisposable } from '../resources'
 import { drawingSheet } from '../textures'
+import { boardFaces, boardPrint } from './boards'
 import { buildLandmarks } from './build'
 import { Motion } from './Motion'
 import { clothMaterial, clothShade, sprayMaterial } from './motionShaders'
@@ -42,6 +44,12 @@ export function Landmarks({ campus, quality }: { campus: CampusData; quality: Qu
   const detail = quality === 'high'
   const geometry = useDisposable(useMemo(() => buildLandmarks(campus, detail), [campus, detail]))
   const [mesh] = useDisposable(useMemo(() => [netTexture()], []))
+  const boards = useDisposable(
+    useMemo(() => {
+      const print = boardPrint(detail)
+      return { print, faces: boardFaces(), paper: signMaterial(print, 0) }
+    }, [detail]),
+  )
   const materials = useDisposable(
     useMemo(
       () => ({
@@ -72,6 +80,7 @@ export function Landmarks({ campus, quality }: { campus: CampusData; quality: Qu
         userData={MOVES}
         dispose={null}
       />
+      <mesh name="landmarks-boards" geometry={boards.faces} material={boards.paper} dispose={null} />
       <mesh name="landmarks-nets" geometry={geometry.net} material={materials.net} dispose={null} />
       <Motion quality={quality} />
     </group>

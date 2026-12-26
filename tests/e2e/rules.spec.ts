@@ -39,7 +39,7 @@ for (const [name, options] of [
       expect(bikes).toHaveLength(8)
       for (const { id, position } of bikes) {
         expect(beforeGate(position), `${id} is outside the gate`).toBeGreaterThan(3)
-        expect(Math.hypot(position[0] - gate.x, position[1] - gate.z), `${id} is by the gate`).toBeLessThan(30)
+        expect(Math.hypot(position[0] - gate.x, position[1] - gate.z), `${id} is by the gate`).toBeLessThan(36)
       }
       expect(count(traffic, 'motorbike'), 'no motorbike drives by itself').toBe(0)
       expect(count(all, 'car'), 'cars inside before the visitor drives').toBeLessThanOrEqual(3)

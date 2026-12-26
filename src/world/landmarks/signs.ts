@@ -9,6 +9,7 @@ import type { Mesher } from './mesher'
 const STONE: Finish = { color: '#4d5154', surface: 'stone', wear: 0.5 }
 const TREAD: Finish = { color: '#74797b', surface: 'stone', wear: 0.45 }
 const RED: Finish = { color: '#c4291c', surface: 'paint', wear: 0.2 }
+const PLINTH: Finish = { color: '#6a6b68', surface: 'stone', wear: 0.6 }
 
 /** Height of the platform under a point, or the ground. */
 export function floorUnder(structures: LandmarkStructure[], x: number, z: number): number {
@@ -34,16 +35,21 @@ export function buildPlatform(item: LandmarkStructure, mesher: Mesher) {
   })
 }
 
-export function buildLetterSign(item: LandmarkStructure, glow: Mesher, foot: number, detail: boolean) {
-  glow.at(item.x, item.z, item.heading, () => {
-    addLettering(glow, item.text ?? '', {
+/** Letters on their own: the lit red ones of the plaza, or painted ones in front of a wall, on a plinth. */
+export function buildLetterSign(item: LandmarkStructure, solid: Mesher, glow: Mesher, floor: number, detail: boolean) {
+  const mesher = item.color ? solid : glow
+  const plinth = item.plinthM ?? 0
+  mesher.at(item.x, item.z, item.heading, () => {
+    if (plinth) mesher.box(-item.widthM / 2 - 0.35, item.widthM / 2 + 0.35, 0, plinth, -0.3, 0.28, PLINTH)
+    addLettering(mesher, item.text ?? '', {
       widthM: item.widthM,
       heightM: item.heightM,
-      depthM: item.depthM,
-      foot,
+      // From across the forecourt a small screen shows only the front of the small letters.
+      depthM: item.color && !detail ? 0 : item.depthM,
+      foot: floor + plinth,
       back: -item.depthM / 2,
-      look: RED,
-      bevel: detail,
+      look: item.color ? { ...RED, color: item.color } : RED,
+      bevel: detail && !item.color,
     })
   })
 }

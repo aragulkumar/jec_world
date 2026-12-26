@@ -75,7 +75,11 @@ if (slot == ${SLOT.hair}) {
   crest = macroAt(vec2(vCloth.x * 4.0, vCloth.y * 0.9)).z;
   diffuseColor.rgb *= 0.45 + 1.1 * crest;
 }
-if (slot == ${SLOT.top} && vWear.y > 0.5) {
+if (slot == ${SLOT.top} && vWear.y > 3.5) {
+  // A small white emblem on the left breast; sleeves have the same places on their cloth.
+  float off = length((vCloth.xy - vec2(0.088, 1.312)) / vec2(0.017, 0.014));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78), (0.85 - vWear.w) * (1.0 - smoothstep(0.8, 1.15, off)));
+} else if (slot == ${SLOT.top} && vWear.y > 0.5) {
   vec2 at = vCloth.xy;
   float line = vWear.y < 1.5 ? lineAt(at.x / 0.034, 0.22)
     : vWear.y < 2.5 ? max(lineAt(at.x / 0.042, 0.28), lineAt(at.y / 0.042, 0.28)) * 0.55 + 0.45 * lineAt(at.x / 0.042, 0.28) * lineAt(at.y / 0.042, 0.28)
@@ -145,7 +149,7 @@ ${PLACE}
   vTint = unpackTint(ofPerson((slot == ${SLOT.face} ? ${SLOT.skin} : slot) * 2 + 1).w);
   vTrim = unpackTint(ofPerson(${SLOT.trim} * 2 + 1).w);
   vCloth = aCloth;
-  vWear = vec4(aBone.w, ofPerson(${2 * 11 + 1}).w, fract(ofPerson(1).w * 0.0137), 0.0);
+  vWear = vec4(aBone.w, ofPerson(${2 * 11 + 1}).w, fract(ofPerson(1).w * 0.0137), aBone.x >= ${BONE.armL.toFixed(1)} && aBone.x <= ${BONE.handR.toFixed(1)} ? 0.85 : 0.0);
 }`,
   fragmentPars: PATTERN,
   color: COLOR,

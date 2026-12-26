@@ -57,12 +57,12 @@ function signTexture(sign: SignPlacement): THREE.CanvasTexture {
   return texture
 }
 
-/** Painted boards and letters, lit a little by their own lamp after dark. */
-const SIGN: MaterialPatch = { key: 'sign', color: 'totalEmissiveRadiance = diffuseColor.rgb * lampLevel * 0.16;' }
+/** Painted boards and letters, lit a little by their own lamp after dark; `emissive` is how much of it falls on them. */
+const SIGN: MaterialPatch = { key: 'sign', color: 'totalEmissiveRadiance = diffuseColor.rgb * emissive * lampLevel * 0.16;' }
 
 /** Only free letters are cut out and seen from behind, but this way boards share their shader program. */
-export const signMaterial = (map: THREE.Texture) =>
-  patchMaterial(new THREE.MeshStandardMaterial({ map, color: '#e8e6e0', roughness: 0.55, alphaTest: 0.4, side: THREE.DoubleSide }), SIGN)
+export const signMaterial = (map: THREE.Texture, lit = 1) =>
+  patchMaterial(new THREE.MeshStandardMaterial({ map, color: '#e8e6e0', emissive: new THREE.Color(lit, lit, lit), roughness: 0.55, alphaTest: 0.4, side: THREE.DoubleSide }), SIGN)
 
 function Sign({ sign }: { sign: SignPlacement }) {
   const parts = useDisposable(

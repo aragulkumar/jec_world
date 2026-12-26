@@ -2,7 +2,7 @@
 import { campus, type BuildingView, type Polygon, type Vec2 } from '../../data/campus'
 import { siteDetails } from '../../data/siteDetails'
 import { surroundings } from '../../data/surroundings'
-import { forecourtRing, isUnderCricket, PAVED, roadStretches } from '../../world/landmarks/replaced'
+import { forecourt, isUnderCricket, PAVED, roadStretches } from '../../world/landmarks/replaced'
 
 const MARGIN_M = 160
 const PX_PER_M = 1.5
@@ -66,7 +66,7 @@ export function mapLayer(): HTMLCanvasElement {
   strokeLines(context, lines('footway', 'walk'), 2.5, '#f4ead6')
   strokeLines(context, lines('sand'), 6.5, '#e3c9a4')
   strokeLines(context, lines('concrete'), 6.5, '#ffffff')
-  for (const ring of [forecourtRing(campus), ...PAVED]) fill(context, [[ring]], '#ffffff')
+  for (const ring of [...Object.values(forecourt(campus)).flat(), ...PAVED]) fill(context, [[ring]], '#ffffff')
   fill(context, [...campus.buildings, ...campus.unnumberedBuildings].flatMap((building) => building.polygons), '#7d8b99')
   strokeLines(context, [[...campus.boundary, campus.boundary[0]]], 2, '#8a9478')
   return layer

@@ -23,13 +23,14 @@ const WALL_M: Partial<Record<LandmarkLine['kind'], number>> = {
   'mesh-fence': 0.2,
   'white-wall': 0.35,
   'post-wall': 0.35,
+  'green-wall': 0.4,
+  'bar-fence': 0.25,
 }
 const PALM_TRUNK_M = 0.3
 /** The hedge screen and its kerb south of the avenue (avenue.ts draws them round planting.hedges). */
 const HEDGE_M = 1.9
 const MAST_M = 0.25
-/** How far the gate leaves stand open; matches src/world/landmarks/layout.ts. */
-const LEAF_OPEN = (75 * Math.PI) / 180
+const DEGREE = Math.PI / 180
 
 /** World position in a structure's frame: `across` its front, `forward` along its heading. */
 function at({ x, z, heading }: LandmarkStructure, across: number, forward: number): Vec2 {
@@ -63,28 +64,76 @@ function thick([ax, az]: Vec2, [bx, bz]: Vec2, width: number): Vec2[][] {
   ]
 }
 
-/** The gate's pillars and its open iron leaves; both drive-through openings stay free. */
+/** One iron leaf of the main gate. */
+export interface GateLeaf {
+  hinge: Vec2
+  /** unit vectors from the hinge to the free edge while the leaf is shut, and towards the campus */
+  shut: Vec2
+  inward: Vec2
+  lengthM: number
+  /** radians from shut, inwards positive: as the leaf stands most of the time, and for whoever comes */
+  rest: number
+  open: number
+  /** the middle of its opening */
+  opening: Vec2
+}
+
+/** The way from the hinge of a leaf to its free edge when it is turned this far. */
+export const leafWay = ({ shut, inward }: GateLeaf, turn: number): Vec2 => [
+  shut[0] * Math.cos(turn) + inward[0] * Math.sin(turn),
+  shut[1] * Math.cos(turn) + inward[1] * Math.sin(turn),
+]
+
+/** Middles of the gate's openings, measured across its front from north to south. */
+const gateOpenings = (gate: LandmarkStructure) =>
+  (gate.openings ?? [])
+    .map(([x, z]) => (x - gate.x) * Math.cos(gate.heading) + (z - gate.z) * Math.sin(gate.heading))
+    .sort((a, b) => a - b)
+
+/**
+ * The leaves as the street pictures show them: three shut, and the northernmost standing open towards
+ * the road. For a vehicle or somebody on foot the shut ones swing in, far enough for a bus.
+ */
+export function gateLeaves(gate: LandmarkStructure): GateLeaf[] {
+  const opening = gate.openingM ?? gate.widthM / 4
+  const inward: Vec2 = [-Math.sin(gate.heading), Math.cos(gate.heading)]
+  return gateOpenings(gate).flatMap((centre, index) =>
+    [1, -1].map((side): GateLeaf => {
+      const ajar = index === 0 && side === 1
+      return {
+        hinge: at(gate, centre - side * (opening / 2 - 0.14), gate.depthM / 2 - 0.45),
+        shut: [side * Math.cos(gate.heading), side * Math.sin(gate.heading)],
+        inward,
+        lengthM: opening / 2 - 0.18,
+        rest: ajar ? -62 * DEGREE : 0,
+        open: (ajar ? -88 : 75) * DEGREE,
+        opening: at(gate, centre, 0),
+      }
+    }),
+  )
+}
+
+/** The gate's pillars, and its leaves as they stand for whoever comes: both openings stay free. */
 function gateSolids(gate: LandmarkStructure): Vec2[][][] {
   const half = gate.widthM / 2
   const front = gate.depthM / 2
   const opening = gate.openingM ?? half / 2
-  const centres = (gate.openings ?? [])
-    .map(([x, z]) => (x - gate.x) * Math.cos(gate.heading) + (z - gate.z) * Math.sin(gate.heading))
-    .sort((a, b) => a - b)
-  const edges = [-half, ...centres.flatMap((centre) => [centre - opening / 2, centre + opening / 2]), half]
+  const edges = [-half, ...gateOpenings(gate).flatMap((centre) => [centre - opening / 2, centre + opening / 2]), half]
   const polygons: Vec2[][][] = []
   for (let i = 0; i < edges.length; i += 2) polygons.push(box(gate, edges[i], edges[i + 1], -front, front))
-  const length = opening / 2 - 0.18
-  for (const centre of centres) {
-    for (const side of [1, -1]) {
-      const across = centre - side * (opening / 2 - 0.14)
-      const hinge = at(gate, across, front - 0.45)
-      const tip = at(gate, across + side * Math.cos(LEAF_OPEN) * length, front - 0.45 - Math.sin(LEAF_OPEN) * length)
-      polygons.push(thick(hinge, tip, 0.24))
-    }
+  for (const leaf of gateLeaves(gate)) {
+    const [dx, dz] = leafWay(leaf, leaf.open)
+    polygons.push(thick(leaf.hinge, [leaf.hinge[0] + dx * leaf.lengthM, leaf.hinge[1] + dz * leaf.lengthM], 0.24))
   }
   return polygons
 }
+
+/** Bays of the vaulted shelter, front to back, and where the tubes of its arches stand. */
+export const SHELTER_BAYS = 4
+export const shelterFeet = (item: LandmarkStructure): Vec2[] =>
+  Array.from({ length: SHELTER_BAYS + 1 }, (_, index) => item.depthM * (0.5 - index / SHELTER_BAYS)).flatMap((along) =>
+    [-1, 1].map((side) => at(item, (side * item.widthM) / 2, along)),
+  )
 
 /** Palm positions down a median, evenly spaced and centred, so drawing and collision can share them. */
 export function medianPalms({ points, spacingM = 6 }: Pick<LandmarkLine, 'points' | 'spacingM'>): Vec2[] {
@@ -141,6 +190,8 @@ export function landmarkSolids(file: LandmarkFile = landmarks): LandmarkSolids {
   const circles: LandmarkSolids['circles'] = []
   for (const item of file.structures) {
     if (item.kind === 'gate') polygons.push(...gateSolids(item))
+    else if (item.kind === 'shelter') circles.push(...shelterFeet(item).map(([x, z]) => ({ x, z, r: 0.12 })))
+    else if (item.kind === 'post') circles.push({ x: item.x, z: item.z, r: item.widthM / 2 })
     else if (item.kind === 'flagpole') circles.push({ x: item.x, z: item.z, r: item.widthM / 2 + 0.1 })
     else polygons.push([footprint(item)])
   }

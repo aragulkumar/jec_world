@@ -9,7 +9,7 @@ import { BONE_COUNT, type Build } from './skeleton'
 
 /** Dark things, pale things and lit screens look the same on everybody. */
 const FIXED = { [SLOT.dark]: 0x17181b, [SLOT.pale]: 0xf0efe8, [SLOT.screen]: 0x8fb4d8 }
-const PATTERNS: PersonLook['pattern'][] = ['plain', 'stripes', 'checks', 'print']
+const PATTERNS: PersonLook['pattern'][] = ['plain', 'stripes', 'checks', 'print', 'badge']
 /** The bone whose fourth value tells the pattern. */
 const PATTERN_COLUMN = 11
 /** Numbers in a row of the pose texture. */

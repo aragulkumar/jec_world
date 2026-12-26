@@ -47,7 +47,7 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 
 `data/generated/life.json` joins the mapped campus roads with the mapped roads within 150 m outside (split at junctions, points within 0.8 to 1.2 m snapped together, stubs under 6 m dropped, roads drawn through a footprint dropped). Road widths are the same display estimates the viewer uses. Where the video disagrees with the map it wins for movement only: the obelisk stands in the middle of `way/1067904856` between the two plaza roads, so that stretch is a walk and not a road, and the six mapped footways inside Building 20's courtyard are left out because a cricket ground is there. The plaza walks, the groups and the parking places are read from the video into the `life` section of `data/landmarks.json`.
 
-**Estimated, not surveyed:** every parking spot (18: eight college buses, two cars and, outside the main gate, eight student motorbikes; the video shows buses, cars and motorbikes standing there, the number of motorbikes is the owner's), every gathering (13), all walkers and all traffic. Traffic keeps left and follows `oneway` where the map has it: the avenue is mapped as a one-way pair, in along the southern side and out along the northern side. In the video buses are seen leaving along the southern side; the map was followed, and the owner may correct it. No real vehicle, person, timetable or parking area is represented.
+**Estimated, not surveyed:** every parking spot (18: eight college buses, two cars and, outside the main gate, eight student motorbikes; the video shows buses, cars and motorbikes standing there, the number of motorbikes is the owner's, their row by the green wall follows the street pictures), every gathering (13), all walkers and all traffic. Traffic keeps left and follows `oneway` where the map has it: the avenue is mapped as a one-way pair, in along the southern side and out along the northern side. In the video buses are seen leaving along the southern side; the map was followed, and the owner may correct it. No real vehicle, person, timetable or parking area is represented.
 
 **Which vehicles are inside is the owner's rule** (2026-12-26), and it goes before the video: the college's own buses and at most three cars, two parked and one moving; what the visitor drives comes on top. Students park their bikes outside and guests come in by car, so eight motorbikes stand in a row outside the main gate, none is parked inside, and no motorbike, bicycle or auto-rickshaw drives by itself. The generator places the vehicles listed in `life.parking` and adds none of its own; `tests/life.test.mjs` holds the rule.
 
@@ -77,6 +77,9 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Haze, brightness of the sky, moonlight, lamp light, share of lit rooms | Visual estimate | No measurement; which rooms are lit is random. |
 | Clouds, wind, ripples, dust in the light, towers on the far skyline | Invented | Fair weather as in the video; no weather is measured. The video shows towers on the horizon, their number, size and places are made up. |
 | Gate, plaza, courts, turf, fences, walls, palm medians | Measured from the owner's video | By hand, about 3 m; see the section above. |
+| Main gate, its leaves, boards, green wall, pole, shelter, gravel | Measured from the owner's two street pictures | By hand; see `docs/VIDEO-SURVEY.md`. The words on the boards are those that can be read. |
+| Two guards at the gate | Owner's wish, after the street pictures | Generic figures; where they stand and what they do is estimated. |
+| Leaves of the gate that open and shut | Invented | They swing open for whoever comes. |
 | Fence entrances | Assumed | A gap in each fence so that it can be entered. |
 | Two gates, wetland outline | Mapped | OSM `barrier=gate` nodes and `way/1131919642`, clipped to the boundary. |
 | Facades, porticos, signs on buildings 13 and 20 | Photo-referenced, hand-modelled | Private owner photos; building 20 identification is an assumption. See `docs/APPEARANCE.md`. |
@@ -106,7 +109,7 @@ Everything positioned by `scripts/generate-site-details.mjs` is estimated, even 
 - On 2026-12-25 the owner confirmed that Jeppiaar Engineering College has given permission to use campus building photos for JEC World. See `docs/artifacts/college-permission-record.md`.
 - Permission and photo credit metadata are kept in repository information (`CREDITS.md`, `data/buildings.json`, docs) only. Per owner instruction, **no college photo-credit line is displayed in the live interface**.
 - OSM attribution **© OpenStreetMap contributors** remains visible in the live interface and is a separate legal requirement.
-- No photographs have been published. Three owner-supplied photos are used as private modelling references in the git-ignored `references/private/`.
+- No photographs have been published. Three owner-supplied photos and two street pictures of the main gate (Google Street View, April 2026, supplied by the owner) are used as private modelling references in the git-ignored `references/private/`. Nothing of them is in the site: no texture, no crop.
 
 ## Licences
 

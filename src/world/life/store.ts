@@ -5,9 +5,10 @@
 import type { CollisionWorld, VehicleKind } from '../../contracts'
 import type { Structure, CampusData, Vec2 } from '../../data/campus'
 import { life } from '../../data/life'
-import { landmarks, landmarkSolids } from '../../data/landmarks'
+import { gateLeaves, landmarks, landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { createCrowd, type CrowdPerson, type Seat } from '../../sim/crowd'
+import { createGate, type Comer, type Gate } from '../../sim/gate'
 import { createObstacles } from '../../sim/obstacles'
 import { createTraffic, type TrafficVehicle } from '../../sim/traffic'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
@@ -125,6 +126,8 @@ export interface LifeStore {
   player: Walking | null
   /** students on foot (invented), who vehicles must not drive into */
   people: readonly CrowdPerson[]
+  /** the leaves of the main gate, as gateLeaves() lists them */
+  gate: Gate
   /** moves everyone who moves by themselves */
   step: (dt: number) => void
   /** the sides of the buses, which the cameras must see over or stay in front of */
@@ -152,6 +155,7 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
   const obstacles = createObstacles(base)
   const crowd = createCrowd(life, obstacles, { seed: 7, seats: benchSeats(campus, buildings) })
   const [gate, obelisk] = ['main-gate', 'globe-obelisk'].map((id) => landmarks.structures.find((item) => item.id === id))
+  const leaves = createGate(gate ? gateLeaves(gate) : [])
   const sim = createTraffic(life, {
     seed: 11,
     kinds: TRAFFIC,
@@ -169,6 +173,15 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
     ...STANDING,
   }))
 
+  /** Everybody the gate may have to open for: whoever drives or walks, and any vehicle left standing in it. */
+  function* comers(): Generator<Comer> {
+    for (const vehicle of store.quiet ? fleet : [...fleet, ...traffic]) {
+      yield { x: vehicle.x, z: vehicle.z, driving: vehicle === store.driving || Math.abs(vehicle.speed) > 0.3 }
+    }
+    if (store.player) yield { x: store.player.position[0], z: store.player.position[1], driving: false }
+    if (!store.quiet) for (const { x, z, speed } of crowd.people) if (speed > 0.3) yield { x, z, driving: false }
+  }
+
   const store: LifeStore = {
     fleet,
     traffic,
@@ -177,6 +190,7 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
     driving: null,
     player: null,
     people: crowd.people,
+    gate: leaves,
     quiet: false,
     busWalls() {
       const walls: Wall[] = []
@@ -199,6 +213,7 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
       return walls
     },
     step(dt) {
+      leaves.step(dt, comers())
       if (store.quiet) return
       const player = store.player?.position
       // Traffic heeds the player's vehicle, any vehicle left on a road, and people.

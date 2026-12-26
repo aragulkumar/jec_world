@@ -4,6 +4,7 @@ import { landmarks } from '../../data/landmarks'
 import { buildAvenue } from './avenue'
 import { buildChannel } from './channel'
 import { buildCourtyard } from './courtyard'
+import { buildBoard, buildLines, buildPost, buildShelter } from './entrance'
 import { buildFlag } from './flags'
 import { buildGate } from './gate'
 import { Mesher } from './mesher'
@@ -25,13 +26,17 @@ export function buildLandmarks(campus: CampusData, detail: boolean) {
   buildSports(solid, ground, net, detail)
   buildCourtyard(solid, ground, net, glow)
   buildAvenue(solid, ground, detail)
+  buildLines(solid, detail)
   for (const item of landmarks.structures) {
     if (item.kind === 'gate') buildGate(item, solid, glow, detail)
     else if (item.kind === 'pavilion') buildPavilion(item, solid, detail)
     else if (item.kind === 'channel') buildChannel(item, solid, water, detail)
     else if (item.kind === 'obelisk') buildObelisk(item, solid, detail)
     else if (item.kind === 'platform') buildPlatform(item, solid)
-    else if (item.kind === 'letters') buildLetterSign(item, glow, floorUnder(landmarks.structures, item.x, item.z), detail)
+    else if (item.kind === 'letters') buildLetterSign(item, solid, glow, floorUnder(landmarks.structures, item.x, item.z), detail)
+    else if (item.kind === 'board') buildBoard(item, solid)
+    else if (item.kind === 'post') buildPost(item, solid, detail)
+    else if (item.kind === 'shelter') buildShelter(item, solid, detail)
     else if (item.kind === 'flagpole') buildFlag(item, solid, cloth, floorUnder(landmarks.structures, item.x, item.z), detail)
   }
   return {

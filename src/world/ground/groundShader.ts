@@ -64,6 +64,7 @@ ${RIPPLE_GLSL}
 
 const vec3 SAND = ${vec3(COLORS.sandTrack)};
 const vec3 CLAY = ${vec3(COLORS.clay)};
+const vec3 STONE = ${vec3(COLORS.gravel)};
 const vec3 WATER = vec3(0.02, 0.027, 0.02);
 
 /** Share of a pixel covered by a line whose middle runs \`off\` metres away. */
@@ -350,6 +351,19 @@ vec3 groundUp = vUp;
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, SAND, 0.45), worn * 0.7);
       // Lines of lime are scuffed by whoever runs over them.
       diffuseColor.rgb = mix(diffuseColor.rgb, CLAY, smoothstep(0.5, 0.65, told.b) * (0.12 + 0.62 * smoothstep(0.42, 0.62, small.x * 0.5 + middle.y * 0.5 + (fine.tone - 1.0) * 0.4)));
+      if (${is('gravel')}) {
+        // Wheels press the stone dust firm and pale. Beside their tracks crushed stone lies loose, in drifts.
+        float rut = smoothstep(0.75, 0.2, abs(plan.w - 0.8));
+        float loose = smoothstep(0.45, 0.6, middle.x * 0.5 + broad.y * 0.25 + small.x * 0.25) * (1.0 - 0.9 * rut);
+        diffuseColor.rgb = mix(diffuseColor.rgb, told * (1.0 + 0.1 * rut), 0.35 + 0.3 * rut);
+        Detail stones = Detail(vec2(0.0), 1.0, 1.0);
+        if (near > 0.0) stones = detailAt(groundAt + 7.7, ${SURFACE.asphalt.toFixed(1)}, 2.7);
+        float lump = clamp((stones.tone - 0.84) * 3.0, 0.0, 1.0);
+        // Between the stones it is dark.
+        vec3 stone = STONE * mix(0.9, 0.3 + 0.62 * stones.tone, close);
+        diffuseColor.rgb = mix(diffuseColor.rgb, stone, loose * 0.85);
+        groundSlope = mix(groundSlope, stones.slope * near, loose * lump);
+      }
       grown = smoothstep(0.52, 0.72, broad.y * 0.55 + middle.x * 0.35 + small.y * 0.1) * groundWear * 0.75;
       blades = detailAt(groundAt, ${SURFACE.turf.toFixed(1)}, 1.3);
       dust = smoothstep(1.0, 0.0, -edge + ragged * 1.4) * 0.6;

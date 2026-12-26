@@ -381,3 +381,15 @@ That was not so at first. The rounded edges of surfaces took derivatives behind 
 - 0.36 s of the opening still pass in one piece, while buildings are handed to the graphics card.
 - Clouds drift at rest on computers, six pictures a second. Phase 7 took such a computer for a slow one, because the compiling at the start held it up, and left them standing.
 - No physical phone has been measured.
+
+## Phase 9: visual check
+
+### Main gate, from the owner's two street pictures
+
+Before/after from identical cameras: [`compare/9-entrance`](../reports/visual-qa/realism/compare/9-entrance). What the pictures show and what is left out: [`VIDEO-SURVEY.md`](VIDEO-SURVEY.md), "Main gate, from two street pictures".
+
+- Four wrought leaves with lattice posts, rings, scrolls and a medallion in worn gilding. They open for vehicles and people that come near and shut behind them.
+- Guard room with an open door, stools and a chair; a second room with a barred gate and plants on its step.
+- Two guards in blue shirts, dark trousers and a cap. Generic figures.
+- Forecourt of stone dust with wheel ruts instead of concrete slabs; two boards on a verge; flag pole; green wall with letters, and the eight motorbikes in a row along it; bus shelter; yard gate.
+- A lamp under the gate lights the drive at night.

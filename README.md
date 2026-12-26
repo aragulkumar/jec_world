@@ -13,7 +13,7 @@ A browser-based 3D model of **Jeppiaar Engineering College, Chennai**, built fro
 - "Fly over" tour of the campus with place names, and an opening flight.
 - Driving with keys or touch: car, college bus, auto-rickshaw, motorbike and bicycle.
 - Students, traffic, a convoy of college buses, pigeons, waving flags and fountains. These are illustrative.
-- Main gate, avenue, plaza and sports courts modelled after a video supplied by the owner; the video itself is not in this repository. Sides it does not show are estimates.
+- Main gate, avenue, plaza and sports courts modelled after a video and two street pictures supplied by the owner; neither is in this repository. Sides they do not show are estimates.
 - Minimap, full map, and sound that stays off until turned on.
 - Morning, afternoon, golden hour, sunset and night, with the sun where it stands over Chennai; high and low detail.
 - Real surroundings from OpenStreetMap, drawn as plain unlabelled context.

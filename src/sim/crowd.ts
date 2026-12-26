@@ -41,6 +41,8 @@ export interface CrowdPerson {
   speaking: boolean
   /** whom they look at */
   look: { x: number; z: number } | null
+  /** counts those who watch the gate; everybody else has none */
+  guard?: number
 }
 
 /** A place to sit; those with the same `bench` sit together. */
@@ -124,6 +126,8 @@ interface Agent {
   homeZ: number
   homeTurn: number
   seat: number | null
+  /** where a guard belongs, and the way they face when nobody comes */
+  post: LifeData['guards'][number] | null
   /** seconds until they look elsewhere, shift their feet, put the phone away */
   lookS: number
   shiftS: number
@@ -242,7 +246,7 @@ export function createCrowd(
     const body: CrowdPerson = { x, z, heading, speed: 0, pose: seat === null ? 'stand' : 'sit', seatM: seat ?? 0, busy: null, speaking: false, look: null }
     const agent: Agent = {
       body, party, x, z, heading, px: x, pz: z, ph: heading, vx: 0, vz: 0, back: 0, left: 0,
-      homeX: x, homeZ: z, homeTurn: heading, seat, lookS: between(0, 3), shiftS: between(4, 30), phoneS: 0,
+      homeX: x, homeZ: z, homeTurn: heading, seat, post: null, lookS: between(0, 3), shiftS: between(4, 30), phoneS: 0,
     }
     party.members.push(agent)
     agents.push(agent)
@@ -302,6 +306,12 @@ export function createCrowd(
     const party = newParty(null, 0, 0, 1)
     for (const seat of seats) if (seat.bench === bench) join(party, seat.x, seat.z, seat.heading, seat.heightM)
   }
+  // After everybody else, whose places so do not depend on them.
+  life.guards?.forEach((post, index) => {
+    const guard = join(newParty(null, post.x, post.z, 1), post.x, post.z, post.heading, null)
+    guard.post = post
+    guard.body.guard = index
+  })
   const together = parties.filter((party) => !party.path && party.members.length > 1)
   const radiusOf = new Map(together.map((party) => [party, Math.max(...party.members.map((item) => Math.hypot(item.x - party.x, item.z - party.z)))]))
 
@@ -343,6 +353,26 @@ export function createCrowd(
       body.busy = self.phoneS > 0 ? 'phone' : members.length > 1 && still ? 'talk' : null
       if (body.busy === 'phone') body.look = null
     })
+  }
+
+  /** Guards turn to whoever comes: a vehicle, the visitor, somebody on foot. */
+  const watch = (self: Agent, post: LifeData['guards'][number], actors: Actors) => {
+    let nearest = 1
+    const see = (x: number, z: number, reach: number) => {
+      const share = Math.hypot(x - self.x, z - self.z) / reach
+      if (share >= nearest) return
+      nearest = share
+      probe.x = x
+      probe.z = z
+    }
+    for (const vehicle of actors.vehicles ?? []) if (Math.abs(vehicle.speed) > 0.5) see(vehicle.x, vehicle.z, 24)
+    if (actors.player) see(actors.player[0], actors.player[1], 11)
+    for (const other of agents) if (other.party.path && !other.party.halted) see(other.x, other.z, 8)
+    const aside = nearest < 1 ? turnTo(post.heading, Math.atan2(probe.x - self.x, self.z - probe.z)) : 0
+    // Nobody turns their back to the road for somebody behind them.
+    const heeded = nearest < 1 && Math.abs(aside) < 2.2
+    self.body.look = heeded ? { x: probe.x, z: probe.z } : null
+    self.homeTurn = post.heading + (heeded ? clamp(aside, -1.2, 1.2) * 0.7 : 0)
   }
 
   /** Whether a vehicle is about to drive through the way across a road. */
@@ -470,7 +500,8 @@ export function createCrowd(
       self.shiftS -= STEP_S
       if (self.shiftS <= 0 && self.seat === null) {
         self.shiftS = between(8, 30)
-        const [x, z] = [self.homeX + between(-0.09, 0.09), self.homeZ + between(-0.09, 0.09)]
+        const { x: aroundX, z: aroundZ } = self.post ?? { x: self.homeX, z: self.homeZ }
+        const [x, z] = [aroundX + between(-0.09, 0.09), aroundZ + between(-0.09, 0.09)]
         // Never further than a step from where the group stands.
         const group = radiusOf.get(party)
         if (!group || Math.abs(Math.hypot(x - party.x, z - party.z) - group) < 0.1) [self.homeX, self.homeZ] = [x, z]
@@ -647,6 +678,7 @@ export function createCrowd(
       self.px = self.x
       self.pz = self.z
       self.ph = self.heading
+      if (self.post) watch(self, self.post, actors)
       want(self)
       const most = heed(self, actors) * STEP_S
       const ax = wish.x - self.vx

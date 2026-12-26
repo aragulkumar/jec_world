@@ -9,7 +9,7 @@ import { life } from '../../data/life'
 import { VEHICLE_SPECS } from '../../sim/vehicle'
 import { AREA_LAYER_Y, COLORS, ROAD_LAYER_Y, ROAD_WIDTH_M, TRACK_LINE_LAYER_Y, TRACK_LINE_WIDTH_M } from '../config'
 import { avenueDrain, avenueMouth } from '../landmarks/avenue'
-import { forecourtRing, isUnderCricket, PAVED, plazaApron, roadStretches, walkPaving } from '../landmarks/replaced'
+import { forecourt, isUnderCricket, PAVED, plazaApron, roadStretches, walkPaving } from '../landmarks/replaced'
 import { surfaceLevel } from '../landmarks/sports'
 import type { Finish } from '../materials/kinds'
 import { FORECOURT_SLAB_M, forecourtRows } from './forecourt'
@@ -53,6 +53,7 @@ export const TOP = { apron: ROAD_Y - 0.014, road: ROAD_Y, mouth: ROAD_Y + 0.005,
 const CONCRETE: Finish = { color: COLORS.concrete, surface: 'concrete', wear: 0.5 }
 const PAVING: Finish = { color: COLORS.park, surface: 'paving', wear: 0.4 }
 const DRAIN: Finish = { color: COLORS.concrete, surface: 'drain', wear: 0.6 }
+const GRAVEL: Finish = { color: COLORS.stoneDust, surface: 'gravel' }
 
 /** Length of a bay of concrete between two joints, and of a slab of the plaza. */
 const BAY_M = 4.5
@@ -81,15 +82,14 @@ const headingOf = (id: string) => landmarks.structures.find((item) => item.id ==
 function lay(campus: CampusData, buildings: Structure[]): Ground {
   const stretches = roadStretches(campus)
   const mouth = avenueMouth(campus)
-  const forecourt = forecourtRing(campus)
+  const { gravel, concrete } = forecourt(campus)
   const lines = stretches.flatMap(({ surface, points }): RoadLine[] => (surface === 'concrete' || surface === 'sand' ? [{ surface, points }] : []))
   // Where the avenue and the space before the gate are paved, the roads mapped there are not seen.
-  const covered = [...PAVED, ...mouth, forecourt]
+  const covered = [...PAVED, ...mouth, ...gravel, ...concrete]
   const roads = roadPieces(lines, ROAD_WIDTH_M.service).filter(({ ring }) => !covered.some((wide) => ring.every(([x, z]) => pointInRing(x, z, wide))))
   const paths = roadPieces(stretches.filter(({ surface }) => surface === 'footway').map(({ points }) => ({ surface: 'concrete', points })), ROAD_WIDTH_M.footway)
   const plaza: Slabs = { along: facing(headingOf('plaza-letters')), from: [66, 27], bay: [PAVING_M, PAVING_M] }
   const cast: Slabs = { ...plaza, bay: [BAY_M, BAY_M] }
-  const gate = landmarks.structures.find((item) => item.kind === 'gate')
 
   const pads: Pad[] = [
     ...plazaApron(campus).map((ring): Pad => ({ ring, y: TOP.apron, look: CONCRETE, slabs: cast })),
@@ -100,7 +100,8 @@ function lay(campus: CampusData, buildings: Structure[]): Ground {
     }),
     ...paths.map(({ ring, laid }): Pad => ({ ring, y: ROAD_LAYER_Y.footway, look: CONCRETE, slabs: { ...cast, bay: laid ? [ROAD_WIDTH_M.footway, ROAD_WIDTH_M.footway] : [0, 0] }, laid: laid ?? undefined })),
     ...mouth.map((ring): Pad => ({ ring, y: TOP.mouth, look: CONCRETE, slabs: { along: towards(ring[0], ring[1]), from: ring[0], bay: [BAY_M, BAY_M] }, road: true })),
-    ...(gate ? [{ ring: forecourt, y: TOP.forecourt, look: CONCRETE, slabs: { along: facing(gate.heading), from: [gate.x, gate.z] as Vec2, bay: [BAY_M, BAY_M] as Vec2 }, road: true }] : []),
+    ...gravel.map((ring): Pad => ({ ring, y: TOP.forecourt, look: GRAVEL, road: true })),
+    ...concrete.map((ring): Pad => ({ ring, y: TOP.forecourt, look: CONCRETE, slabs: { along: facing(headingOf('main-gate')), from: ring[0], bay: [BAY_M, BAY_M] }, road: true })),
     // Each side of the avenue is cast in rows about as wide as a lane.
     ...PAVED.map((ring): Pad => {
       const [inner, outer] = [ring[ring.length - 1], ring[0]]

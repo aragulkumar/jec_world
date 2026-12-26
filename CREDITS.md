@@ -12,6 +12,7 @@
 - The current inventory is 18 buildings. Footprints `way/1067904812` and `way/1067904818` are excluded by owner decision and are not drawn, listed or numbered. `way/1067904831` and `way/1067904832` (one glass building) are drawn, but not listed, named or numbered.
 - **College photo permission:** the owner confirmed on 2026-12-25 that Jeppiaar Engineering College has given permission to use campus building photographs for JEC World. The permission record lives in `docs/artifacts/college-permission-record.md`. Per the owner's instruction, no college photo-credit line is shown in the live interface; credits and permission details are kept in this repository only.
 - Three campus photographs supplied by the owner on 2026-12-25 were used only as private visual references for modelling. Their original source and rights are unconfirmed, so they are not committed or published.
+- Two street pictures of the main gate (Google Street View, April 2026), supplied by the owner on 2026-12-26, were used the same way: to look at while modelling. They are Google's, and are not committed, published or used as textures.
 - No photographs have been added to the project yet. When supplied, each photo's caption, credit and permission metadata will be recorded in `data/buildings.json` and this file, and the public assets listed here. Photo credit metadata is repository information and is not displayed in the live interface.
 
 ## Architecture inspiration

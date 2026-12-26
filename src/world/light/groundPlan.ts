@@ -8,7 +8,7 @@ import { landmarks } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { surroundings } from '../../data/surroundings'
 import { COLORS, ROAD_WIDTH_M, TRACK_LINE_WIDTH_M } from '../config'
-import { forecourtRing, PAVED, plazaApron, roadStretches } from '../landmarks/replaced'
+import { forecourt, PAVED, plazaApron, roadStretches } from '../landmarks/replaced'
 import type { Plant } from '../flora/plants'
 import { drawingSheet } from '../textures'
 import { SURROUND_M } from './state'
@@ -103,7 +103,9 @@ export function groundPicture(campus: CampusData, size: number): HTMLCanvasEleme
     context.strokeStyle = { concrete: COLORS.concrete, walk: COLORS.park, sand: COLORS.sandTrack, footway: COLORS.footway }[surface]
     line(context, points, surface === 'walk' ? 14 : surface === 'footway' ? ROAD_WIDTH_M.footway : ROAD_WIDTH_M.service)
   }
-  for (const ring of [...PAVED, forecourtRing(campus)]) fill([ring], COLORS.concrete)
+  const { gravel, concrete } = forecourt(campus)
+  for (const ring of [...PAVED, ...concrete]) fill([ring], COLORS.concrete)
+  for (const ring of gravel) fill([ring], COLORS.stoneDust)
   for (const { kind, polygons } of campus.areas) if (kind !== 'grass') for (const polygon of polygons) fill(polygon, kind === 'park' ? COLORS.park : COLORS.track)
   context.strokeStyle = COLORS.trackLine
   for (const { points } of campus.trackLines) line(context, points, TRACK_LINE_WIDTH_M)

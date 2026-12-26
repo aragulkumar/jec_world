@@ -1,0 +1,255 @@
+{
+  "set": "entrance",
+  "before": "#10",
+  "after": "this PR",
+  "gpu": "vulkan",
+  "pairs": [
+    {
+      "file": "01-side.jpg",
+      "title": "Main gate from the side",
+      "conditions": "desktop, day, high",
+      "changePercent": 8.53,
+      "changedPixelsPercent": 54.3,
+      "specks": [
+        85,
+        72
+      ],
+      "calls": [
+        48,
+        51
+      ],
+      "triangles": [
+        291552,
+        300814
+      ]
+    },
+    {
+      "file": "02-front.jpg",
+      "title": "Main gate from the front",
+      "conditions": "desktop, day, high",
+      "changePercent": 7.08,
+      "changedPixelsPercent": 51.1,
+      "specks": [
+        52,
+        27
+      ],
+      "calls": [
+        56,
+        60
+      ],
+      "triangles": [
+        294257,
+        290895
+      ]
+    },
+    {
+      "file": "03-leaf.jpg",
+      "title": "Leaf of the gate",
+      "conditions": "desktop, day, high",
+      "changePercent": 13.93,
+      "changedPixelsPercent": 60.5,
+      "specks": [
+        17,
+        24
+      ],
+      "calls": [
+        57,
+        60
+      ],
+      "triangles": [
+        290173,
+        304475
+      ]
+    },
+    {
+      "file": "04-room.jpg",
+      "title": "Guard room",
+      "conditions": "desktop, day, high",
+      "changePercent": 12.87,
+      "changedPixelsPercent": 60.3,
+      "specks": [
+        21,
+        12
+      ],
+      "calls": [
+        57,
+        60
+      ],
+      "triangles": [
+        298663,
+        314317
+      ]
+    },
+    {
+      "file": "05-guard.jpg",
+      "title": "Guard at the northern opening",
+      "conditions": "desktop, day, high",
+      "changePercent": 13.42,
+      "changedPixelsPercent": 65.5,
+      "specks": [
+        29,
+        18
+      ],
+      "calls": [
+        56,
+        59
+      ],
+      "triangles": [
+        270442,
+        286096
+      ]
+    },
+    {
+      "file": "06-porch.jpg",
+      "title": "Second guard, porch and yard gate",
+      "conditions": "desktop, day, high",
+      "changePercent": 12.34,
+      "changedPixelsPercent": 62.2,
+      "specks": [
+        84,
+        69
+      ],
+      "calls": [
+        42,
+        45
+      ],
+      "triangles": [
+        277824,
+        262966
+      ]
+    },
+    {
+      "file": "07-boards.jpg",
+      "title": "Boards on the verge",
+      "conditions": "desktop, day, high",
+      "changePercent": 8.27,
+      "changedPixelsPercent": 47.5,
+      "specks": [
+        100,
+        49
+      ],
+      "calls": [
+        53,
+        57
+      ],
+      "triangles": [
+        260849,
+        268331
+      ]
+    },
+    {
+      "file": "08-wall.jpg",
+      "title": "Green wall and motorbikes",
+      "conditions": "desktop, day, high",
+      "changePercent": 9.54,
+      "changedPixelsPercent": 46.1,
+      "specks": [
+        140,
+        112
+      ],
+      "calls": [
+        32,
+        35
+      ],
+      "triangles": [
+        292560,
+        288772
+      ]
+    },
+    {
+      "file": "09-above.jpg",
+      "title": "Forecourt from above",
+      "conditions": "desktop, day, high",
+      "changePercent": 4.84,
+      "changedPixelsPercent": 39.6,
+      "specks": [
+        235,
+        231
+      ],
+      "calls": [
+        52,
+        56
+      ],
+      "triangles": [
+        189717,
+        198483
+      ]
+    },
+    {
+      "file": "10-inside.jpg",
+      "title": "Main gate from inside",
+      "conditions": "desktop, day, high",
+      "changePercent": 3.07,
+      "changedPixelsPercent": 11.9,
+      "specks": [
+        59,
+        45
+      ],
+      "calls": [
+        39,
+        43
+      ],
+      "triangles": [
+        359776,
+        369108
+      ]
+    },
+    {
+      "file": "11-golden.jpg",
+      "title": "Golden hour",
+      "conditions": "desktop, golden, high",
+      "changePercent": 8.72,
+      "changedPixelsPercent": 56.6,
+      "specks": [
+        46,
+        50
+      ],
+      "calls": [
+        62,
+        65
+      ],
+      "triangles": [
+        396628,
+        407804
+      ]
+    },
+    {
+      "file": "12-night.jpg",
+      "title": "Night",
+      "conditions": "desktop, night, high",
+      "changePercent": 5.36,
+      "changedPixelsPercent": 37.1,
+      "specks": [
+        1,
+        3
+      ],
+      "calls": [
+        45,
+        48
+      ],
+      "triangles": [
+        289920,
+        299182
+      ]
+    },
+    {
+      "file": "13-phone.jpg",
+      "title": "Phone",
+      "conditions": "phone, day, low",
+      "changePercent": 7.16,
+      "changedPixelsPercent": 53.2,
+      "specks": [
+        3,
+        0
+      ],
+      "calls": [
+        35,
+        36
+      ],
+      "triangles": [
+        90248,
+        89736
+      ]
+    }
+  ]
+}

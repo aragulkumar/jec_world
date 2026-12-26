@@ -5,7 +5,7 @@
 import type { CampusData, Vec2 } from '../../data/campus'
 import { clearings, landmarks } from '../../data/landmarks'
 import { carriageways } from './avenue'
-import { forecourtCorners } from './layout'
+import { forecourtPieces } from './layout'
 
 export type RoadSurface = 'concrete' | 'sand' | 'walk' | 'footway'
 
@@ -121,8 +121,11 @@ function clipTo(ring: Vec2[], window: Vec2[]): Vec2[] {
   }, ring)
 }
 
-/** The open concrete round the main gate, as far as the campus boundary. */
-export function forecourtRing(campus: CampusData): Vec2[] {
+/** The open ground round the main gate, as far as the campus boundary: gravel before it and concrete behind. */
+export function forecourt(campus: CampusData): { gravel: Vec2[][]; concrete: Vec2[][] } {
   const gate = landmarks.structures.find((item) => item.kind === 'gate')
-  return gate ? clipTo(campus.boundary, forecourtCorners(gate)) : []
+  if (!gate) return { gravel: [], concrete: [] }
+  const { gravel, concrete } = forecourtPieces(gate)
+  const within = (rings: Vec2[][]) => rings.map((ring) => clipTo(campus.boundary, ring)).filter((ring) => ring.length > 2)
+  return { gravel: within(gravel), concrete: within(concrete) }
 }

@@ -43,6 +43,12 @@ Owner decisions, 2026-12-26 (vehicles inside the campus):
 - The Drive menu keeps all five vehicles for the visitor to the site: car, bicycle, motorbike, auto-rickshaw and college bus. Everyone else walks.
 - These rules go before what the video shows. Commit locally; **no push until the owner says so**.
 
+Owner update, 2026-12-26 (main gate):
+
+- The owner supplied two street pictures of the main gate (Google Street View, April 2026) to model it after. They are for looking at only: they stay in the ignored `references/private/`, and are never committed, published or used as textures.
+- Two security guards in blue shirts stand at the gate. They are generic figures, no likeness of anybody.
+- The pictures show more parked motorbikes, an auto-rickshaw and a car. The vehicle rules above go before them.
+
 Owner decision, 2026-12-26 (pull requests of the realism work):
 
 - Every finished category of the realism work (`docs/REALISM.md`) is pushed as a pull request of its own, for GitHub user `kushvinth` to review. This replaces "no push" for these branches only.

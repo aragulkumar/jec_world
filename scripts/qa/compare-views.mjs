@@ -110,6 +110,22 @@ export const COMPARE_SETS = {
     view('13-phone-day', 'Phone, day', [66, 9, -4], [-60, 18, 34], 65, phone),
     view('14-phone-golden', 'Phone, golden hour', [300, 60, 300], [-200, 66, -300], 65, { ...phone, ...golden }),
   ],
+  /** The main gate; the first two cameras stand where the owner's street pictures were taken. */
+  entrance: [
+    view('01-side', 'Main gate from the side', [340.69, 2.6, 44.77], [328.6, 0.22, 28.84], 81),
+    view('02-front', 'Main gate from the front', [347.63, 2.4, 52.14], [328.13, 0.4, 47.71], 81),
+    view('03-leaf', 'Leaf of the gate', [333.9, 2.5, 38.1], [329.2, 2.65, 38.95], 55),
+    view('04-room', 'Guard room', [334.52, 1.7, 43.06], [328.76, 1.4, 43.6], 55),
+    view('05-guard', 'Guard at the northern opening', [336.7, 1.65, 39.76], [331.92, 1.25, 40.94], 40),
+    view('06-porch', 'Second guard, porch and yard gate', [339.12, 1.65, 37.24], [335.92, 1.25, 34.15], 40),
+    view('07-boards', 'Boards on the verge', [341.28, 1.9, 55.26], [330.74, 2.2, 61.07], 60),
+    view('08-wall', 'Green wall and motorbikes', [342.85, 2, 32.55], [336.53, 1.6, 15.22], 60),
+    view('09-above', 'Forecourt from above', [384.88, 26, 46.19], [327.43, 2, 37.25], 45),
+    view('10-inside', 'Main gate from inside', [305.53, 2, 34.33], [329.16, 3.2, 38.67], 65),
+    view('11-golden', 'Golden hour', [340.69, 2.6, 44.77], [328.6, 0.22, 28.84], 81, golden),
+    view('12-night', 'Night', [340.69, 2.6, 44.77], [328.6, 0.22, 28.84], 81, night),
+    view('13-phone', 'Phone', [347.63, 2.4, 52.14], [328.13, 0.4, 41.71], 75, phone),
+  ],
   /** Must look the same after work on speed alone. */
   regression: [
     ...AUDIT_VIEWS.map(({ ui, ...one }) => one),
