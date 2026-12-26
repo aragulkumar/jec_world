@@ -16,8 +16,9 @@ The owner's directive of 2026-12-26: make the campus as close to a real place as
 | 6 Ground and roads | Done. 131 of 131 data tests, ten of them new for the ground, and 73 of 73 browser tests on the graphics card passed. |
 | 7 Sky, wind and water | Done. 135 of 135 data tests and 75 of 75 browser tests on the graphics card passed. |
 | 8 Performance | Done. 144 of 144 data tests passed. 77 of 78 browser tests on the graphics card passed; the phone limit for pictures with new shadows was over by 1 % and is met again. The 26 tests nearest to that fix passed afterwards. |
-| 9 Visual check | In work. The main gate is rebuilt from the owner's two street pictures: 151 of 151 data tests and 78 of 78 browser tests on the graphics card passed, two of them after their limit followed the motorbikes to the green wall. |
-| 10 final pass, 11 profiling | Not started |
+| 9 Visual check | Done. The main gate is rebuilt from the owner's two street pictures, and the five most visible defects of the ten audit views are fixed. 156 of 156 data tests and 78 of 78 browser tests on the graphics card passed. |
+| 10 Final pass | In work |
+| 11 Profiling | Not started |
 
 ## Current state, 2026-12-25
 

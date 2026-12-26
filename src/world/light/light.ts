@@ -29,6 +29,8 @@ export interface Light {
   walls: Float32Array
   /** share of light lost to the haze in one metre */
   loss: RGB
+  /** lift of the deepest shades, see moments.ts */
+  opened: number
   /** share of the sky under cloud */
   clouds: number
   /** light that reaches the clouds from the sun, the sky and the ground: nine numbers */
@@ -121,6 +123,7 @@ function workOut(name: Lighting): Light {
     ground,
     walls: wallLight(moment.way, sun, ambient, ground, moment.rooms),
     loss: rgb((c) => HAZE_PER_M[c] * moment.haze + AIR_PER_M[c]),
+    opened: moment.opened ?? 0,
     clouds: moment.clouds,
     cloudLight: Float32Array.from(aloft),
     stars: moment.stars,
@@ -175,6 +178,7 @@ export function lightBetween(a: Light, b: Light, t: number): Light {
     ground,
     walls: wallLight(towards, sun, ambient, ground, rooms),
     loss: rgb((c) => mix(a.loss[c], b.loss[c], t)),
+    opened: mix(a.opened, b.opened, t),
     clouds: mix(a.clouds, b.clouds, t),
     // While the sun sets and the moon rises, clouds go dark and light up again as everything else does.
     cloudLight: Float32Array.from(a.cloudLight, (value, index) =>

@@ -126,6 +126,25 @@ export const COMPARE_SETS = {
     view('12-night', 'Night', [340.69, 2.6, 44.77], [328.6, 0.22, 28.84], 81, night),
     view('13-phone', 'Phone', [347.63, 2.4, 52.14], [328.13, 0.4, 41.71], 75, phone),
   ],
+  /** The five defects of the visual check: land beyond the map, buildings outside, marsh, dark nights, a road over paving. */
+  check: [
+    view('01-aerial', 'Land beyond the map, from the air', [520, 430, 560], [-10, 0, 20], 38),
+    view('02-campus', 'Land beyond the map, over the campus', [215, 78, 190], [-20, 4, 10], 45),
+    view('03-north-west', 'Land beyond the map, from the north-west', [-600, 260, -500], [0, 0, 50], 45),
+    view('04-gate-roof', 'Towns to the east, from the gate roof', [300, 24, 60], [700, 6, 30], 55),
+    view('05-outside', 'Buildings outside the campus', [-120, 34, -200], [-250, 4, -420], 55),
+    view('06-marsh', 'Marsh, from the roof of building 20', [-60, 45, 330], [-600, 0, 420]),
+    view('07-marsh-above', 'Marsh, from straight above', [-200, 700, 420], [-200, 0, 419]),
+    view('08-marsh-near', 'Marsh, from near the ground', [20, 5, 400], [-120, 0, 440], 55),
+    view('09-junction', 'Road over the paving of the plaza', [120, 2.2, 5], [96, 1.2, 1]),
+    view('10-golden', 'Marsh and towns, golden hour', [-60, 45, 330], [-600, 0, 420], 50, golden),
+    view('11-night-air', 'Night, from the air', [520, 430, 560], [-10, 0, 20], 38, night),
+    view('12-night-campus', 'Night, over the campus', [215, 78, 190], [-20, 4, 10], 45, night),
+    view('13-night-plaza', 'Night, on the plaza', [66, 4, 4], [-60, 6, 26], 55, night),
+    view('14-flag-shade', 'Shadow of the flag on the grass, night', [62, 2.6, 7], [55.5, 0, 12], 45, night),
+    view('15-phone', 'Phone, over the campus', [150, 40, 120], [-10, 4, 10], 60, phone),
+    view('16-phone-air', 'Phone, from the air', [-600, 260, -500], [0, 0, 50], 60, phone),
+  ],
   /** Must look the same after work on speed alone. */
   regression: [
     ...AUDIT_VIEWS.map(({ ui, ...one }) => one),

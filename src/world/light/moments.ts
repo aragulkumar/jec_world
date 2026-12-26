@@ -20,6 +20,8 @@ export interface Moment {
    * low sun it would drown everything, and is held back as by a graduated filter on a camera.
    */
   veil?: number
+  /** how far the eye opens to the dark: lifts the deepest shades, which the film curve would leave black */
+  opened?: number
   /** share of the sky under cloud, 0 to 1 */
   clouds: number
   stars: number
@@ -38,12 +40,13 @@ export const MOMENTS: Record<Lighting, Moment> = {
   day: { ...byDay, ...sun(9), veil: 1.32, haze: 0.27, bright: 1.42, adapted: 0.74, clouds: 0.34 },
   noon: { ...byDay, ...sun(13.2), veil: 1.4, haze: 0.24, bright: 1.56, adapted: 0.86, clouds: 0.44 },
   golden: { ...byDay, ...sun(17), veil: 0.7, haze: 0.2, bright: 1.05, adapted: 0.24, clouds: 0.36 },
-  dusk: { ...byDay, ...sun(17.55), veil: 0.8, haze: 0.12, bright: 0.6, adapted: 0.3, clouds: 0.42, lamps: 0.6, rooms: [0.34, 0.5] },
+  dusk: { ...byDay, ...sun(17.55), veil: 0.8, haze: 0.12, bright: 0.6, opened: 0.015, adapted: 0.3, clouds: 0.42, lamps: 0.6, rooms: [0.34, 0.5] },
   night: {
     hour: null,
     way: bearing(128, 50),
     haze: 0.2,
-    bright: 0.13,
+    bright: 0.125,
+    opened: 0.06,
     adapted: 0.9,
     // In the dark the eye sees moonlight as blue.
     tint: [0.7, 0.92, 1.45],

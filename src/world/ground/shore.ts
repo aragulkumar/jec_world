@@ -16,6 +16,7 @@ export function buildShore(ground: Mesher, ring: Vec2[], y: number, surface: Kin
     if (!piece.laid) continue
     // The strip runs with its left side inside or outside, whichever way the outline goes round.
     const laid = piece.laid.map(([along, across]): Vec2 => [along, turning > 0 ? across - SHORE_M / 2 : SHORE_M / 2 - across])
-    ground.flat(piece.ring, y + RISE_M, { color: '#ffffff', surface: 'shore' }, false, laid)
+    // Worn stands for a marsh: there land turns into reeds, not into open water.
+    ground.flat(piece.ring, y + RISE_M, { color: '#ffffff', surface: 'shore', wear: surface === 'marsh' ? 0.9 : 0 }, false, laid)
   }
 }

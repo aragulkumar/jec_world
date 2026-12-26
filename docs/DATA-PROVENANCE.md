@@ -41,7 +41,7 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 
 ## Surroundings outside the boundary
 
-`data/generated/surroundings.json` holds building footprints (with courtyard holes), roads by OSM class, water and wetland, green land use and leisure areas, and railway lines. Geometry is clipped to the extract's `<bounds>` rectangle, the campus boundary polygon is cut out, coordinates use the campus frame rounded to 0.1 m (a cut edge may differ from the boundary by under 0.1 m), and no names or ids are written. It is context only: it is not numbered, not walkable campus and carries no heights, so any height shown there is a display estimate.
+`data/generated/surroundings.json` holds building footprints (with courtyard holes), roads by OSM class, water and wetland, green land use and leisure areas, and railway lines. Geometry is clipped to the extract's `<bounds>` rectangle, the campus boundary polygon is cut out, coordinates use the campus frame rounded to 0.1 m (a cut edge may differ from the boundary by under 0.1 m), and no names or ids are written. It is context only: it is not numbered, not walkable campus and carries no heights. Floors, windows, colours, roofs and tanks of the buildings drawn there are made up from the size of each footprint (`src/world/Surroundings.tsx`). Beyond the extract nothing is mapped: towns, blocks of flats, fields, trees and ponds there are invented, without names, and the mapped main roads and railways are led on along invented lines (`src/world/ground/country.ts`).
 
 ## Road graph, parked vehicles and people
 
@@ -99,7 +99,9 @@ Outside buildings and other outside features are excluded from `campus.json` (th
 | Covered drain along the south side of the avenue | Estimated | The video shows slabs along the verge; their size, the gratings and that a drain lies under them are guesses. |
 | Road markings | Left out | The video shows none on the campus roads. |
 | Bare ground under parked cars and buses | Estimated | Goes with the estimated parking spots. |
-| Shores and pools of the wetlands, land beyond the edge of the extract | Invented detail | The mapped outline is the middle of the shore; how the waterline wanders is made up. |
+| Shores, pools and reed beds of the wetlands | Invented detail | The mapped outline is the middle of the shore; how the waterline wanders is made up. |
+| Buildings outside the campus: floors, windows, lit rooms, colours, roofs | Invented | Only their footprints are mapped. |
+| Everything beyond the edge of the extract: towns, flats, fields, trees, ponds, roads and railways led on | Invented | Flat country with small towns as round Chennai; no real place is shown. |
 | Terrain elevation | Not present | Ground is flat. |
 
 Everything positioned by `scripts/generate-site-details.mjs` is estimated, even where it sits beside a mapped road or lawn. Only the two gates and the wetland outline in `site-details.json` come from OSM.

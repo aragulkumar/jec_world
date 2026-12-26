@@ -29,7 +29,7 @@ Scene code is under `src/world/`, interface code under `src/ui/`, data access un
 | Planting | `src/world/flora/`: site trees and shrubs, further trees from a fixed seed (`foliage.ts`), woods outside, wild grass, and single blades on lawns and turf round the viewer. See [Plants](#plants). |
 | Streets | `src/world/Streets.tsx`: a compound wall along the boundary with closed grille gates where roads meet it, benches and bins (`furniture.ts`, solid in walk mode). Their shapes and those of the lamps and wall are in `streetGeometry.ts`, with a lighter set for low detail. |
 | People | `src/world/people/` draws them, `src/sim/gait.ts` works out their steps, `src/sim/crowd.ts` decides where they go. One draw call for everybody, in four levels of detail. See [People](#people). |
-| Surroundings | Unlabelled, non-selectable OpenStreetMap buildings, roads, water, wetland, green areas and railway from `data/generated/surroundings.json`. Beyond the edge of the extract the land goes on, made up, and melts into the sky at the horizon. |
+| Surroundings | Unlabelled, non-selectable OpenStreetMap buildings, roads, water, wetland, green areas and railway from `data/generated/surroundings.json`. Beyond the edge of the extract the land goes on, made up, and melts into the sky at the horizon: `ground/country.ts` lays out towns, ponds and lots once, for the ground shader that paints them and for the houses that stand on them. |
 | Ground | `src/world/ground/`: open land, roads, paving, sports grounds and shores, with their edges and wear. See [Ground and roads](#ground-and-roads). |
 | Light and sky | `src/world/light/`: five times of day with the sun where it stands over Chennai, shadows over the whole campus, light sent back by ground and walls, street lamps and lit rooms. See [Light](#light). `src/world/sky/`: the sky as it is drawn, clouds, stars and a far skyline. See [Sky, wind and water](#sky-wind-and-water). |
 | Walk mode | Original rounded student, follow camera, keyboard and touch controls, collision in `src/data/collision.ts`. Walking starts in front of the selected building, otherwise near the viewed spot. A crown makes way while the line from the camera to the student runs through it. Benches, bins and trunks are solid; bushes, kerbs and grass are not. The boundary stops the walker at the wall and its gates. |
@@ -75,7 +75,7 @@ All light comes from one worked-out state, `Light` in `light/light.ts`, for each
 - `surround.ts` paints two pictures from the plan of the campus (`groundPlan.ts`): how high the skyline stands to the east, south, west and north at four eye heights, and how much light the ground sends back. They are painted at the start, when the light changes, and when a lost graphics context comes back.
 - `lamps.ts` keeps the street lamps in a grid picture, so a pixel reads at most four of them.
 - `stage.ts` (mounted by `Picture.tsx`) draws the scene into a picture of its own on high detail, finds dark corners from its depth, and puts both on the screen. A material's alpha tells it how much of a pixel is soft light. Phones draw straight to the screen.
-- The film curve and the exposure are in `lightShader.ts` and `Daylight.tsx`. Colours in the data are shares of reflected light, not screen colours: white paint is about 0.8, concrete 0.4, grass 0.1.
+- The film curve and the exposure are in `lightShader.ts` and `Daylight.tsx`. At night and at dusk the foot of the curve is lifted (`opened` in `moments.ts`), as the eye opens to the dark; otherwise moonlit grass would be black. Colours in the data are shares of reflected light, not screen colours: white paint is about 0.8, concrete 0.4, grass 0.1.
 
 ## Start and frame rate
 
@@ -112,7 +112,7 @@ Weather is made up; only its colours follow from the worked-out light.
 Everything level on the campus is one mesh with one material, everything outside another with the same material. No picture file is used.
 
 - **One list** (`ground/pads.ts`): every flat piece of made ground with its outline, height, make and slabs. The drawing, the height under feet and wheels (`level.ts`), the edges and the wear all read it, so they cannot disagree. Bare yards and cricket grounds are not in it: they are open ground.
-- **Roads** (`roads.ts`): the lines are the map's. A road that runs on through a junction stays one strip with its bays running on, side roads end at its edge, and their corners are rounded with a radius of 3.2 m.
+- **Roads** (`roads.ts`): the lines are the map's. Where one crosses the plaza it is part of the paving there: `pads.ts` cuts it at the edge of the apron. A road that runs on through a junction stays one strip with its bays running on, side roads end at its edge, and their corners are rounded with a radius of 3.2 m.
 - **Edges** (`outline.ts`, `edges.ts`): wherever a piece ends above something lower it gets a side, and against open ground a bank of soil 1.15 m wide.
 - **The plan picture** (`groundMap.ts`): four distances for every place of the campus: to the edge of made ground, to sandy ground, to the next wall or kerb, and to the middle of the lane that traffic drives. The graphics card paints it at start and again after a lost context. Distances change evenly, so 0.6 m to a pixel is enough for sharp edges.
 - **The material** (`groundShader.ts`) works out what lies at each place from the kind of the piece, noise of three sizes at different angles, and those four distances:
@@ -120,7 +120,8 @@ Everything level on the campus is one mesh with one material, everything outside
   - *Open ground* is soil, sand and grass in patches, bare and littered with leaves under trees, worn beside roads and where cars are parked. Sandy tracks have two ruts.
   - *Soil* washes in over every edge, more in one place than in the next.
   - *Gravel* before the main gate is pressed firm by wheels; beside their tracks crushed stone lies loose.
-  - *Clay, turf, asphalt, marsh and water* have their own branch. On turf and grass `ground/overhead.ts` tells the single blades how tall they are.
+  - *Marsh* is beds of reed and sedge with pools between them, *land beyond the map* fields, hedges, roofs and trees by the lots of `country.ts`.
+  - *Clay, turf, asphalt and water* have their own branch. On turf and grass `ground/overhead.ts` tells the single blades how tall they are.
   - Patterns fade out before they get finer than a pixel, and a side too thin to see takes the colour of its top.
 - **Shores** (`shore.ts`): along the outline of ponds and marsh lies a strip 9 m wide in which the waterline wanders.
 
@@ -167,7 +168,7 @@ Full list: [`DATA-PROVENANCE.md`](DATA-PROVENANCE.md).
 - **Mapped**: boundary, footprints and courtyards, roads, footways, park, grass and track outlines, two gates, wetland, and the surrounding footprints, roads, water, green areas and railway.
 - **Owner-supplied**: building numbers, available names, supplied floor counts.
 - **Photo-guided**: the look of buildings 13 and 20 (building 20 is an assumption about which block the photos show).
-- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, flowers, grass tufts, lamps, kerbs, the compound wall and gate grilles, benches, bins, doors, sunshades, stair heads, bays and slabs, height and wear of all ground, the drain by the avenue, land beyond the edge of the extract, surface patterns and weathering, vehicles, parking spots, traffic, people and what they do, heights of surrounding buildings (a uniform 5 m), floor heights, widths and colours.
+- **Estimated**: all other facades, trees (including the extra cover and outside woods), shrubs, flowers, grass tufts, lamps, kerbs, the compound wall and gate grilles, benches, bins, doors, sunshades, stair heads, bays and slabs, height and wear of all ground, the drain by the avenue, land beyond the edge of the extract, surface patterns and weathering, vehicles, parking spots, traffic, people and what they do, floors, windows and roofs of surrounding buildings, floor heights, widths and colours.
 
 ## Current limits
 

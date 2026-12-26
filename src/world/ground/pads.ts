@@ -30,7 +30,7 @@ export interface Pad extends Piece {
   laid?: Vec2[]
   /** traffic counts whatever stands here as on the road */
   road?: boolean
-  /** drawn along with the landmarks */
+  /** drawn along with the landmarks, or with the paving it is part of */
   elsewhere?: boolean
 }
 
@@ -46,7 +46,7 @@ export interface Ground {
   sandyEdges: Edge[]
 }
 
-/** The apron round the plaza lies just under the roads beside it, wide paving just above the roads that run into it. */
+/** The apron round the plaza lies just under the roads that run up to it, wide paving just above those that run into it. */
 const ROAD_Y = ROAD_LAYER_Y.service
 export const TOP = { apron: ROAD_Y - 0.014, road: ROAD_Y, mouth: ROAD_Y + 0.005, forecourt: ROAD_Y + 0.01, avenue: ROAD_Y + 0.014, drain: ROAD_Y + 0.02 }
 
@@ -77,6 +77,48 @@ const parkingPlaces = (): Vec2[][] =>
     const corner = (s: number, t: number): Vec2 => [x + ax * long * s - az * wide * t, z + az * long * s + ax * wide * t]
     return [[corner(1, 1), corner(1, -1), corner(-1, -1), corner(-1, 1)]]
   })
+interface Laid {
+  ring: Vec2[]
+  laid: Vec2[] | null
+}
+
+/** A convex piece cut in two along the line through a and b: what lies to its left, and to its right. */
+function cut({ ring, laid }: Laid, a: Vec2, b: Vec2): [Laid, Laid] {
+  const sideOf = ([x, z]: Vec2) => (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0])
+  const halves: [Laid, Laid] = [{ ring: [], laid: laid && [] }, { ring: [], laid: laid && [] }]
+  ring.forEach((p, i) => {
+    const next = (i + 1) % ring.length
+    const [here, there] = [sideOf(p), sideOf(ring[next])]
+    const own = halves[here < 0 ? 0 : 1]
+    own.ring.push(p)
+    if (laid) own.laid?.push(laid[i])
+    if (here < 0 === there < 0) return
+    const t = here / (here - there)
+    const between = (from: Vec2, to: Vec2): Vec2 => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]
+    for (const half of halves) {
+      half.ring.push(between(p, ring[next]))
+      if (laid) half.laid?.push(between(laid[i], laid[next]))
+    }
+  })
+  return halves
+}
+
+const areaOf = (ring: Vec2[]) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)) / 2
+
+/** The part of a convex piece on a convex window, and what is left of it around that. */
+function partsOn(piece: Laid, window: Vec2[]): { on: Vec2[]; beside: Laid[] } {
+  const [ax, az] = window[0]
+  const turn = window.reduce((sum, [x, z], i) => sum + (x - ax) * (window[(i + 1) % window.length][1] - az) - (window[(i + 1) % window.length][0] - ax) * (z - az), 0) > 0 ? 1 : 0
+  const beside: Laid[] = []
+  let rest = piece
+  window.forEach((a, i) => {
+    const halves = cut(rest, a, window[(i + 1) % window.length])
+    beside.push(halves[1 - turn])
+    rest = halves[turn]
+  })
+  return { on: areaOf(rest.ring) > 0.01 ? rest.ring : [], beside: beside.filter(({ ring }) => ring.length > 2 && areaOf(ring) > 0.01) }
+}
+
 const headingOf = (id: string) => landmarks.structures.find((item) => item.id === id)?.heading ?? Math.PI / 2
 
 function lay(campus: CampusData, buildings: Structure[]): Ground {
@@ -91,12 +133,19 @@ function lay(campus: CampusData, buildings: Structure[]): Ground {
   const plaza: Slabs = { along: facing(headingOf('plaza-letters')), from: [66, 27], bay: [PAVING_M, PAVING_M] }
   const cast: Slabs = { ...plaza, bay: [BAY_M, BAY_M] }
 
+  const [apron] = plazaApron(campus)
+
   const pads: Pad[] = [
-    ...plazaApron(campus).map((ring): Pad => ({ ring, y: TOP.apron, look: CONCRETE, slabs: cast })),
-    ...roads.flatMap(({ surface, ring, laid }): Pad[] => {
+    { ring: apron, y: TOP.apron, look: CONCRETE, slabs: cast },
+    ...roads.flatMap(({ surface, ...piece }): Pad[] => {
       if (surface === 'sand') return []
+      // Round the plaza a road is part of the paving: the same slabs, at the same height.
+      const { on, beside } = partsOn(piece, apron)
       const slabs: Slabs = { ...cast, bay: [BAY_M, ROAD_WIDTH_M.service] }
-      return [laid ? { ring, y: TOP.road, look: CONCRETE, slabs, laid, road: true } : { ring, y: TOP.road - 0.002, look: CONCRETE, slabs: { ...cast, bay: [0, 0] }, road: true }]
+      return [
+        ...(on.length ? [{ ring: on, y: TOP.apron, look: CONCRETE, road: true, elsewhere: true }] : []),
+        ...beside.map(({ ring, laid }): Pad => (laid ? { ring, y: TOP.road, look: CONCRETE, slabs, laid, road: true } : { ring, y: TOP.road - 0.002, look: CONCRETE, slabs: { ...cast, bay: [0, 0] }, road: true })),
+      ]
     }),
     ...paths.map(({ ring, laid }): Pad => ({ ring, y: ROAD_LAYER_Y.footway, look: CONCRETE, slabs: { ...cast, bay: laid ? [ROAD_WIDTH_M.footway, ROAD_WIDTH_M.footway] : [0, 0] }, laid: laid ?? undefined })),
     ...mouth.map((ring): Pad => ({ ring, y: TOP.mouth, look: CONCRETE, slabs: { along: towards(ring[0], ring[1]), from: ring[0], bay: [BAY_M, BAY_M] }, road: true })),

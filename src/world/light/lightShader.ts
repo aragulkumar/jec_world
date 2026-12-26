@@ -49,8 +49,10 @@ uniform vec2 roomLamps;
 uniform float softKept;
 uniform sampler2D cloudShade;
 uniform vec4 cloudShadeAt;
-#ifdef FINE_LIGHT
+#if defined(FINE_LIGHT) || defined(FINE_POINTS)
   uniform sampler2DShadow shadeLife;
+#endif
+#ifdef FINE_LIGHT
   uniform sampler2D cloudMirror;
   ${CLOUD_GLSL}
 #endif
@@ -179,10 +181,10 @@ float sunShade(vec3 at, vec3 facing) {
     float wide = max(abs(far.x - 0.5), abs(far.y - 0.5)) < 0.495 && far.z < 1.0 ? SHADE_READ(shadeFar, far, shadeSize[1].x) : 1.0;
     open = mix(open, wide, smoothstep(0.44, 0.49, rim));
   }
-  #ifdef FINE_LIGHT
+  #if defined(FINE_LIGHT) || defined(FINE_POINTS)
     if (shadeSize[2].y > 0.0) {
       vec3 life = (shadeAt[2] * vec4(at + facing * shadeSize[2].y * skim, 1.0)).xyz;
-      if (max(abs(life.x - 0.5), abs(life.y - 0.5)) < 0.49) open = min(open, shadeSoft(shadeLife, life, shadeSize[2].x));
+      if (max(abs(life.x - 0.5), abs(life.y - 0.5)) < 0.49) open = min(open, SHADE_READ(shadeLife, life, shadeSize[2].x));
     }
   #endif
   return open * cloudOpen(at);
@@ -261,11 +263,12 @@ ${HAZE_OUT}
  * the curve between is Narkowicz's fit of the ACES film stock, which keeps daylight crisp.
  */
 export const FILM = /* glsl */ `
+uniform float filmOpened;
 vec3 CustomToneMapping(vec3 color) {
   const mat3 inset = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
   const mat3 outset = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
   vec3 v = max(inset * color * toneMappingExposure * 0.72, 0.0);
-  v = (v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14);
+  v = (v * (2.51 * v + 0.03 + filmOpened)) / (v * (2.43 * v + 0.59) + 0.14);
   v = pow(min(v, 1.0), vec3(1.0 / 2.2));
   v = mix(vec3(dot(v, vec3(0.2126, 0.7152, 0.0722))), v, 1.12);
   return pow(clamp(outset * v, 0.0, 1.0), vec3(2.2));

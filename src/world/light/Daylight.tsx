@@ -29,6 +29,7 @@ function show(light: Light, sky: SkyMap) {
   u.roomLamps.value.fromArray(light.rooms)
   u.cloudLight.value.forEach((value, index) => value.fromArray(light.cloudLight, index * 3))
   u.stars.value = light.stars
+  u.filmOpened.value = light.opened
   sky.write(light.sky)
   u.skyMap.value = sky.texture
   u.wallLight.value.forEach((value, index) => value.fromArray(light.walls, index * 3))

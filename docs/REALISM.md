@@ -393,3 +393,50 @@ Before/after from identical cameras: [`compare/9-entrance`](../reports/visual-qa
 - Two guards in blue shirts, dark trousers and a cap. Generic figures.
 - Forecourt of stone dust with wheel ruts instead of concrete slabs; two boards on a verge; flag pole; green wall with letters, and the eight motorbikes in a row along it; bus shelter; yard gate.
 - A lamp under the gate lights the drive at night.
+
+### Five defects of the ten audit views
+
+The ten views were judged one by one; these stood out most and are fixed. Before/after from identical cameras: [`compare/9-check`](../reports/visual-qa/realism/compare/9-check).
+
+| Defect | Cause | Now |
+| --- | --- | --- |
+| The campus stood in an empty plain | Beyond the map extract there was only noise in two colours | Towns, flats, fields, ponds and trees by one plan (`ground/country.ts`), painted by the ground shader and, up to 2.3 km, standing as houses; main roads and the railway run on |
+| Buildings outside were identical white slabs | One height, one wall, no openings | One to four floors by footprint, nine wall colours, rows of windows, lit rooms at night, parapets, stair heads and tanks |
+| The marsh looked like camouflage with a ditch round it | Hard spots of one size, and the shore of a pond along its outline | Reed beds, sedge, large pools with floating plants; no open water along the outline |
+| Lawns and woods were black at night | The film curve swallows everything below 1 % | Its foot is lifted at night and dusk (`opened`); on the plaza the lawn went from 6, 16, 8 to 14, 25, 15 of 255 |
+| Two sets of joints where a road crosses the paving of the plaza | Road and paving were two layers with slabs of their own | The road is cut at the paving and is part of it there |
+
+Found on the way: blades of grass ignored the shadows of people, vehicles and flags. They read them now.
+
+**What both parts cost**, measured in turn with phase 8 on an Intel Iris Xe:
+
+| Profile | View | Frame ms | FPS | CPU ms | GPU ms | Draw calls | Triangles |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop | Aerial | 12.8 → 13.8 | 78 → 72 | 0.5 → 0.5 | 7.8 → 8.8 | 48 → 57 | 138,939 → 205,813 |
+| Desktop | Campus | 13.5 → 13.8 | 74 → 72 | 1.1 → 1.1 | 7.2 → 8.0 | 43 → 49 | 138,896 → 203,670 |
+| Desktop | Street | 11.8 → 11.8 | 85 → 85 | 1.2 → 1.3 | 5.9 → 6.1 | 49 → 53 | 274,475 → 312,193 |
+| Desktop | Avenue | 13.5 → 14.0 | 74 → 71 | 0.6 → 0.7 | 8.1 → 8.3 | 30 → 37 | 173,490 → 214,444 |
+| Desktop | Gate | 12.5 → 13.2 | 80 → 76 | 1.5 → 1.6 | 6.7 → 7.3 | 54 → 64 | 184,017 → 241,837 |
+| Desktop | Sports ground | 11.8 → 11.4 | 85 → 88 | 1.5 → 1.5 | 6.2 → 6.5 | 48 → 54 | 165,745 → 223,119 |
+| Phone | Aerial | 6.7 → 6.3 | 149 → 159 | 1.8 → 2.1 | 2.1 → 2.1 | 38 → 44 | 79,900 → 87,809 |
+| Phone | Campus | 7.4 → 7.5 | 135 → 133 | 2.6 → 2.5 | 2.2 → 2.5 | 34 → 39 | 78,018 → 83,867 |
+| Phone | Street | 8.1 → 8.4 | 123 → 119 | 3.2 → 3.1 | 2.1 → 1.8 | 31 → 31 | 85,930 → 84,499 |
+| Phone | Avenue | 7.9 → 8.4 | 127 → 119 | 2.0 → 2.6 | 2.7 → 2.7 | 21 → 24 | 75,372 → 74,325 |
+| Phone | Gate | 9.4 → 9.3 | 106 → 108 | 2.6 → 3.4 | 3.2 → 3.2 | 40 → 42 | 89,598 → 88,694 |
+| Phone | Sports ground | 9.0 → 9.1 | 111 → 110 | 2.3 → 2.4 | 3.3 → 3.1 | 34 → 34 | 75,105 → 73,502 |
+
+| | Desktop | Phone |
+| --- | ---: | ---: |
+| First picture, cold start | 2.89 → 3.16 s | 3.80 → 4.11 s |
+| Complete | 5.20 → 5.45 s | 5.97 → 6.26 s |
+| All scripts, gzip | 586 → 602 KB | 586 → 602 KB |
+| GPU memory | 167 → 174 MB | 56 → 58 MB |
+| JavaScript heap | 23.3 → 24.7 MB | 22.6 → 23.7 MB |
+
+Phones stay within their limits: at most 166,686 of 170,000 triangles and 74 of 130 draw calls in pictures that also redraw shadows.
+
+**Still open**
+
+- The added cost: up to 1 ms of GPU time from the air and 0.3 s at the start. Phase 11 looks for it.
+- Buildings outside share one kind of window.
+- `JEPPIAAR` above the gate is mirrored from inside, as free-standing letters are.
