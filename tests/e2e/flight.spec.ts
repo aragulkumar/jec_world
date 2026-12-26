@@ -1,6 +1,6 @@
 /** The opening and the "Fly over" tour in the app. The camera paths themselves are tested in tests/flight. */
 import { expect, test, type Page } from '@playwright/test'
-import { collectProblems, distance, offscreen, openCampus, overlaps, PHONE, reportDir, snapshot, withContext } from './helpers'
+import { collectProblems, distance, offscreen, openCampus, overlaps, PHONE, reportDir, setDetail, snapshot, withContext } from './helpers'
 import { frames } from './walk'
 
 const REPORT_DIR = reportDir('flight')
@@ -17,8 +17,7 @@ const flyButton = (page: Page) => page.getByTestId('fly-over')
 
 async function openLow(page: Page) {
   await openCampus(page)
-  const detail = page.getByTestId('toggle-quality')
-  if ((await detail.getAttribute('data-quality')) === 'high') await detail.click()
+  await setDetail(page, 'low')
 }
 
 async function expectTouring(page: Page) {

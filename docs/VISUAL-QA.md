@@ -1,6 +1,6 @@
 # Visual QA
 
-QA runs against the production build (`pnpm preview`) using Playwright 1.66 and the system Chromium 158 (`/usr/bin/chromium`) in headless mode with SwiftShader WebGL. The software renderer is adequate for layout and interaction checks; it is not a frame-rate benchmark for real phones.
+QA runs against the production build (`pnpm preview`) using Playwright 1.66 and the system Chromium 158 (`/usr/bin/chromium`) in headless mode. Frame rates measured here compare builds; they are no benchmark for real phones.
 
 ## Commands
 
@@ -14,13 +14,13 @@ pnpm exec playwright test tests/e2e/phase1.spec.ts
 
 The suite always starts its own preview server and fails if the port is taken. Set `E2E_PORT` (default 4173) to run beside another worktree's server.
 
-By default the browser draws in software, which works everywhere and is slow. `E2E_GPU=vulkan` or `E2E_GPU=gl` runs the same tests on a graphics card, in about a fifth of the time and at a real frame rate.
+The tests draw with the machine's graphics card, or in software where there is none (`tests/e2e/renderer.ts`). `E2E_GPU=gl`, `vulkan`, `metal`, `d3d11` or `swiftshader` (software) chooses. In software the app draws as it does for a visitor without a card, and the whole suite takes about an hour instead of a quarter of one, less in several lanes with a port each.
 
 `pnpm test` runs the data check, data tests, build and Playwright suite together.
 
 Pictures for the realism programme come from ten fixed viewpoints: `pnpm qa:audit` (see [`REALISM.md`](REALISM.md)). `pnpm qa:bench` measures frame time and memory, `pnpm qa:motion` moves the camera along five paths and shows where one picture jumps to the next, `pnpm qa:compare` puts two builds side by side from the same cameras and measures how far they are apart (for a regression check on every kind of card there is: `--set regression --gpu gl,vulkan --max-change 1 --max-specks 40`), `pnpm qa:load` measures a cold start (`--net 10` over a connection of 10 Mbit/s, `--visitor` with the opening), and `pnpm qa:opening` shows what a visitor sees second by second.
 
-Two tools look inside. `pnpm qa:memory <build> <older build>` tells what the page, the browser's graphics process and the graphics card hold, as the system counts it. `pnpm qa:flame --dist <build with source maps> --stage start|street|walk --out <name>` writes a flame graph of processor time by source file, or with `--allocations` of new objects. Measure alone on the machine, and compare only builds measured in one run.
+More tools look inside. `pnpm qa:memory <build> <older build>` tells what the page, the browser's graphics process and the graphics card hold, as the system counts it. `pnpm qa:flame --dist <build with source maps> --stage start|street|walk --out <name>` writes a flame graph of processor time by source file, or with `--allocations` of new objects. `pnpm qa:processor "<name>=<older build>" "<name>=dist"` measures what a visitor without a graphics card gets. Measure alone on the machine, and compare only builds measured in one run.
 
 ## Full suite, 2026-12-25 (name labels, dock and walk start)
 

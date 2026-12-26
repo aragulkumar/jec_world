@@ -1,6 +1,6 @@
 /** Traffic and people as wired into the app. The simulations' own rules are tested in tests/traffic and tests/crowd. */
 import { expect, test, type Page } from '@playwright/test'
-import { collectProblems, distance, openCampus, reportDir, snapshot } from './helpers'
+import { collectProblems, distance, openCampus, reportDir, setDetail, snapshot } from './helpers'
 import { campus, inBuilding, inRing, type Point } from './geo'
 import { bodyPoints, expectDriving } from './drive'
 import { frames, walker } from './walk'
@@ -21,8 +21,7 @@ async function moving(page: Page, seconds: number) {
 
 async function openLow(page: Page) {
   await openCampus(page)
-  const detail = page.getByTestId('toggle-quality')
-  if ((await detail.getAttribute('data-quality')) === 'high') await detail.click()
+  await setDetail(page, 'low')
 }
 
 /** Starts walking or driving at a chosen place: both begin at the spot the camera looks at. */

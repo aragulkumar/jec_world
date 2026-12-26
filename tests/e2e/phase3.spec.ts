@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { PHONE, collectProblems, openCampus, reportDir, snapshot, waitForStill, withContext } from './helpers'
+import { PHONE, collectProblems, openCampus, reportDir, setDetail, snapshot, waitForStill, withContext } from './helpers'
+import { BY_PROCESSOR } from './renderer'
 
 const REPORT_DIR = reportDir(3)
 const MASSING_TRIANGLES = 1_277 // Phase 1 baseline: plain extruded blocks and flat ground.
@@ -61,7 +62,8 @@ async function cycle(page: Page, prefix: string, budget: boolean) {
 test('desktop: every time of day renders a detailed scene without errors', async ({ page }) => {
   const problems = collectProblems(page)
   await openCampus(page)
-  await expect(page.getByTestId('toggle-quality')).toHaveAttribute('data-quality', 'high')
+  await expect(page.getByTestId('toggle-quality')).toHaveAttribute('data-quality', BY_PROCESSOR ? 'low' : 'high')
+  await setDetail(page, 'high')
   await expect(page.locator('.attribution')).toContainText('Scenery is illustrative')
   await cycle(page, 'desktop', false)
 
@@ -84,8 +86,7 @@ test('desktop: every time of day renders a detailed scene without errors', async
 test('desktop low detail stays within the phone budget', async ({ page }) => {
   const problems = collectProblems(page)
   await openCampus(page)
-  await page.getByTestId('toggle-quality').click()
-  await expect(page.getByTestId('toggle-quality')).toHaveAttribute('data-quality', 'low')
+  await setDetail(page, 'low')
   await page.waitForTimeout(800)
   await cycle(page, 'desktop-low', true)
   expect(problems).toEqual([])

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  DESKTOP, HUD, LANDSCAPE, NAMED, PHONE, badge, collectProblems, distance, offscreen, openCampus, overlaps, reportDir, snapshot, waitForStill,
-  withContext,
+  DESKTOP, HUD, LANDSCAPE, NAMED, PHONE, badge, collectProblems, distance, offscreen, openCampus, overlaps, reportDir, setDetail, snapshot, texels,
+  waitForStill, withContext,
 } from './helpers'
 
 const REPORT_DIR = reportDir(5)
@@ -103,11 +103,10 @@ for (const [name, options] of VIEWS) {
 test('detail toggle changes pixel ratio, shadows and workload, and survives lighting changes', async ({ browser }) => {
   await withContext(browser, { viewport: DESKTOP, deviceScaleFactor: 2 }, async (page) => {
     const problems = collectProblems(page)
-    await openCampus(page)
-    await expect(quality(page)).toHaveAttribute('data-quality', 'high')
+    await openCampus(page, '?debug')
+    await setDetail(page, 'high')
     const high = await snapshot(page)
     expect(high.dpr).toBeCloseTo(1.75)
-    const texels = (state: typeof high) => state.lights.reduce((sum, light) => sum + (light.shadowMap ?? 0) ** 2, 0)
     expect(texels(high)).toBeGreaterThan(0)
 
     await quality(page).click()
@@ -137,9 +136,31 @@ test('detail toggle changes pixel ratio, shadows and workload, and survives ligh
   })
 })
 
+test('without a graphics card the app starts with low detail and fewer pixels', async ({ browser }) => {
+  await withContext(browser, { viewport: DESKTOP }, async (page) => {
+    await page.addInitScript(() => {
+      const { getParameter } = WebGL2RenderingContext.prototype
+      const UNMASKED_RENDERER = 0x9246
+      WebGL2RenderingContext.prototype.getParameter = function (name) {
+        return name === UNMASKED_RENDERER ? 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)' : getParameter.call(this, name)
+      }
+    })
+    const problems = collectProblems(page)
+    await openCampus(page, '?debug&adapt')
+    await expect(quality(page)).toHaveAttribute('data-quality', 'low')
+    expect((await snapshot(page)).dpr).toBeCloseTo(0.5)
+    // Whoever wants all detail still gets it.
+    const { triangles } = (await snapshot(page)).render
+    await quality(page).click()
+    await expect(quality(page)).toHaveAttribute('data-quality', 'high')
+    await expect.poll(async () => (await snapshot(page)).render.triangles, { timeout: 30_000 }).toBeGreaterThan(triangles * 1.5)
+    expect(problems).toEqual([])
+  })
+})
+
 test('phone defaults to low detail', async ({ browser }) => {
   await withContext(browser, PHONE, async (page) => {
-    await openCampus(page)
+    await openCampus(page, '?debug')
     await expect(quality(page)).toHaveAttribute('data-quality', 'low')
     expect((await snapshot(page)).dpr).toBe(1.25)
   })

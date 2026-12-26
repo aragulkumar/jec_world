@@ -1,0 +1,117 @@
+{
+  "renderer": "SwiftShader",
+  "window": "1440 × 900",
+  "builds": {
+    "before the programme": {
+      "opening": {
+        "firstPictureMs": 1207,
+        "overMs": 12466
+      },
+      "detail": "high",
+      "pixels": [
+        1440,
+        900
+      ],
+      "views": {
+        "aerial": {
+          "frameMs": 407,
+          "fps": 2.5,
+          "calls": 62,
+          "triangles": 158741
+        },
+        "campus": {
+          "frameMs": 538,
+          "fps": 1.9,
+          "calls": 57,
+          "triangles": 159152
+        },
+        "street": {
+          "frameMs": 541,
+          "fps": 1.8,
+          "calls": 62,
+          "triangles": 170956
+        },
+        "gate": {
+          "frameMs": 622,
+          "fps": 1.6,
+          "calls": 74,
+          "triangles": 227867
+        }
+      }
+    },
+    "main": {
+      "opening": {
+        "firstPictureMs": 1796,
+        "overMs": 31061
+      },
+      "detail": "high",
+      "pixels": [
+        1224,
+        765
+      ],
+      "views": {
+        "aerial": {
+          "frameMs": 2214,
+          "fps": 0.5,
+          "calls": 58,
+          "triangles": 210565
+        },
+        "campus": {
+          "frameMs": 1945,
+          "fps": 0.5,
+          "calls": 50,
+          "triangles": 208422
+        },
+        "street": {
+          "frameMs": 2085,
+          "fps": 0.5,
+          "calls": 54,
+          "triangles": 316019
+        },
+        "gate": {
+          "frameMs": 2251,
+          "fps": 0.4,
+          "calls": 65,
+          "triangles": 248993
+        }
+      }
+    },
+    "this branch": {
+      "opening": {
+        "firstPictureMs": 1813,
+        "overMs": 9831
+      },
+      "detail": "low",
+      "pixels": [
+        720,
+        450
+      ],
+      "views": {
+        "aerial": {
+          "frameMs": 406,
+          "fps": 2.5,
+          "calls": 54,
+          "triangles": 97307
+        },
+        "campus": {
+          "frameMs": 476,
+          "fps": 2.1,
+          "calls": 46,
+          "triangles": 91982
+        },
+        "street": {
+          "frameMs": 475,
+          "fps": 2.1,
+          "calls": 43,
+          "triangles": 100261
+        },
+        "gate": {
+          "frameMs": 477,
+          "fps": 2.1,
+          "calls": 49,
+          "triangles": 89477
+        }
+      }
+    }
+  }
+}

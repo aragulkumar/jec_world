@@ -16,6 +16,7 @@ import { useQuality } from './ui/useQuality'
 import { WalkControls } from './ui/WalkControls'
 import { WalkReadout } from './ui/WalkReadout'
 import { useMedia } from './ui/useMedia'
+import { findDrawer } from './ui/webgl'
 import { createStore } from './ui/walkStore'
 import { wantsCalm } from './world/motion/calm'
 import type {
@@ -38,16 +39,6 @@ const SceneView = lazy(() => scene)
 const CreditsDialog = lazy(() => import('./ui/CreditsDialog').then((module) => ({ default: module.CreditsDialog })))
 const FullMap = lazy(() => import('./ui/map/FullMap').then((module) => ({ default: module.FullMap })))
 const PhotoLightbox = lazy(() => import('./ui/PhotoLightbox').then((module) => ({ default: module.PhotoLightbox })))
-
-function hasWebGL(): boolean {
-  try {
-    const context = document.createElement('canvas').getContext('webgl2')
-    context?.getExtension('WEBGL_lose_context')?.loseContext()
-    return context !== null
-  } catch {
-    return false
-  }
-}
 
 const NO_3D = (
   <SceneMessage
@@ -91,13 +82,13 @@ export function App() {
   const [soundOn, toggleSound] = useSound({ mode, lighting, walk: walkStore, drive: driveStore, driveInput })
   const smallScreen = useMedia(PHONE_QUERY)
   const touch = useMedia('(pointer: coarse)')
-  const [quality, toggleQuality] = useQuality()
-  const [webgl] = useState(hasWebGL)
+  const [drawer] = useState(findDrawer)
+  const [quality, toggleQuality] = useQuality(drawer === 'processor')
   const [sceneReady, setSceneReady] = useState(false)
   const [contextLost, setContextLost] = useState(false)
   const [sceneFailed, setSceneFailed] = useState(false)
   // Walking needs a working 3D view.
-  const canWalk = webgl && !contextLost && !sceneFailed
+  const canWalk = drawer !== null && !contextLost && !sceneFailed
   const [photoIndex, setPhotoIndex] = useState<number | null>(null)
   const labelElements = useRef<Map<string, HTMLButtonElement>>(new Map())
   const walkInput = useRef<WalkInput>({ moveX: 0, moveY: 0, run: false, lookDX: 0, lookDY: 0 })
@@ -251,7 +242,7 @@ export function App() {
   return (
     <main className="app" data-lighting={lighting} data-mode={mode} data-flight={flight?.kind} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
       <div className={sceneReady && !contextLost ? 'stage' : 'stage stage--empty'}>
-        {webgl ? (
+        {drawer ? (
           <ErrorBoundary fallback={NO_3D} onFail={() => setSceneFailed(true)}>
             <Suspense fallback={null}>
               <SceneView
@@ -265,6 +256,7 @@ export function App() {
                 focus={focus}
                 lighting={lighting}
                 quality={quality}
+                byProcessor={drawer === 'processor'}
                 walkInput={walkInput}
                 onWalkStatus={walkStore.set}
                 drive={drive}

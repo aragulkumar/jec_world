@@ -1,0 +1,86 @@
+{
+  "set": "processor",
+  "before": "main",
+  "after": "this branch",
+  "gpu": "swiftshader",
+  "pairs": [
+    {
+      "file": "01-aerial.jpg",
+      "title": "Aerial",
+      "conditions": "desktop, day, no graphics card",
+      "changedPixelsPercent": 14,
+      "frameMs": [
+        2214,
+        406
+      ],
+      "calls": [
+        58,
+        54
+      ],
+      "triangles": [
+        210565,
+        97307
+      ]
+    },
+    {
+      "file": "02-campus.jpg",
+      "title": "Campus",
+      "conditions": "desktop, day, no graphics card",
+      "changedPixelsPercent": 19.1,
+      "frameMs": [
+        1945,
+        476
+      ],
+      "calls": [
+        50,
+        46
+      ],
+      "triangles": [
+        208422,
+        91982
+      ]
+    },
+    {
+      "file": "03-street.jpg",
+      "title": "Street",
+      "conditions": "desktop, day, no graphics card",
+      "changedPixelsPercent": 5.7,
+      "frameMs": [
+        2085,
+        475
+      ],
+      "calls": [
+        54,
+        43
+      ],
+      "triangles": [
+        316019,
+        100261
+      ]
+    },
+    {
+      "file": "04-gate.jpg",
+      "title": "Gate",
+      "conditions": "desktop, day, no graphics card",
+      "changedPixelsPercent": 9.5,
+      "frameMs": [
+        2251,
+        477
+      ],
+      "calls": [
+        65,
+        49
+      ],
+      "triangles": [
+        248993,
+        89477
+      ]
+    },
+    {
+      "file": "05-lake.jpg",
+      "title": "Lake",
+      "conditions": "desktop, day, no graphics card",
+      "changedPixelsPercent": 11.7
+    }
+  ]
+}

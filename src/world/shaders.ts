@@ -243,9 +243,12 @@ export class Shaders {
   private draw(quality: Quality, target: THREE.WebGLRenderTarget | null, work: () => void) {
     const { gl } = this
     const before = gl.getRenderTarget()
+    // Only what is drawn for a picture counts.
+    const { calls, triangles, points, lines } = gl.info.render
     gl.setRenderTarget(target)
     atDetail(quality === 'high', work)
     gl.setRenderTarget(before)
+    Object.assign(gl.info.render, { calls, triangles, points, lines })
     target?.dispose()
   }
 }

@@ -57,7 +57,7 @@ Measured with `pnpm qa:bench` before the programme and after each phase; the tab
 | Initial compressed JS + CSS + fonts | ≤ 1.2 MB; ideally ≤ 0.6 MB | 5 | 0.60 MB; the interface alone needs 0.17 MB |
 | Steady-state draw calls | < 110 on phone quality | 3–5 | At most 45, checked by `tests/e2e/budget.spec.ts` |
 | Rendered triangles | < 150,000 on phone quality | 3–5 | At most 102,000, checked by the same test |
-| Device pixel ratio | ≤ 1.75, adaptive reduction on slow frames | 5 | Capped at 1.75 on high detail and 1.25 on low detail; reduced in steps on slow graphics cards (`src/sim/resolution.ts`) |
+| Device pixel ratio | ≤ 1.75, adaptive reduction on slow frames | 5 | Capped at 1.75 on high detail and 1.25 on low detail; reduced in steps on slow graphics cards (`src/sim/resolution.ts`); at most 720 × 450 pixels without a graphics card |
 | Shadow cost | One 2048² map desktop; lower size or disabled on phone quality | 5 | Two maps of 2048² and one of 1024² on high detail, two of 1024² on low; still things are drawn into them only when needed |
 | Repeated detail | Instanced windows, trees, lamps; merged static meshes; LODs for foliage | 3–5 | Done |
 | External requests | None at runtime | 1–5 | None |

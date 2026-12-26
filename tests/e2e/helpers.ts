@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import type { WorldSnapshot } from '../../src/world/DebugBridge'
+import { BY_PROCESSOR } from './renderer'
 
 export const BASE_URL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4173}`
 export const NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '12', '13', '14', '15', '16', '18', '19', '20', '21']
@@ -96,13 +97,29 @@ export async function waitForStill(page: Page) {
 export const badge = (page: Page, number: string | number) =>
   page.locator(`[data-testid="building-label"][data-building-number="${number}"]`)
 
-export async function openCampus(page: Page) {
-  await page.goto('/?debug', { waitUntil: 'networkidle' })
+/** `?debug` keeps the pictures comparable: no opening, and always all pixels. Without a graphics card that would take too long. */
+export async function openCampus(page: Page, query = BY_PROCESSOR ? '?debug&adapt' : '?debug') {
+  await page.goto(`/${query}`, { waitUntil: 'networkidle' })
   await expect(page.locator('[data-testid="building-label"]')).toHaveCount(NAMED.length)
   await expect(badge(page, 2)).toBeVisible()
   await page.waitForFunction(() => Boolean(window.__JEC_WORLD__))
   await page.evaluate(() => document.fonts.ready.then(() => true))
   await page.waitForTimeout(600)
+}
+
+/** The size of all shadow maps together, which each detail level has its own of. */
+export const texels = (state: WorldSnapshot) => state.lights.reduce((sum, light) => sum + (light.shadowMap ?? 0) ** 2, 0)
+
+/** Switches the detail if need be and waits until the scene is drawn with it: its shaders are compiled first. */
+export async function setDetail(page: Page, detail: 'high' | 'low') {
+  const button = page.getByTestId('toggle-quality')
+  if ((await button.getAttribute('data-quality')) === detail) return
+  const before = texels(await snapshot(page))
+  await button.click()
+  await expect(button).toHaveAttribute('data-quality', detail)
+  await expect.poll(async () => texels(await snapshot(page)), { timeout: 60_000 }).not.toBe(before)
+  // The new shadow maps are there a moment before the first whole picture.
+  await expect.poll(async () => (await snapshot(page)).render.triangles, { timeout: 60_000 }).toBeGreaterThan(1000)
 }
 
 export async function withContext(browser: Browser, options: BrowserContextOptions, run: (page: Page) => Promise<void>) {

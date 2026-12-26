@@ -5,6 +5,8 @@ import { collectProblems, openCampus, PHONE, snapshot, withContext } from './hel
 /** From above the trees in the south-east across the campus: the sky fills the upper half of the picture. */
 const UP = { position: [300, 60, 300] as [number, number, number], target: [-200, 66, -300] as [number, number, number], fov: 60 }
 test.use({ viewport: { width: 960, height: 600 } })
+/** Pictures are compared here, so the app must not change its resolution between them. */
+const FIXED = '?debug'
 
 /** Colours of the middle of the picture, away from the buttons: shares of white and of blue, and the pixels themselves. */
 async function sky(page: Page) {
@@ -48,7 +50,7 @@ async function look(page: Page, seconds: number) {
 
 test('clouds stand in a blue sky and drift with the wind', async ({ page }) => {
   const problems = collectProblems(page)
-  await openCampus(page)
+  await openCampus(page, FIXED)
   await page.evaluate(() => window.__JEC_WORLD__!.quiet(true))
   await look(page, 1)
   await settled(page)
@@ -70,7 +72,7 @@ test('clouds stand in a blue sky and drift with the wind', async ({ page }) => {
 test('nothing drifts or ripples when less motion is wanted', async ({ browser }) => {
   for (const options of [{ viewport: { width: 960, height: 600 } }, PHONE]) {
     await withContext(browser, { ...options, reducedMotion: 'reduce' }, async (page) => {
-      await openCampus(page)
+      await openCampus(page, FIXED)
       await look(page, 1)
       await settled(page)
       const before = await sky(page)

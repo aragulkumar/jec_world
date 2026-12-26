@@ -26,9 +26,9 @@ function Staged({ fine }: { fine: boolean }) {
   return null
 }
 
-/** Phones draw straight to the screen, unless the canvas was made without smooth edges of its own. */
+/** Phones draw straight to the screen, unless the canvas was made for high detail and has no depth of its own. */
 export function Picture({ quality }: { quality: Quality }) {
   const gl = useThree((state) => state.gl)
   const fine = quality === 'high'
-  return fine || !gl.getContextAttributes()?.antialias ? <Staged fine={fine} /> : null
+  return fine || !gl.getContextAttributes()?.depth ? <Staged fine={fine} /> : null
 }
