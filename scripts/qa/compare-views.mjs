@@ -216,6 +216,28 @@ export const COMPARE_SETS = {
     behind('07-bus', 'Bus that has just passed the main gate', [340, 38.5], { drive: 'bus' }),
     behind('08-phone', 'Pier of the main gate on a phone', [327, 37], { yaw: 0.3, ...phone }),
   ],
+  /** Small things that share one shader program: signs, boards, flags, jets, nets, the gilding of the gate, the main road. */
+  small: [
+    view('01-letters', 'Letters', [82, 1.9, 18], [66, 1.3, 26], 45),
+    view('02-letters-night', 'Letters, night', [82, 1.9, 18], [66, 1.3, 26], 45, night),
+    view('03-boards', 'Boards on the verge', [341.28, 1.9, 55.26], [330.74, 2.2, 61.07], 60),
+    view('04-leaf', 'Gilding of the gate', [333.9, 2.5, 38.1], [329.2, 2.65, 38.95], 55),
+    view('05-leaf-night', 'Gilding of the gate, night', [333.9, 2.5, 38.1], [329.2, 2.65, 38.95], 55, night),
+    view('06-jets', 'Jets', [-11, 1.75, 11.2], [-15, 1, 8.4], 45),
+    view('07-jets-night', 'Jets, night', [-11, 1.75, 11.2], [-15, 1, 8.4], 45, night),
+    view('08-flag', 'Flag and its shadow', [52, 9, 42], [62, 12, 25], 50),
+    view('09-flags-golden', 'Flags at the glass front, golden hour', [-86, 9, 14], [-106, 13, -2], 45, golden),
+    view('10-net', 'Nets', [-79.9, 1.7, 95.6], [-70.8, 0.1, 113.4], 60),
+    view('11-road', 'Main road', [760, 38, 190], [600, 0, 20], 45),
+    view('12-road-dusk', 'Main road, dusk', [760, 38, 190], [600, 0, 20], 45, dusk),
+    view('13-road-night', 'Main road, night', [760, 38, 190], [600, 0, 20], 45, night),
+    view('18-road-near', 'Traffic from close by', [664, 3.5, 44], [646, 1, 5], 55),
+    view('19-road-near-night', 'Traffic from close by, night', [664, 3.5, 44], [646, 1, 5], 55, night),
+    view('14-phone-gate', 'Gate on a phone', [347.63, 2.4, 52.14], [328.13, 0.4, 41.71], 75, phone),
+    view('15-phone-gate-night', 'Gate on a phone, night', [347.63, 2.4, 52.14], [328.13, 0.4, 41.71], 75, { ...phone, ...night }),
+    view('16-phone-jets', 'Jets on a phone', [2, 1.7, 8.5], [-20, 1.3, 7.5], 50, phone),
+    view('17-phone-road-night', 'Main road on a phone, night', [760, 38, 190], [600, 0, 20], 60, { ...phone, ...night }),
+  ],
   /** Must look the same after work on speed alone. */
   regression: [
     ...AUDIT_VIEWS.map(({ ui, ...one }) => one),

@@ -98,7 +98,6 @@ export class Surround {
   private readonly ground: THREE.Texture
   private readonly rim: THREE.WebGL3DRenderTarget
   private readonly floor: THREE.WebGLRenderTarget
-  private readonly rimPainter: THREE.RawShaderMaterial
   private readonly floorPainter: THREE.RawShaderMaterial
   private readonly sheet = new Sheet()
 
@@ -126,7 +125,6 @@ export class Surround {
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
     })
-    this.rimPainter = painterOf(RIM, { heights: { value: this.heights }, eye: { value: 0 }, steps: { value: 16 } })
     const { shadeFar, shadeAt, shadeSize, sunWay, sunLight, groundLight, lampGrid, lampList, lampLevel } = lightUniforms
     this.floorPainter = painterOf(FLOOR, {
       heights: { value: this.heights },
@@ -137,10 +135,13 @@ export class Surround {
 
   /** The skyline; it only depends on what stands where. */
   paintRim(gl: THREE.WebGLRenderer) {
+    const eye = { value: 0 }
+    const painter = painterOf(RIM, { heights: { value: this.heights }, eye, steps: { value: 16 } })
     for (let layer = 0; layer < RIM_LAYERS; layer += 1) {
-      this.rimPainter.uniforms.eye.value = 3 * (2 ** layer - 1)
-      this.sheet.paint(gl, this.rim, this.rimPainter, layer)
+      eye.value = 3 * (2 ** layer - 1)
+      this.sheet.paint(gl, this.rim, painter, layer)
     }
+    painter.dispose()
     lightUniforms.rimMap.value = this.rim.texture
   }
 
@@ -158,6 +159,6 @@ export class Surround {
       lightUniforms.floorMap.value = null
       lightUniforms.surroundOn.value = 0
     }
-    for (const part of [this.heights, this.ground, this.rim, this.floor, this.rimPainter, this.floorPainter, this.sheet]) part.dispose()
+    for (const part of [this.heights, this.ground, this.rim, this.floor, this.floorPainter, this.sheet]) part.dispose()
   }
 }

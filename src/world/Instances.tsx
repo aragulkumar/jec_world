@@ -14,6 +14,8 @@ interface InstancesProps {
 }
 
 const ONCE: InstanceSetup[] = [{ position: [0, 0, 0] }]
+/** `args` of an instanced mesh that stands where its group says. */
+export const ONE: [undefined, undefined, number] = [undefined, undefined, 1]
 
 /**
  * One draw call for any number of copies. Geometry and material are owned by the caller. Single

@@ -7,22 +7,21 @@ import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import type { CampusData } from '../../data/campus'
-import { signMaterial } from '../BuildingMassing'
 import { groundMaterial } from '../ground/groundShader'
 import { GROUND_ORDER } from '../GroundLayers'
-import { Instances } from '../Instances'
+import { Instances, ONE } from '../Instances'
 import { lend } from '../lend'
-import { patchMaterial } from '../materials/patch'
+import { clothMaterial, netMaterial, signMaterial, sprayMaterial } from '../materials/odds'
 import { surfaceMaterial } from '../materials/surfaceShader'
 import { useDisposable } from '../resources'
 import { drawingSheet } from '../textures'
 import { boardFaces, boardPrint } from './boards'
 import { buildLandmarks } from './build'
 import { Motion } from './Motion'
-import { clothMaterial, clothShade, sprayMaterial } from './motionShaders'
+import { clothShade } from './motionShaders'
 import { THREAD } from './sports'
 
-/** One square of netting, used as an alpha map: white threads on black. */
+/** One square of netting: white threads on black. */
 function netTexture() {
   const context = drawingSheet(32)
   context.fillStyle = '#000000'
@@ -35,10 +34,6 @@ function netTexture() {
   texture.anisotropy = 4
   return texture
 }
-
-/** Blended rather than cut out, so a distant net fades to a faint screen instead of shimmering. */
-export const netMaterial = (alphaMap: THREE.Texture) =>
-  patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, alphaMap, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }))
 
 /** Drawn into the shadow map of what moves. */
 const MOVES = { moves: true }
@@ -74,8 +69,9 @@ export function Landmarks({ campus, quality }: { campus: CampusData; quality: Qu
       <mesh name="landmarks-ground" geometry={geometry.ground} material={materials.ground} receiveShadow renderOrder={GROUND_ORDER - 1} dispose={null} />
       <Instances name="landmarks-solid" geometry={geometry.solid} material={materials.solid} castShadow receiveShadow />
       <Instances name="landmarks-glow" geometry={geometry.glow} material={materials.glow} castShadow />
-      <mesh name="landmarks-water" geometry={geometry.water} material={materials.water} dispose={null} />
-      <mesh
+      <instancedMesh args={ONE} name="landmarks-water" geometry={geometry.water} material={materials.water} dispose={null} />
+      <instancedMesh
+        args={ONE}
         name="landmarks-flags"
         geometry={geometry.cloth}
         material={materials.cloth}
@@ -84,8 +80,8 @@ export function Landmarks({ campus, quality }: { campus: CampusData; quality: Qu
         userData={MOVES}
         dispose={null}
       />
-      <mesh name="landmarks-boards" geometry={boards.faces} material={boards.paper} dispose={null} />
-      <mesh name="landmarks-nets" geometry={geometry.net} material={materials.net} dispose={null} />
+      <instancedMesh args={ONE} name="landmarks-boards" geometry={boards.faces} material={boards.paper} dispose={null} />
+      <instancedMesh args={ONE} name="landmarks-nets" geometry={geometry.net} material={materials.net} dispose={null} />
       <Motion quality={quality} />
     </group>
   )

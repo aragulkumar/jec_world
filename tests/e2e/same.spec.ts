@@ -64,8 +64,10 @@ for (const [name, change] of Object.entries(CHANGES)) {
       // What is seen from close by joins in a little later.
       await expect.poll(async () => changed(page, first, (first = await picture(page))), { timeout: 60_000, intervals: [2000] }).toBe(0)
 
+      const { programs } = await snapshot(page)
       await change(page)
       await expect.poll(async () => changed(page, first, await picture(page)), { timeout: 60_000, intervals: [2000] }).toBeLessThan(0.05)
+      expect((await snapshot(page)).programs, 'shader programs that nobody needs any more').toBeLessThanOrEqual(programs)
       expect(problems).toEqual([])
     })
   })

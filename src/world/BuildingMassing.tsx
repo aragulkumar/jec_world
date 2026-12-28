@@ -9,9 +9,9 @@ import { finialGeometry } from './buildings/finial'
 import { HIGHLIGHT } from './config'
 import { dropFacade, FACADE_DETAIL, facadeFor, type FinialPlacement, type SignPlacement } from './facade'
 import { ribbonGeometry } from './geometry'
-import { Instances } from './Instances'
+import { Instances, ONE } from './Instances'
 import { shadeState } from './light/shade'
-import { patchMaterial, type MaterialPatch } from './materials/patch'
+import { signMaterial } from './materials/odds'
 import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
 import { drawingSheet, drawnTexture } from './textures'
@@ -62,13 +62,6 @@ function signTexture(gl: THREE.WebGLRenderer, sign: SignPlacement): THREE.Textur
   return texture
 }
 
-/** Painted boards and letters, lit a little by their own lamp after dark; `emissive` is how much of it falls on them. */
-const SIGN: MaterialPatch = { key: 'sign', color: 'totalEmissiveRadiance = diffuseColor.rgb * emissive * lampLevel * 0.16;' }
-
-/** Only free letters are cut out and seen from behind, but this way boards share their shader program. */
-export const signMaterial = (map: THREE.Texture, lit = 1) =>
-  patchMaterial(new THREE.MeshStandardMaterial({ map, color: '#e8e6e0', emissive: new THREE.Color(lit, lit, lit), roughness: 0.55, alphaTest: 0.4, side: THREE.DoubleSide }), SIGN)
-
 function Sign({ sign }: { sign: SignPlacement }) {
   const gl = useThree((state) => state.gl)
   const parts = useDisposable(
@@ -78,7 +71,8 @@ function Sign({ sign }: { sign: SignPlacement }) {
     }, [gl, sign]),
   )
   return (
-    <mesh
+    <instancedMesh
+      args={ONE}
       name={`sign-${sign.id}`}
       position={[sign.x, sign.y, sign.z]}
       rotation={[0, sign.yaw, 0]}

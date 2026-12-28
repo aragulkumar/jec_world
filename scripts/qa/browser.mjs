@@ -78,7 +78,8 @@ export function options(argv = process.argv.slice(2)) {
 /** Opens the app with its debug bridge and waits until the campus stands. */
 export async function openCampus(page, url) {
   await page.goto(`${url}/?debug`, { waitUntil: 'networkidle' })
-  await page.waitForFunction(() => Boolean(window.__JEC_WORLD__))
+  // Pages opened together share one process that compiles their shaders, one after another.
+  await page.waitForFunction(() => Boolean(window.__JEC_WORLD__), null, { timeout: 90_000 })
   await page.evaluate(() => document.fonts.ready.then(() => true))
   await page.waitForTimeout(500)
 }

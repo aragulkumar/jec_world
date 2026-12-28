@@ -6,10 +6,11 @@ import type { Quality, ViewMode } from '../../contracts'
 import { gateLeaves, landmarks, leafWay } from '../../data/landmarks'
 import { shadeState } from '../light/shade'
 import type { LifeStore } from '../life/store'
+import { filigreeMaterial } from '../materials/odds'
 import { surfaceMaterial } from '../materials/surfaceShader'
 import { wantsCalm } from '../motion/calm'
 import { useDisposable } from '../resources'
-import { filigreeMaterial, leafDrawing, leafFrame, leafSheet } from './gateLeaf'
+import { leafDrawing, leafFrame, leafSheet } from './gateLeaf'
 
 const gate = landmarks.structures.find((item) => item.kind === 'gate')
 const leaves = gate ? gateLeaves(gate) : []

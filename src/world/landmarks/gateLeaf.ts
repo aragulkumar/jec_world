@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three'
 import type { Finish } from '../materials/kinds'
-import { patchMaterial, type MaterialPatch } from '../materials/patch'
+import type { MaterialPatch } from '../materials/patch'
 import { drawingSheet, drawnTexture } from '../textures'
 import { Mesher, type Point } from './mesher'
 
@@ -266,21 +266,18 @@ const vec = (color: string) => {
   const { r, g, b } = new THREE.Color(color)
   return `vec3(${[r, g, b].map((value) => value.toFixed(4)).join(', ')})`
 }
-const FILIGREE: MaterialPatch = {
+export const FILIGREE: MaterialPatch = {
   key: 'filigree',
   fragmentPars: 'float gilded;',
   color: /* glsl */ `
-vec2 drawnAt = vAlphaMapUv * vec2(textureSize(alphaMap, 0));
+vec2 drawnAt = vPicture * vec2(textureSize(picture, 0));
 /** pixels of the drawing in one of the picture */
 float drawnFoot = max(length(dFdx(drawnAt)), length(dFdy(drawnAt)));
-vec2 drawn = texture2D(alphaMap, vAlphaMapUv).rg;
+vec2 drawn = texture2D(picture, vPicture).rg;
 gilded = clamp(drawn.r / max(drawn.g, 0.01), 0.0, 1.0);
-diffuseColor.rgb = mix(${vec('#222226')}, ${vec('#c08a35')}, gilded);`,
-  // Close by its edges stay sharp; far off fine lines fade to a veil.
-  alpha: 'diffuseColor.a = clamp((drawn.g - 0.45) / clamp(drawnFoot, 0.15, 0.9) + 0.5, 0.0, 1.0);',
+diffuseColor.rgb = mix(${vec('#222226')}, ${vec('#c08a35')}, gilded);
+// Close by its edges stay sharp; far off fine lines fade to a veil.
+diffuseColor.a = clamp((drawn.g - 0.45) / clamp(drawnFoot, 0.15, 0.9) + 0.5, 0.0, 1.0);`,
   rough: 'roughnessFactor = mix(0.42, 0.5, gilded);',
   metal: 'metalnessFactor = 0.45 * gilded;',
 }
-
-export const filigreeMaterial = (drawing: THREE.Texture) =>
-  patchMaterial(new THREE.MeshStandardMaterial({ alphaMap: drawing, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), FILIGREE)

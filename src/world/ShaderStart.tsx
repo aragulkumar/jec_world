@@ -58,7 +58,7 @@ export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, 
       if (shaders.settle()) {
         if (begun && !standing) return onStanding()
         begun = true
-        if (!shaders.next()) return
+        if (!shaders.next()) return shaders.putAway()
       }
       timer = window.setTimeout(go, ASK_MS)
     }

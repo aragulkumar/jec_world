@@ -120,23 +120,31 @@ const isLit = (material: THREE.Material): material is Lit =>
 
 /** Settings of the detail level, compiled into every material: 1 when shade, water and glass are drawn finely. */
 export const detailDefines = { fine: true }
+/** What follows the detail level that is shown. */
 const known = new Set<THREE.Material>()
+let standIns = false
 
-/** Changes the detail level of all patched materials; those in use are compiled again. */
+/** Changes the detail level of all patched materials. */
 export function setFineLight(fine: boolean) {
   if (detailDefines.fine === fine) return
   detailDefines.fine = fine
-  for (const material of known) material.needsUpdate = true
+  // A material holds on to every program it was ever drawn with, until it is disposed of. It can be drawn again after that.
+  for (const material of [...known]) {
+    material.dispose()
+    known.add(material)
+  }
 }
 
-/** Makes or compiles materials for a detail level that is not shown yet; those in use stay as they are. */
+/** Makes or compiles materials for a detail level that is not shown yet, and which keep to it; those in use stay as they are. */
 export function atDetail<T>(fine: boolean, work: () => T): T {
   const now = detailDefines.fine
   detailDefines.fine = fine
+  standIns = true
   try {
     return work()
   } finally {
     detailDefines.fine = now
+    standIns = false
   }
 }
 
@@ -180,7 +188,9 @@ export function patchMaterial<T extends THREE.Material>(material: T, ...patches:
     shader.fragmentShader = fragmentShader
   }
   material.customProgramCacheKey = () => `${patches.map((patch) => patch.key).join('+')}|${glow}|${detailDefines.fine}`
-  known.add(material)
-  material.addEventListener('dispose', () => known.delete(material))
+  if (!standIns) {
+    known.add(material)
+    material.addEventListener('dispose', () => known.delete(material))
+  }
   return material
 }

@@ -5,7 +5,7 @@ import { motionClock, WIND } from '../wind'
 
 const MOTION_PARS = 'attribute vec3 motion;\nuniform float uTime;'
 
-const CLOTH: MaterialPatch = {
+export const CLOTH: MaterialPatch = {
   key: 'cloth',
   uniforms: { uTime: motionClock, uAcross: { value: new THREE.Vector3(Math.cos(WIND), 0, Math.sin(WIND)) } },
   vertexPars: `${MOTION_PARS}\nuniform vec3 uAcross;`,
@@ -13,12 +13,15 @@ const CLOTH: MaterialPatch = {
 float wave = sin(motion.x * 8.0 - uTime * 5.0 + motion.y);
 transformed += uAcross * (wave * motion.z * motion.x);
 transformed.y += sin(motion.x * 5.0 - uTime * 3.3 + motion.y) * motion.z * 0.45 * motion.x;`,
+  color: 'diffuseColor.rgb *= vTint;',
+  // Every facet of a waving flag is flat.
+  normal: 'normal = nonPerturbedNormal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));',
 }
 
 /** Half the width of the upright face a jet is drawn on, and its height, in metres. */
 const JET_M = [0.17, 0.92]
 
-const SPRAY: MaterialPatch = {
+export const SPRAY: MaterialPatch = {
   key: 'spray',
   uniforms: { uTime: motionClock },
   vertexPars: `${MOTION_PARS}\nvarying vec4 vJet;`,
@@ -35,6 +38,8 @@ if (!foam) {
 }`,
   fragmentPars: 'varying vec4 vJet;\nuniform float uTime;',
   color: /* glsl */ `
+if (!gl_FrontFacing) discard;
+diffuseColor.rgb *= vTint;
 {
   /** 1 where single drops can be told apart, 0 where only their mean is left */
   float near = 1.0 - smoothstep(0.08, 0.3, fwidth(vJet.x));
@@ -60,12 +65,5 @@ if (!foam) {
 }`,
 }
 
-/** motion: how far along the fly, the flag's phase, the ripple's size in metres. */
-export const clothMaterial = () =>
-  patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, flatShading: true }), CLOTH)
-
-/** What the shadow map draws in its place, waving the same way. */
-export const clothShade = () => patchMaterial(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), CLOTH)
-
-/** motion: the jet's phase and which corner this is, 0 to 3 of the jet, 4 to 7 of the foam round its foot. */
-export const sprayMaterial = () => patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }), SPRAY)
+/** What the shadow map draws in place of the flags, waving the same way. */
+export const clothShade = () => patchMaterial(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), { ...CLOTH, color: undefined, normal: undefined })

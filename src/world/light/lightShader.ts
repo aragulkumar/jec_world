@@ -199,8 +199,14 @@ export const sunFirst = ({ facing, edges }: { facing: string; edges?: string }) 
   sunOpen = dot(facing, sunWay) > -0.25${edges ? ` || ${edges}` : ''} ? sunShade(vPlace, facing) : 0.0;
 }`
 
-/** Works out the light of the sun and the surroundings and hands both to the material. */
+/**
+ * Works out the light of the sun and the surroundings and hands both to the material. Where one program draws
+ * several things, `DULL` tells which of them mirror nothing at all and `SOLID` which cannot be seen through.
+ */
 export const LIGHT_MAIN = /* glsl */ `
+#ifndef DULL
+  #define DULL false
+#endif
 vec3 placeNormal = transformNormalByInverseViewMatrix(normal, viewMatrix);
 vec3 placeFacing = transformNormalByInverseViewMatrix(nonPerturbedNormal, viewMatrix);
 #ifndef SHADE_AT
@@ -216,6 +222,10 @@ vec3 geometryNormal = normal;
 vec3 geometryViewDir = normalize(vViewPosition);
 vec3 geometryClearcoatNormal = vec3(0.0);
 #ifdef STANDARD
+  if (DULL) {
+    material.specularColor = material.specularColorBlended = vec3(0.0);
+    material.specularF90 = 0.0;
+  }
   float dotNVms = saturate(dot(geometryNormal, geometryViewDir));
   material.dfg = texture2D(dfgLUT, vec2(material.roughness, dotNVms)).rg;
   material.multiScatteringCompensation = 1.0 + material.specularColorBlended * (1.0 / (material.dfg.x + material.dfg.y) - 1.0);
@@ -229,7 +239,7 @@ around = aroundAt(vPlace, placeFacing);
 vec3 iblIrradiance = vec3(0.0);
 vec3 irradiance = softLight(placeNormal, around) + lampsAt(vPlace, placeNormal) + beamsAt(vPlace, placeNormal);
 #if defined( RE_IndirectSpecular )
-  vec3 radiance = mirrored(reflect(normalize(vPlace - cameraPosition), placeNormal), material.roughness, around);
+  vec3 radiance = DULL ? vec3(0.0) : mirrored(reflect(normalize(vPlace - cameraPosition), placeNormal), material.roughness, around);
   vec3 clearcoatRadiance = vec3(0.0);
 #endif`
 
@@ -247,11 +257,14 @@ gl_FragColor.rgb *= exp(-airLoss * distance(vPlace, cameraPosition));`
 /** The same, with the share of soft light kept for the picture stage. */
 export const LIGHT_OUT = /* glsl */ `
 #ifdef OPAQUE
+  #define SOLID true
+#endif
+#ifdef SOLID
   float softShare = clamp(luminance(reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular) / max(luminance(gl_FragColor.rgb), 0.0001), 0.0, 1.0);
 #endif
 ${HAZE_OUT}
-#ifdef OPAQUE
-  gl_FragColor.a = mix(1.0, softShare, softKept);
+#ifdef SOLID
+  if (SOLID) gl_FragColor.a = mix(1.0, softShare, softKept);
 #endif`
 
 /**

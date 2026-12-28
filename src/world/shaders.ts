@@ -6,22 +6,19 @@
 import * as THREE from 'three'
 import type { Quality } from '../contracts'
 import { facadeMaterials } from './buildings/facadeMaterial'
-import { signMaterial } from './BuildingMassing'
 import { plantBrush, SHRINK } from './flora/distant'
 import { floraMaterials } from './flora/floraShader'
 import { footMaterial } from './flora/footShade'
 import { grassMaterial } from './flora/grassShader'
 import { groundMaterial } from './ground/groundShader'
 import { PLAN, planBrushes } from './ground/groundMap'
-import { highwayMaterial } from './Highway'
-import { filigreeMaterial } from './landmarks/gateLeaf'
-import { netMaterial } from './landmarks/Landmarks'
-import { clothMaterial, clothShade, sprayMaterial } from './landmarks/motionShaders'
+import { clothShade } from './landmarks/motionShaders'
 import { sunPatchMaterial } from './life/sunPatches'
 import { depthOnly, SHADE_LIGHTS, shadeTarget } from './light/shade'
 import { painterOf } from './light/sheet'
 import { COMPOSE, CORNERS, samplesAt } from './light/stage'
 import { FLOOR, RIM } from './light/surround'
+import { signMaterial } from './materials/odds'
 import { atDetail } from './materials/patch'
 import { SURFACES } from './materials/surfaceMaps'
 import { surfaceMaterial } from './materials/surfaceShader'
@@ -69,6 +66,9 @@ interface Kit {
   shadows?: THREE.Object3D[]
 }
 
+/** What paints a texture at the start of a detail level and is not needed again until there is another. */
+const brushes = () => [...[SURFACES, SHRINK, PLAN, RIM, NOISE].map((fragment) => painterOf(fragment, {})), plantBrush(), ...planBrushes(new THREE.Vector4())]
+
 interface Kits {
   /** the land with its trees and the buildings around, on which the opening starts */
   plan: Kit
@@ -84,29 +84,29 @@ function kits(quality: Quality): Kits {
   const plants = floraMaterials(quality === 'high')
   const vehicles = vehicleMaterials(blank, blank)
   const people = peopleMaterials({ value: null })
-  const painters = [SURFACES, SHRINK, PLAN, RIM, NOISE, MARCH, SHADE, FLOOR]
+  const painters = [MARCH, SHADE, FLOOR]
   // Phones draw straight to the screen, and their glass mirrors a plain sky.
   if (quality === 'high') painters.push(MIRROR, CORNERS, COMPOSE)
   return {
     plan: {
-      painters: [...painters.map((fragment) => painterOf(fragment, {})), plantBrush(), ...planBrushes(new THREE.Vector4())].map((material) => one(material)),
+      painters: painters.map((fragment) => one(painterOf(fragment, {}))),
       seen: [...[groundMaterial(), skyMaterial(), plants.far].map((material) => one(material)), one(footMaterial(blank), bare), many(surface)],
       shadows: [many(shadow(surface)), one(shadow(plants.far, plants.farShade))],
     },
     campus: {
       seen: [
-        ...[facadeMaterials('#fff').wall, signMaterial(blank), clothMaterial(), sprayMaterial(), netMaterial(blank), highwayMaterial()].map((material) => one(material)),
+        one(facadeMaterials('#fff').wall),
+        many(signMaterial(blank), false),
         batch(vehicles.solid, true),
         many(vehicles.shade),
         many(sunPatchMaterial(), false),
-        many(filigreeMaterial(blank), false),
       ],
       shadows: [one(shadow(surface))],
     },
     rest: [
       { seen: [batch(plants.near, true)], shadows: [batch(shadow(plants.near, plants.nearShade), true)] },
       { seen: [batch(people.seen, false)], shadows: [batch(shadow(people.seen, people.shade), false)] },
-      { seen: [batch(vehicles.panes, true)], shadows: [batch(shadow(vehicles.solid), true), one(shadow(surface, clothShade()))] },
+      { seen: [batch(vehicles.panes, true)], shadows: [batch(shadow(vehicles.solid), true), many(shadow(surface, clothShade()), false)] },
       { seen: [one(grassMaterial(), bare), new THREE.Points(bare, haloMaterial(blank))] },
     ],
   }
@@ -134,6 +134,8 @@ function lights() {
 export class Shaders {
   /** kept, because a program goes when the last material that uses it goes */
   private readonly made = new Map<Quality, Kits>()
+  /** the detail level whose textures are painted or about to be, and what paints them */
+  private brushes: { quality: Quality; materials: THREE.Material[] } | null = null
   private readonly waiting: (() => void)[] = []
   /** compiled, but not drawn with yet */
   private readonly fresh: { quality: Quality; kit: Kit }[] = []
@@ -149,19 +151,43 @@ export class Shaders {
 
   /** Starts what the first picture needs: with `flat` only the plan, else the campus too. What is left waits for `next`. */
   start(quality: Quality, flat: boolean) {
-    if (this.made.has(quality)) return
+    if (this.brushes?.quality === quality) return
     // Once the card is compiling, questions like these are answered only when it is done, and the first canvas has to wait too.
     drawingSheet(1).fillRect(0, 0, 1, 1)
     this.gl.extensions.has('WEBGL_multi_draw')
     this.gl.extensions.has('WEBGL_clip_cull_distance')
     this.gl.capabilities.getMaxAnisotropy()
-    const made = atDetail(quality === 'high', () => kits(quality))
-    this.made.set(quality, made)
-    this.compile(quality, made.plan)
-    if (!flat) this.compile(quality, made.campus)
-    for (const kit of [...(flat ? [made.campus] : []), ...made.rest]) this.waiting.push(() => this.compile(quality, kit))
+    const last = this.brushes
+    this.brushes = { quality, materials: brushes() }
+    this.compile(quality, { painters: this.brushes.materials.map((material) => one(material)) })
+    for (const brush of last?.materials ?? []) brush.dispose()
+    if (!this.made.has(quality)) {
+      const made = atDetail(quality === 'high', () => kits(quality))
+      this.made.set(quality, made)
+      this.compile(quality, made.plan)
+      if (!flat) this.compile(quality, made.campus)
+      for (const kit of [...(flat ? [made.campus] : []), ...made.rest]) this.waiting.push(() => this.compile(quality, kit))
+    }
     // Sent off now: the page is busy for a while from here on.
     this.gl.getContext().flush()
+  }
+
+  /**
+   * Lets go of the programs that have painted their textures, and of all that belong to another detail level than
+   * the one shown now: the graphics process keeps up to seven megabytes for each.
+   */
+  putAway() {
+    for (const brush of this.brushes?.materials.splice(0) ?? []) brush.dispose()
+    for (const [quality, { plan, campus, rest }] of this.made) {
+      if (quality === this.brushes?.quality) continue
+      this.made.delete(quality)
+      for (const { painters = [], seen = [], shadows = [] } of [plan, campus, ...rest]) {
+        for (const object of [...painters, ...seen, ...shadows] as THREE.InstancedMesh[]) {
+          ;(object.material as THREE.Material).dispose()
+          object.dispose?.()
+        }
+      }
+    }
   }
 
   /** Starts another piece of the rest and tells whether there was one. */
@@ -174,6 +200,7 @@ export class Shaders {
   /** Forgets everything, after the graphics context has been lost. */
   forget() {
     this.made.clear()
+    this.brushes = null
     this.waiting.length = this.fresh.length = 0
     this.fence = null
   }
