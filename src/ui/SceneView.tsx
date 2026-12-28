@@ -4,6 +4,7 @@ import { CustomToneMapping } from 'three'
 import type { CampusSceneProps, Quality } from '../contracts'
 import { adaptWanted, Resolution } from '../sim/resolution'
 import { CampusScene } from '../world/CampusScene'
+import { drawer } from '../world/drawer'
 import { Pace } from '../world/Pace'
 import { ShaderStart } from '../world/ShaderStart'
 
@@ -14,6 +15,7 @@ export default function SceneView({
   byProcessor,
   ...scene
 }: CampusSceneProps & { onReady: () => void; onContextLost: (lost: boolean) => void; byProcessor: boolean }) {
+  drawer.isProcessor = byProcessor
   /** The detail level whose shaders are ready; null while nothing can be drawn. */
   const [shown, setShown] = useState<Quality | null>(null)
   const quality = shown ?? scene.quality

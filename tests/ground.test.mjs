@@ -11,6 +11,7 @@ const { inRing, ringDistance } = await import('../src/data/plane.ts')
 const { roadPieces } = await import('../src/world/ground/roads.ts')
 const { bed } = await import('../src/world/ground/shore.ts')
 const { Mesher } = await import('../src/world/landmarks/mesher.ts')
+const { drawer } = await import('../src/world/drawer.ts')
 const { siteDetails } = await import('../src/data/siteDetails.ts')
 const { AREA_LAYER_Y, ROAD_WIDTH_M } = await import('../src/world/config.ts')
 const { buildBuildingViews, campus, unnumberedStructures } = await import('../src/data/campus.ts')
@@ -88,6 +89,48 @@ test('no land lies under a pond, and none is missing beside it', () => {
     }
   }
   assert.ok(under > 500 && beside > 5000, `${under}, ${beside}`)
+})
+
+test('for the processor level ground is cut into small pieces that cover the same place and still meet', () => {
+  const look = { color: '#ffffff', surface: 'open' }
+  // The campus, a long road, two triangles with two equal long sides, and a big piece of land around.
+  const square = (half) => [[-half, -half], [half, -half], [half, half], [-half, half]]
+  const shapes = [campus.boundary, [[-300, 0], [300, 4], [300, 12], [-300, 8]], [[0, 0], [200, 0], [100, 173.2]], [[0, 0], [150, 0], [75, 400]], square(2000)]
+  const made = (ring) => {
+    const geometry = new Mesher({ laid: true }).opened(ring, [], 0, look).geometry()
+    const at = geometry.getAttribute('position')
+    const corners = Array.from(geometry.index.array)
+    return { corners, laid: geometry.getAttribute('laid'), points: Array.from({ length: at.count }, (_, i) => [at.getX(i), at.getZ(i)]) }
+  }
+  const size = ({ corners, points }) => {
+    let sum = 0
+    for (let i = 0; i < corners.length; i += 3) sum += area([corners[i], corners[i + 1], corners[i + 2]].map((corner) => points[corner]))
+    return sum
+  }
+  for (const ring of shapes) {
+    const whole = made(ring)
+    drawer.isProcessor = true
+    const cut = made(ring)
+    drawer.isProcessor = false
+    assert.ok(Math.abs(size(cut) / size(whole) - 1) < 1e-5, `area ${size(cut)} instead of ${size(whole)}`)
+    assert.ok(cut.corners.length > whole.corners.length)
+    assert.equal(cut.laid.count, cut.points.length)
+    // Every side is either the edge of the whole or shared by two pieces: no gap opens beside a corner in its middle.
+    const sides = new Map()
+    for (let i = 0; i < cut.corners.length; i += 3) {
+      for (const [a, b] of [[0, 1], [1, 2], [2, 0]].map((side) => side.map((k) => cut.points[cut.corners[i + k]]))) {
+        const long = Math.hypot(a[0] - b[0], a[1] - b[1])
+        const out = Math.hypot((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        assert.ok(long <= 60 + 0.5 * Math.max(0, out - 480) + 1e-3, `${long} m long, ${out} m out`)
+        const key = [name(a), name(b)].sort().join(' to ')
+        sides.set(key, { count: (sides.get(key)?.count ?? 0) + 1, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2 })
+      }
+    }
+    for (const [side, { count, x, z }] of sides) {
+      assert.ok(count <= 2, side)
+      if (count === 1) assert.ok(ringDistance(x, z, ring) < 0.1, `a gap along ${side}`)
+    }
+  }
 })
 
 test('beside an open edge the ground is lower, and soil slopes away from it', () => {

@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import type { Finish } from '../materials/kinds'
 import { halfway, NO_EDGES, SurfaceMesh, type Edges, type Point } from '../materials/surfaceMesh'
+import { drawer } from '../drawer'
 import { Stack } from '../stack'
 
 export type { Point } from '../materials/surfaceMesh'
@@ -53,9 +54,9 @@ export interface Laying {
 const NO_SLABS: Laying = { along: [1, 0], from: [0, 0], bay: [0, 0] }
 
 /**
- * How long a side of level ground may be: this much on the campus, and more the farther away from it. Where the processor
- * draws, a triangle that reaches from far behind the viewer to far ahead comes out too high or too low there by more than
- * the thickness of a road, and the land hides what lies on it.
+ * How long a side of level ground may be where the processor draws: this much on the campus, and more the farther away
+ * from it. A triangle that reaches from far behind the viewer to far ahead comes out too high or too low there by more
+ * than the thickness of a road, and the land hides what lies on it. Graphics cards are exact enough.
  */
 const SIDE_M = 60
 const longestSide = (x: number, z: number) => SIDE_M + 0.5 * Math.max(0, Math.sqrt(x * x + z * z) - 480)
@@ -322,7 +323,7 @@ export class Mesher extends SurfaceMesh {
 
   geometry(): THREE.BufferGeometry {
     if (this.data.laid) {
-      this.cutUp(longestSide)
+      if (drawer.isProcessor) this.cutUp(longestSide)
       this.highestFirst()
     }
     const casting = this.data.shadowsFrom ? this.lowLast(this.data.shadowsFrom) : undefined
