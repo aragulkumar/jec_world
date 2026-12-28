@@ -5,18 +5,22 @@
  *   node scripts/qa/flame.mjs --dist /tmp/prof --stage start --out reports/performance/flame-start
  *
  * Stages: `start` (until the first picture of the whole campus), or one of the benchmark views, drawn again and again
- * for two seconds (`street`, `gate`, ...), or `walk`: walking along the avenue. Writes <out>.cpuprofile, which Chrome
- * and speedscope open, and <out>.svg. Options: --phone, --gpu gl|vulkan, --top 25, --under file:function (only below it),
- * --allocations (bytes taken for new objects in place of time), --full 800 (what the whole width stands for, in ms or KB
- * for each picture, so that two graphs can be laid beside each other).
+ * for two seconds (`street`, `gate`, ...), `walk`: walking along the avenue, or `drive`: at the wheel of the car. Writes
+ * <out>.cpuprofile, which Chrome and speedscope open, and <out>.svg. Options: --phone, --gpu gl|vulkan, --top 25,
+ * --under file:function (only below it), --allocations (bytes taken for new objects in place of time), --full 800 (what
+ * the whole width stands for, in ms, KB or MB for each picture, so that two graphs can be laid beside each other).
+ *
+ * --held card|arrays|heap: what is still held in memory once the campus stands, told by who asked for it: buffers and
+ * pictures on the graphics card, arrays of numbers, or everything else that scripts keep. Stages: start, walk, drive.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { SourceMap } from 'node:module'
 import { join } from 'node:path'
 import { DESKTOP, launch, openCampus, options, PHONE, serve } from './browser.mjs'
+import { asNodes, watchHeld } from './held.mjs'
 import { BENCH_VIEWS } from './views.mjs'
 
-const { dist = 'dist', stage = 'start', out, phone, opening, gpu = 'gl', top = 25, under, allocations, full } = options()
+const { dist = 'dist', stage = 'start', out, phone, opening, gpu = 'gl', top = 25, under, allocations, held, full } = options()
 
 /** Runs in the page before the app: notes the first animation frame in which the whole scene was drawn. */
 function watchFirstPicture() {
@@ -54,16 +58,22 @@ try {
   const context = await browser.newContext(phone ? PHONE : DESKTOP)
   const page = await context.newPage()
   const session = await context.newCDPSession(page)
-  await page.addInitScript(watchFirstPicture)
+  await page.addInitScript(held && held !== 'heap' ? watchHeld : watchFirstPicture)
   await session.send('Profiler.enable')
   await session.send('Profiler.setSamplingInterval', { interval: 200 })
+  /** Turns to the vehicle or the walker, for the stages that have one. */
+  const take = async () => {
+    if (!['walk', 'drive'].includes(stage)) return
+    await page.getByTestId(`mode-${stage}`).click()
+    await page.waitForFunction((mode) => window.__JEC_WORLD__.snapshot()[mode], stage)
+  }
   const begin = () =>
     allocations
       ? session.send('HeapProfiler.startSampling', { samplingInterval: 512, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true })
       : session.send('Profiler.start')
   /** Both as nodes with what belongs to each: ms, or KB. */
-  const finish = async () => {
-    if (!allocations) return (await session.send('Profiler.stop')).profile
+  const finish = async () => ((allocations ?? held) ? taken() : (await session.send('Profiler.stop')).profile)
+  const taken = async () => {
     const nodes = []
     const list = (node) => {
       nodes.push({ id: node.id, callFrame: node.callFrame, children: node.children.map(({ id }) => id), kb: node.selfSize / 1024 })
@@ -72,7 +82,16 @@ try {
     list((await session.send('HeapProfiler.stopSampling')).profile.head)
     return { nodes }
   }
-  if (stage === 'start') {
+  if (held) {
+    // Of the same site, so that the page stays in the process that is being watched.
+    await page.goto(`${server.url}/brand/jec-logo.png`)
+    if (held === 'heap') await session.send('HeapProfiler.startSampling', { samplingInterval: 1024 })
+    await openCampus(page, server.url)
+    await take()
+    await page.waitForTimeout(6000)
+    for (let turn = 0; turn < 3; turn += 1) await session.send('HeapProfiler.collectGarbage')
+    profile = held === 'heap' ? await finish() : { nodes: asNodes((await page.evaluate(() => window.__HELD__()))[held]) }
+  } else if (stage === 'start') {
     // As a visitor comes, from another site: within one, the browser first clears away the empty page before, for most of a second.
     await page.goto(`${server.url.replace('127.0.0.1', 'localhost')}/brand/jec-logo.png`)
     await page.waitForTimeout(500)
@@ -84,9 +103,19 @@ try {
   } else {
     await openCampus(page, server.url)
     const view = BENCH_VIEWS.find(({ name }) => name === stage)
-    if (!view && stage !== 'walk') throw new Error(`Unknown --stage ${stage}: use start, walk, ${BENCH_VIEWS.map(({ name }) => name).join(', ')}`)
+    if (!view && !['walk', 'drive'].includes(stage)) throw new Error(`Unknown --stage ${stage}: use start, walk, drive, ${BENCH_VIEWS.map(({ name }) => name).join(', ')}`)
+    if (stage === 'drive') {
+      await take()
+      await page.keyboard.down('w')
+      await page.keyboard.down('a')
+    }
     const draw = (ms) =>
-      page.evaluate(
+      stage === 'drive' ? page.evaluate(async (ms) => {
+        const from = performance.now()
+        let count = 0
+        for (; performance.now() - from < ms; count += 1) await new Promise((done) => requestAnimationFrame(done))
+        return count
+      }, ms) : page.evaluate(
         async ({ view, ms }) => {
           const from = performance.now()
           let count = 0
@@ -135,8 +164,8 @@ const tell = ({ functionName, url, lineNumber, columnNumber }) => {
   return { name: functionName || '(anonymous)', source, label: source ? `${source.split('/').pop()}:${functionName || `line ${(entry?.originalLine ?? lineNumber) + 1}`}` : functionName }
 }
 
-const unit = allocations ? 'KB' : 'ms'
-const nodes = new Map(profile.nodes.map((node) => [node.id, { ...node, ...tell(node.callFrame), self: node.kb ?? 0, total: 0, below: [] }]))
+const unit = held ? 'MB' : allocations ? 'KB' : 'ms'
+const nodes = new Map(profile.nodes.map((node) => [node.id, { ...node, ...tell(node.callFrame), self: (node.kb ?? 0) / (held ? 1024 : 1), total: 0, below: [] }]))
 for (const node of nodes.values()) for (const child of node.children ?? []) node.below.push(nodes.get(child))
 profile.samples?.forEach((id, index) => (nodes.get(id).self += (profile.timeDeltas[index + 1] ?? 0) / 1000))
 const sum = (node) => (node.total = node.below.reduce((total, child) => total + sum(child), node.self))
@@ -186,10 +215,11 @@ const table = (map) =>
     .filter(([name]) => !['(root)', '(idle)'].includes(name))
     .sort((a, b) => b[1] - a[1])
     .slice(0, Number(top))
-    .map(([name, ms]) => ({ function: name, [unit]: Number((ms / pictures).toFixed(pictures > 1 ? 4 : 1)), share: share(ms) }))
+    .map(([name, ms]) => ({ function: name, [unit]: Number((ms / pictures).toFixed(pictures > 1 ? 4 : held ? 2 : 1)), share: share(ms) }))
 const native = ['(program)', '(garbage collector)'].reduce((total, name) => total + (selfs.get(name) ?? 0), 0)
-const per = (ms) => (ms / pictures).toFixed(pictures > 1 ? 3 : 0)
-console.log(`${stage}${phone ? ' on a phone' : ''}: ${per(busy)} ${allocations ? 'KB of new objects' : 'ms of work'}${pictures > 1 ? ` for each of ${pictures} pictures` : ''}${allocations ? '' : `, ${per(busy - native)} ms of it in scripts`}`)
+const per = (ms) => (ms / pictures).toFixed(pictures > 1 ? 3 : held ? 1 : 0)
+const what = held ? `MB held (${held})` : allocations ? 'KB of new objects' : 'ms of processor work'
+console.log(`${stage}${phone ? ' on a phone' : ''}: ${per(busy)} ${what}${pictures > 1 ? ` for each of ${pictures} pictures` : ''}${allocations || held ? '' : `, ${per(busy - native)} ms of it in scripts`}`)
 // Whatever a library does is put down to the file of ours that asked for it.
 const files = new Map()
 const charge = (node, owner) => {
@@ -206,7 +236,8 @@ console.log('With everything it calls')
 console.table(table(totals))
 
 if (out) {
-  if (!allocations) writeFileSync(`${out}.cpuprofile`, JSON.stringify(profile))
+  const timed = !allocations && !held
+  if (timed) writeFileSync(`${out}.cpuprofile`, JSON.stringify(profile))
   const [WIDE, ROW] = [1600, 18]
   const boxes = []
   let deepest = 0
@@ -231,7 +262,7 @@ if (out) {
     }
   }
   lay(tops, 0, 0, WIDE / (full ? Number(full) * pictures : busy))
-  const color = ({ source, label }) => (label.startsWith('(') ? '#c9ccd1' : source.startsWith('three/') ? '#8fb8de' : isReact({ source }) ? '#b7d7a8' : source.startsWith('src/') ? '#f0a95b' : '#ddd3b8')
+  const color = ({ source, label }) => (label.startsWith('(') || (held && !source) ? '#c9ccd1' : source.startsWith('three/') ? '#8fb8de' : isReact({ source }) ? '#b7d7a8' : source.startsWith('src/') ? '#f0a95b' : '#ddd3b8')
   const plain = (text) => text.replace(/[<>&"]/g, (sign) => `&#${sign.charCodeAt(0)};`)
   const high = (deepest + 1) * ROW + 30
   const parts = boxes.map((box) => {
@@ -239,7 +270,7 @@ if (out) {
     const fits = Math.floor((box.wide - 6) / 6.1)
     return `<g><title>${plain(`${text}, own ${(box.self / pictures).toFixed(2)} ${unit}, ${share(box.total)} (${box.source})`)}</title><rect x="${box.x.toFixed(1)}" y="${30 + box.depth * ROW}" width="${Math.max(0.6, box.wide - 0.6).toFixed(1)}" height="${ROW - 1}" fill="${color(box)}"/>${fits > 3 ? `<text x="${(box.x + 3).toFixed(1)}" y="${30 + box.depth * ROW + 12.5}">${plain(text.length > fits ? `${text.slice(0, fits - 1)}…` : text)}</text>` : ''}</g>`
   })
-  const legend = `${stage}${phone ? ', phone' : ''}: ${per(busy)} ${allocations ? 'KB of new objects' : 'ms of processor work'}${pictures > 1 ? ' a picture' : ''}. Orange: this project, blue: three.js, green: React, grey: browser.`
+  const legend = `${stage}${phone ? ', phone' : ''}: ${per(busy)} ${what}${pictures > 1 ? ' a picture' : ''}. Orange: this project, blue: three.js, green: React, grey: ${held ? 'kinds and sizes' : 'browser'}.`
   writeFileSync(`${out}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDE}" height="${high}" viewBox="0 0 ${WIDE} ${high}" font-family="monospace" font-size="10"><rect width="100%" height="100%" fill="#fff"/><text x="4" y="18" font-size="13">${plain(legend)}</text>${parts.join('')}</svg>\n`)
-  console.log(`written ${out}.svg${allocations ? '' : ` and ${out}.cpuprofile`}`)
+  console.log(`written ${out}.svg${timed ? ` and ${out}.cpuprofile` : ''}`)
 }
