@@ -8,6 +8,7 @@ import { moveCircle } from '../data/collision'
 import { siteDetails } from '../data/siteDetails'
 import { canopyView } from './canopy'
 import { runtimeState } from './debug'
+import { codeOf } from './keyCode'
 import { FRAME_ORDER } from './life/frameOrder'
 import type { LifeStore, Walking } from './life/store'
 import { groundLevel } from './ground/level'
@@ -150,15 +151,16 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
       const target = event.target as HTMLElement | null
       if (target instanceof Element && target.closest('input, textarea, select, dialog, [contenteditable], #building-directory'))
         return
-      if (!(event.code in KEYS) && !event.code.startsWith('Shift')) return
-      if (event.code.startsWith('Arrow')) event.preventDefault()
-      const held = pressed.get(event.code)
-      if (!held) pressed.set(event.code, { from: event.timeStamp, owed: 0 })
+      const code = codeOf(event)
+      if (!(code in KEYS) && !code.startsWith('Shift')) return
+      if (code.startsWith('Arrow')) event.preventDefault()
+      const held = pressed.get(code)
+      if (!held) pressed.set(code, { from: event.timeStamp, owed: 0 })
       else held.from ??= event.timeStamp
       invalidate()
     }
     const keyUp = (event: KeyboardEvent) => {
-      const held = pressed.get(event.code)
+      const held = pressed.get(codeOf(event))
       if (held?.from == null) return
       held.owed += Math.max(0, event.timeStamp - Math.max(held.from, state.current.last))
       held.from = null

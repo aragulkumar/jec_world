@@ -39,10 +39,12 @@ export interface FleetVehicle extends VehicleBody {
   /** m/s² forwards and to the right, for the springs */
   along: number
   aside: number
+  /** m/s that the visitor at the wheel would like to go, for people to make way */
+  intent?: number
 }
 
 /** What a vehicle that stands still has in common with every other. */
-export const STANDING = { speed: 0, steer: 0, braking: false, signal: 0, along: 0, aside: 0 } as const
+export const STANDING = { speed: 0, steer: 0, braking: false, signal: 0, along: 0, aside: 0, intent: undefined } as const
 
 export const PAINTS: Record<VehicleKind, string[]> = {
   car: ['#a52a26', '#2a4a73', '#e3e1d9', '#92979b', '#3b474e', '#8c5a2b'],
@@ -88,6 +90,8 @@ function staticWorld(campus: CampusData, buildings: Structure[]): CollisionWorld
   }
 }
 
+const NOBODY: readonly CrowdPerson[] = []
+
 /** Height of a bench's boards. */
 const BENCH_M = 0.485
 
@@ -116,6 +120,8 @@ export interface LifeStore {
   worldWithVehicles: (except?: string) => CollisionWorld
   /** a vehicle of this kind on the road nearest to `point`, reusing the one brought before */
   summon: (kind: VehicleKind, point: Vec2) => FleetVehicle
+  /** puts a vehicle on the road nearest to `point`, with room to pull away where there is any */
+  place: (vehicle: FleetVehicle, point: Vec2) => FleetVehicle
   find: (id: string) => FleetVehicle | undefined
   /** the vehicle within getting-in reach of a walker */
   near: (point: Vec2) => FleetVehicle | null
@@ -124,8 +130,8 @@ export interface LifeStore {
   driving: FleetVehicle | null
   /** the student on foot, so that people step round them; null in the overview and while driving */
   player: Walking | null
-  /** students on foot (invented), who vehicles must not drive into */
-  people: readonly CrowdPerson[]
+  /** students on foot (invented), who vehicles must not drive into; none once a test has taken them away */
+  readonly people: readonly CrowdPerson[]
   /** the leaves of the main gate, as gateLeaves() lists them */
   gate: Gate
   /** moves everyone who moves by themselves */
@@ -134,8 +140,6 @@ export interface LifeStore {
   busWalls: () => Wall[]
   /** true once a test has taken traffic and people away */
   quiet: boolean
-  /** true when a person is inside the vehicle or just ahead of the way it is moving */
-  personAhead: (body: VehicleBody) => boolean
 }
 
 export function createLifeStore(campus: CampusData, buildings: Structure[]): LifeStore {
@@ -189,7 +193,9 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
     exit: null,
     driving: null,
     player: null,
-    people: crowd.people,
+    get people() {
+      return store.quiet ? NOBODY : crowd.people
+    },
     gate: leaves,
     quiet: false,
     busWalls() {
@@ -222,20 +228,6 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
       sim.vehicles.forEach((body, index) => follow(traffic[index], body, sim.share))
       crowd.step(dt, { player, vehicles: [...fleet, ...traffic] })
     },
-    personAhead(body) {
-      const spec = VEHICLE_SPECS[body.kind]
-      const [fx, fz] = [Math.sin(body.heading), -Math.cos(body.heading)]
-      // Stopping distance at full braking, plus a little room.
-      const clear = 0.5 + (body.speed * body.speed) / (2 * spec.brake * 0.6)
-      const front = spec.lengthM / 2 + (body.speed >= 0 ? clear : 0.3)
-      const back = spec.lengthM / 2 + (body.speed < 0 ? clear : 0.3)
-      return !store.quiet && store.people.some((person) => {
-        const [dx, dz] = [person.x - body.x, person.z - body.z]
-        const along = dx * fx + dz * fz
-        const across = Math.abs(dx * -fz + dz * fx)
-        return across < spec.widthM / 2 + 0.3 && along < front && along > -back
-      })
-    },
     find: (id) => fleet.find((vehicle) => vehicle.id === id),
     worldWithVehicles(except) {
       world.circles.length = base.circles.length
@@ -245,6 +237,15 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
     },
     summon(kind, point) {
       const id = `own-${kind}`
+      let vehicle = store.find(id)
+      if (!vehicle) {
+        vehicle = { id, kind, colour: PAINTS[kind][0], ...STANDING, x: point[0], z: point[1], heading: 0 }
+        fleet.push(vehicle)
+      }
+      return store.place(vehicle, point)
+    },
+    place(vehicle, point) {
+      const { id, kind } = vehicle
       const others = store.worldWithVehicles(id)
       const fits = (candidate: VehiclePose) => vehicleFits(others, kind, candidate)
       // Best with free road in front, so that it can pull away.
@@ -256,13 +257,7 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
         nearestRoadPose(life, point, 'campus', open) ??
         nearestRoadPose(life, point, 'campus', fits) ??
         nearestRoadPose(life, point) ?? { x: point[0], z: point[1], heading: 0 }
-      let vehicle = store.find(id)
-      if (!vehicle) {
-        vehicle = { id, kind, colour: PAINTS[kind][0], ...STANDING, ...pose }
-        fleet.push(vehicle)
-      }
-      Object.assign(vehicle, pose, STANDING)
-      return vehicle
+      return Object.assign(vehicle, pose, STANDING)
     },
     near([x, z]) {
       let best: FleetVehicle | null = null

@@ -37,6 +37,8 @@ export interface DriveInput {
   steer: number
   /** -1..1, forward is positive; negative brakes, then reverses */
   throttle: number
+  /** the pedal pressed last, so that a tap between two pictures counts; the reader resets to 0 after use */
+  tapped: number
   handbrake: boolean
   horn: boolean
   /** accumulated look drag in pixels; the reader resets to 0 after use */
@@ -54,6 +56,8 @@ export interface DriveStatus {
   /** engine load 0..1, for sound */
   load: number
   horn: boolean
+  /** the pedals are pressed and the vehicle does not get away from where it is */
+  stuck: boolean
 }
 export interface NearVehicle { id: string; kind: VehicleKind }
 
@@ -64,7 +68,7 @@ export interface NearVehicle { id: string; kind: VehicleKind }
  */
 export interface DriveBridge {
   input: RefObject<DriveInput>
-  request: { vehicleId: string | null; kind: VehicleKind }
+  request: { vehicleId: string | null; kind: VehicleKind; /** puts the vehicle that is being driven back on the road */ back?: boolean }
   /** throttled to about 10 Hz while driving */
   onStatus: (status: DriveStatus) => void
   /** a free vehicle within reach while walking; called only when it changes */

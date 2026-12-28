@@ -634,7 +634,9 @@ export function createCrowd(
     }
     for (const vehicle of actors.vehicles ?? []) {
       const spec = VEHICLE_SPECS[vehicle.kind]
-      const ahead = Math.abs(vehicle.speed) * 1.6
+      // Way is made for a driver who wants to go, before the vehicle moves.
+      const speed = vehicle.intent ?? vehicle.speed
+      const ahead = Math.abs(speed) * 1.6
       const reach = spec.lengthM / 2 + ahead + 2
       const dx = self.x - vehicle.x
       const dz = self.z - vehicle.z
@@ -643,22 +645,22 @@ export function createCrowd(
       const fz = -Math.cos(vehicle.heading)
       const u = dx * -fz + dz * fx
       let v = dx * fx + dz * fz
-      if (vehicle.speed < 0) v = -v
+      if (speed < 0) v = -v
       const halfWidth = spec.widthM / 2
       const halfLength = spec.lengthM / 2
       const side = u >= 0 ? 1 : -1
-      if (Math.abs(vehicle.speed) < 1) round(u, dx * fx + dz * fz, fx, fz, halfWidth + 0.5, halfLength + 0.5)
-      const near = Math.abs(vehicle.speed) < 1 ? 0.35 : 0.6
+      if (Math.abs(speed) < 1) round(u, dx * fx + dz * fz, fx, fz, halfWidth + 0.5, halfLength + 0.5)
+      const near = Math.abs(speed) < 1 ? 0.35 : 0.6
       if (Math.abs(u) < halfWidth + near && v > -halfLength - near && v < halfLength + near + ahead) {
         // Out of its way to the side, or away from its ends when it stands.
         const [ends, sides] = [halfLength + near - Math.abs(v), halfWidth + near - Math.abs(u)]
-        const lengthwise = Math.abs(vehicle.speed) < 1 && ends < sides
+        const lengthwise = Math.abs(speed) < 1 && ends < sides
         const [nx, nz] = lengthwise ? [fx * Math.sign(dx * fx + dz * fz), fz * Math.sign(dx * fx + dz * fz)] : [-fz * side, fx * side]
-        const out = clamp((lengthwise ? ends : sides) * 5 + 0.3, 0.4, Math.abs(vehicle.speed) < 1 ? 1 : 2.6)
+        const out = clamp((lengthwise ? ends : sides) * 5 + 0.3, 0.4, Math.abs(speed) < 1 ? 1 : 2.6)
         const toward = Math.min(0, wish.x * nx + wish.z * nz)
         wish.x += nx * (out - toward)
         wish.z += nz * (out - toward)
-        sudden = Math.abs(vehicle.speed) < 1 ? 4 : URGENT
+        sudden = Math.abs(speed) < 1 ? 4 : URGENT
         // Never left inside the bodywork.
         const inside = halfWidth + RADIUS - Math.abs(u)
         if (Math.abs(v) < halfLength + RADIUS && inside > 0) {

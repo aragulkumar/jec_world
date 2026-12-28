@@ -634,6 +634,23 @@ button.map-label {
   font-weight: 600;
 }
 
+/* above the one for getting in and out */
+.pill--above {
+  bottom: calc(var(--dock) + 122px);
+  background: #c2571f;
+}
+
+.pill--tip {
+  margin: 0;
+  background: rgb(14 24 30 / 82%);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.pill--tip kbd {
+  margin: 0 3px;
+}
+
 kbd {
   display: inline-grid;
   place-items: center;
@@ -731,13 +748,13 @@ kbd {
 }
 
 .hold--pad {
-  width: 70px;
-  height: 70px;
-  font-size: 15px;
+  width: var(--hold-w);
+  height: var(--hold-h);
+  font-size: clamp(12px, 3.6vw, 15px);
 }
 
 .hold--small {
-  width: 70px;
+  width: var(--hold-w);
   height: 52px;
 }
 
@@ -756,8 +773,20 @@ kbd {
 .drive-controls__pedals {
   right: max(var(--pad), env(safe-area-inset-right));
   display: grid;
-  grid-template-columns: repeat(2, 70px);
+  grid-template-columns: repeat(2, var(--hold-w));
   gap: 10px;
+}
+
+.drive-controls__pair {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 10px;
+}
+
+/* A finger that slides over the gap between two buttons stays on the pad. */
+.drive-controls__steer,
+.drive-controls__pair {
+  touch-action: none;
 }
 
 /* Maps */
@@ -902,13 +931,18 @@ kbd {
   justify-content: flex-end;
 }
 
-.app[data-mode='drive'] .go--switch {
+.app .go--switch {
   right: auto;
   left: max(var(--pad), env(safe-area-inset-left));
+  bottom: calc(var(--dock) + 8px);
+}
+
+/* The hints for the keys lie below. */
+.app[data-mode='drive'] .go--switch {
   bottom: calc(var(--dock) + 66px);
 }
 
-.app[data-mode='drive'] .go--switch .picker__list {
+.app .go--switch .picker__list {
   right: auto;
   left: 0;
 }
@@ -1569,6 +1603,17 @@ kbd {
 
 .app {
   --dock: 112px;
+  /* buttons to hold: four side by side also on the narrowest phones */
+  --hold-w: clamp(58px, 19vw, 70px);
+  --hold-h: 70px;
+}
+
+/* Tablets */
+@media (min-width: 761px) and (min-height: 501px) {
+  .app {
+    --hold-w: 84px;
+    --hold-h: 84px;
+  }
 }
 
 @media (max-width: 1100px) {
@@ -1577,30 +1622,29 @@ kbd {
   }
 }
 
-@media (pointer: coarse) {
-  .hint__desktop,
-  .places__arrow {
-    display: none;
-  }
+/* Fingers, whatever the device says of itself (`useTouch`) */
+.app[data-touch] .hint__desktop,
+.app[data-touch] .places__arrow {
+  display: none;
+}
 
-  .hint__touch {
-    display: inline;
-  }
+.app[data-touch] .hint__touch {
+  display: inline;
+}
 
-  .joystick {
-    display: grid;
-  }
+.app[data-touch] .joystick {
+  display: grid;
+}
 
-  .walk__run {
-    display: inline-flex;
-  }
+.app[data-touch] .walk__run {
+  display: inline-flex;
+}
 
-  .walk__buttons {
-    right: max(var(--pad), env(safe-area-inset-right));
-    left: auto;
-    flex-direction: column;
-    transform: none;
-  }
+.app[data-touch] .walk__buttons {
+  right: max(var(--pad), env(safe-area-inset-right));
+  left: auto;
+  flex-direction: column;
+  transform: none;
 }
 
 /* Phones: two-row bottom bar, panels become bottom sheets. */
@@ -1777,34 +1821,50 @@ kbd {
   }
 }
 
-/* Driving on touch and small screens: the pedals take the corners. */
-@media (pointer: coarse), (max-width: 760px), (max-height: 500px) {
-  .speed {
-    top: calc(max(var(--pad), env(safe-area-inset-top)) + 52px);
-    bottom: auto;
-  }
+/* Driving with pads: they take the corners. */
+.app[data-pads] .speed {
+  top: calc(max(var(--pad), env(safe-area-inset-top)) + 52px);
+  bottom: auto;
+}
 
-  .speed__value {
-    font-size: 44px;
-  }
+.app[data-pads] .speed__value {
+  font-size: 44px;
+}
 
-  .pill {
-    bottom: calc(var(--dock) + 146px);
-  }
+.app[data-pads] .pill {
+  bottom: calc(var(--dock) + var(--hold-h) + 76px);
+}
 
-  .app[data-mode='drive'] .go--switch {
-    top: calc(max(var(--pad), env(safe-area-inset-top)) + 108px);
-    right: max(var(--pad), env(safe-area-inset-right));
-    bottom: auto;
-    left: auto;
-  }
+/* Nobody needs the key's name there, nor a button in front of the vehicle. */
+.app[data-pads] .pill:not(.pill--tip) kbd {
+  display: none;
+}
 
-  .app[data-mode='drive'] .go--switch .picker__list {
-    top: calc(100% + 8px);
-    right: 0;
-    bottom: auto;
-    left: auto;
-  }
+.app[data-pads] .pill--out {
+  bottom: calc(var(--dock) + var(--hold-h) + 18px);
+  left: max(var(--pad), env(safe-area-inset-left));
+  max-width: calc(100vw - 2 * var(--pad) - 160px);
+  white-space: normal;
+  transform: none;
+}
+
+.app[data-pads] .go--switch {
+  top: calc(max(var(--pad), env(safe-area-inset-top)) + 52px);
+  right: max(var(--pad), env(safe-area-inset-right));
+  bottom: auto;
+  left: auto;
+}
+
+/* below the speed */
+.app[data-pads][data-mode='drive'] .go--switch {
+  top: calc(max(var(--pad), env(safe-area-inset-top)) + 108px);
+}
+
+.app[data-pads] .go--switch .picker__list {
+  top: calc(100% + 8px);
+  right: 0;
+  bottom: auto;
+  left: auto;
 }
 
 @media (max-width: 760px), (max-height: 500px) {
@@ -1818,20 +1878,40 @@ kbd {
 
   .app[data-mode='drive'][data-details] .pill,
   .app[data-mode='drive'][data-directory] .pill,
-  .app[data-mode='drive'][data-details] .go,
-  .app[data-mode='drive'][data-directory] .go {
+  .app[data-details] .go--switch,
+  .app[data-directory] .go--switch {
     display: none;
   }
 }
 
 @media (max-height: 500px) {
-  .pill {
+  .app[data-pads] .pill {
     bottom: calc(var(--dock) + 8px);
   }
 
-  .app[data-mode='drive'] .go--switch {
+  .app[data-pads] .pill--above {
+    bottom: calc(var(--dock) + 62px);
+  }
+
+  .app[data-pads] .pill--out {
+    left: 50%;
+    max-width: none;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  .app[data-pads][data-mode='drive'] .go--switch {
     top: calc(max(var(--pad), env(safe-area-inset-top)) + 52px);
-    right: 150px;
+    right: calc(max(var(--pad), env(safe-area-inset-right)) + 154px);
+  }
+
+  /* Side by side there is room above them and beside the joystick. */
+  .app[data-touch] .walk__buttons {
+    flex-direction: row;
+  }
+
+  .app[data-touch][data-mode='walk'] .minimap {
+    left: calc(max(var(--pad), env(safe-area-inset-left)) + 126px);
   }
 
   /* An open panel takes the right side: the speed moves next to it. */
@@ -1878,6 +1958,11 @@ kbd {
     left: calc(max(var(--pad), env(safe-area-inset-left)) + 130px);
     max-width: 330px;
   }
+
+  .app[data-touch][data-mode='walk'] .readout {
+    left: calc(max(var(--pad), env(safe-area-inset-left)) + 256px);
+    max-width: min(330px, 100% - 370px);
+  }
 }
 
 /* Four tools and the brand on the narrowest phones. */
@@ -1906,6 +1991,12 @@ kbd {
 
   .brand {
     padding-left: 10px;
+  }
+
+  /* All five times of day beside "Whole campus". */
+  .dock .segmented__option {
+    min-width: 36px;
+    padding: 0;
   }
 }
 

@@ -4,9 +4,11 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { DriveBridge } from '../../contracts'
 import type { Structure, Vec2 } from '../../data/campus'
-import { createVehicle, exitPosition, stepVehicle, VEHICLE_SPECS, type VehicleInput, type VehicleState } from '../../sim/vehicle'
+import { createPilot, intent, stepPilot, type Pilot } from '../../sim/pilot'
+import { createVehicle, exitPosition, VEHICLE_SPECS, type VehicleInput, type VehicleState } from '../../sim/vehicle'
 import { canopyView } from '../canopy'
 import { runtimeState } from '../debug'
+import { codeOf } from '../keyCode'
 import { wantsCalm } from '../motion/calm'
 import { clearFraction, pitchUnder, wallSegments } from '../walkCamera'
 import { FRAME_ORDER } from './frameOrder'
@@ -17,8 +19,6 @@ const STATUS_MS = 100
 const MAX_FRAME_S = 1
 const LOOK_YAW = 0.0055
 const LOOK_PITCH = 0.004
-/** m/s below which the vehicle counts as standing */
-const STOPPED = 0.05
 /** m/s up to which holding the wheel to one side means a turn into another road, and how long it takes to show and to go. */
 const SIGNAL_BELOW = 12
 const SIGNAL_AFTER_S = 0.25
@@ -63,26 +63,25 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
   bridge.current = drive
   const origin = useRef(from)
   origin.current = from
-  const car = useRef<{ fleet: FleetVehicle; state: VehicleState } | null>(null)
+  const car = useRef<{ fleet: FleetVehicle; state: VehicleState; pilot: Pilot } | null>(null)
   const keys = useRef(new Set<string>())
+  // Pressed since the last picture: on a slow device a key can go down and up between two.
+  const tapped = useRef(new Set<string>())
   // `over` is the pitch in use, raised above `pitch` while a bus is in the way.
   const view = useRef({ yaw: 0, look: 0, pitch: 0.24, over: 0.24, boom: 0, last: 0, looked: 0, speed: 0 })
-  // Set while a brake pedal that stopped a forward-moving vehicle is still held down.
-  const holding = useRef(false)
   // How long the wheel has been held to one side, and since when it has not.
   const signal = useRef({ side: 0 as -1 | 0 | 1, held: 0, free: 0 })
 
   // A new request object brings or takes over a vehicle, also while already driving.
   useLayoutEffect(() => {
-    const { vehicleId, kind } = drive.request
+    const { vehicleId, kind, back } = drive.request
     const current = car.current?.fleet
     const point: Vec2 = current ? [current.x, current.z] : origin.current()
     if (current) Object.assign(current, STANDING)
-    const fleet = (vehicleId && store.find(vehicleId)) || store.summon(kind, point)
-    car.current = { fleet, state: createVehicle(fleet.kind, fleet) }
+    const fleet = current && back ? store.place(current, point) : (vehicleId && store.find(vehicleId)) || store.summon(kind, point)
+    car.current = { fleet, state: createVehicle(fleet.kind, fleet), pilot: createPilot(fleet) }
     store.driving = fleet
     store.exit = null
-    holding.current = false
     Object.assign(view.current, { yaw: fleet.heading, look: 0, pitch: 0.24, over: 0.24, boom: CHASE[fleet.kind].boom, speed: 0 })
     invalidate()
   }, [drive.request, invalidate, store])
@@ -122,21 +121,24 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
     const pressed = keys.current
     let look: { id: number; x: number; y: number } | null = null
     const keyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !KEYS.has(event.code)) return
+      const code = codeOf(event)
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !KEYS.has(code)) return
       const target = event.target as HTMLElement | null
       if (target instanceof Element && target.closest('input, textarea, select, dialog, [contenteditable], #building-directory'))
         return
-      if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault()
-      pressed.add(event.code)
+      if (code.startsWith('Arrow') || code === 'Space') event.preventDefault()
+      pressed.add(code)
+      if (!event.repeat) tapped.current.add(code)
       invalidate()
     }
     const keyUp = (event: KeyboardEvent) => {
-      pressed.delete(event.code)
-      // Noted here too: on a slow device a release and a new press can fall between two frames.
-      if (event.code === 'KeyS' || event.code === 'ArrowDown') holding.current = false
+      pressed.delete(codeOf(event))
       invalidate()
     }
-    const blur = () => pressed.clear()
+    const blur = () => {
+      pressed.clear()
+      tapped.current.clear()
+    }
     const down = (event: PointerEvent) => {
       if (look) return
       look = { id: event.pointerId, x: event.clientX, y: event.clientY }
@@ -170,7 +172,7 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
       const driven = car.current
       if (!driven || now - reported < STATUS_MS) return
       reported = now
-      const { fleet, state } = driven
+      const { fleet, state, pilot } = driven
       const input = bridge.current.input.current
       const status = {
         vehicleId: fleet.id,
@@ -180,6 +182,7 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
         speedKmh: state.speed * 3.6,
         load: state.load,
         horn: pressed.has('KeyG') || input.horn,
+        stuck: pilot.stuck,
       }
       runtimeState.drive = status
       bridge.current.onStatus(status)
@@ -187,7 +190,7 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
     request = requestAnimationFrame(report)
     return () => {
       cancelAnimationFrame(request)
-      pressed.clear()
+      blur()
       window.removeEventListener('keydown', keyDown)
       window.removeEventListener('keyup', keyUp)
       window.removeEventListener('blur', blur)
@@ -204,7 +207,7 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
   useFrame(() => {
     const driven = car.current
     if (!driven) return
-    const { fleet, state } = driven
+    const { fleet, state, pilot } = driven
     const memory = view.current
     const now = performance.now()
     const elapsed = memory.last ? Math.min(MAX_FRAME_S, (now - memory.last) / 1000) : 0.016
@@ -212,47 +215,35 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
     const dt = Math.min(0.1, elapsed)
 
     const touch = bridge.current.input.current
-    const held = (...codes: string[]) => (codes.some((code) => keys.current.has(code)) ? 1 : 0)
+    const held = (...codes: string[]) => (codes.some((code) => keys.current.has(code) || tapped.current.has(code)) ? 1 : 0)
     const steer = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
     const throttle = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
     const input: VehicleInput = {
       steer: steer || touch.steer,
-      throttle: throttle || touch.throttle,
-      handbrake: keys.current.has('Space') || touch.handbrake,
+      throttle: throttle || touch.throttle || touch.tapped,
+      handbrake: held('Space') === 1 || touch.handbrake,
     }
+    const horn = held('KeyG') === 1 || touch.horn
+    tapped.current.clear()
+    touch.tapped = 0
     memory.look += touch.lookDX * LOOK_YAW
     memory.pitch = THREE.MathUtils.clamp(memory.pitch + touch.lookDY * LOOK_PITCH, 0, 1.1)
     if (touch.lookDX || touch.lookDY) memory.looked = now
     touch.lookDX = 0
     touch.lookDY = 0
 
-    // The brake stops the vehicle and holds it there; reverse needs the pedal pressed again.
-    if (input.throttle >= 0) holding.current = false
-    else if (state.speed > STOPPED) holding.current = true
-
-    const world = store.worldWithVehicles(fleet.id)
-    for (let left = elapsed; left > 1e-4; left -= 0.1) {
-      const slice = Math.min(0.1, left)
-      const before = { x: state.x, z: state.z, heading: state.heading }
-      const blocked = store.personAhead(state)
-      const pedals = holding.current && state.speed <= STOPPED ? { ...input, throttle: 0 } : input
-      // Never through people: brake hard, and stop dead if someone is still in the way.
-      stepVehicle(state, blocked ? { steer: input.steer, throttle: 0, handbrake: true } : pedals, slice, world)
-      if (blocked && store.personAhead(state)) {
-        Object.assign(state, before, { speed: 0, lateral: 0 })
-      }
-      if (holding.current && state.speed <= STOPPED) Object.assign(state, { speed: 0, lateral: 0 })
-    }
+    stepPilot(pilot, state, input, elapsed, store.worldWithVehicles(fleet.id), store.people)
     Object.assign(fleet, {
       x: state.x,
       z: state.z,
       heading: state.heading,
       speed: state.speed,
       steer: state.steer,
-      braking: input.handbrake || holding.current || (input.throttle < 0 && state.speed > 0.05) || (input.throttle > 0 && state.speed < -0.05),
+      braking: pilot.braking,
       along: state.along,
       aside: state.aside,
       signal: indicated(signal.current, input.steer, state.speed, elapsed),
+      intent: intent(state, input.throttle, horn),
     })
 
     // Chase camera: swings round behind the car with a slight lag, and backs off with speed.

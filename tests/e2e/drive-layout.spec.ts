@@ -1,7 +1,8 @@
-/** The driving HUD must fit three screen shapes without anything covering anything else. */
+/** The driving HUD must fit every shape of screen without anything covering anything else. */
 import { expect, test, type Page } from '@playwright/test'
 import { collectProblems, DESKTOP, HUD, LANDSCAPE, offscreen, openCampus, overlaps, PHONE, reportDir, withContext } from './helpers'
 import { expectDriving } from './drive'
+import { frames } from './walk'
 
 const REPORT_DIR = reportDir('drive')
 const VIEWS = [
@@ -17,16 +18,17 @@ const DRIVE_HUD = [
   '.picker__list',
   '.minimap',
   '.speed',
-  '[data-testid="get-out"]',
+  '.pill',
   '.hold',
   '.keys',
   '.readout',
 ]
 
-/** Buttons that are too small to hit, or have something else on top of their middle. */
+/** Buttons that are too small to hit, or have something else on top of their middle. The list of places scrolls sideways. */
 const unreachable = (page: Page) =>
   page.locator('.hud button:visible, .hud a.button:visible').evaluateAll((buttons) =>
     buttons.flatMap((button) => {
+      if (button.closest('.places__list')) return []
       const rect = button.getBoundingClientRect()
       const covered = !button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
       const label = button.getAttribute('aria-label') || button.textContent?.trim()
@@ -105,3 +107,29 @@ for (const [name, options, touch] of VIEWS) {
     })
   })
 }
+
+test('the pads fit phones, tablets and windows of any shape, driving and walking', async ({ browser }) => {
+  test.setTimeout(150_000)
+  await withContext(browser, PHONE, async (page) => {
+    const problems = collectProblems(page)
+    await openCampus(page)
+    const WALK_HUD = [...HUD, '.go button', '.minimap', '.joystick', '.walk__buttons button']
+    for (const mode of ['walk', 'drive'] as const) {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.getByTestId(`mode-${mode}`).tap()
+      if (mode === 'drive') await expectDriving(page, 'car')
+      else await expect(page.getByTestId('joystick')).toBeVisible()
+      for (const [width, height] of [[320, 568], [360, 640], [412, 915], [600, 960], [820, 1180], [1180, 820], [932, 430], [640, 300]]) {
+        await page.setViewportSize({ width, height })
+        await frames(page, 3)
+        const list = mode === 'drive' ? DRIVE_HUD : WALK_HUD
+        expect.soft(await offscreen(page, list), `${mode} ${width}x${height}: offscreen`).toEqual([])
+        expect.soft(await overlaps(page, list), `${mode} ${width}x${height}: overlap`).toEqual([])
+        expect.soft(await unreachable(page), `${mode} ${width}x${height}: unreachable buttons`).toEqual([])
+      }
+      await page.screenshot({ path: `${REPORT_DIR}/layout-smallest-${mode}.jpg`, quality: 75 })
+      await page.getByTestId(mode === 'drive' ? 'drive-back' : 'walk-exit').tap()
+    }
+    expect(problems).toEqual([])
+  })
+})

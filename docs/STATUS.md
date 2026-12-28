@@ -1,6 +1,23 @@
 # Status
 
-Updated: 2026-12-27
+Updated: 2026-12-29
+
+## Driving for everybody (local on `main`, not pushed)
+
+A visitor could not drive on the phone and went to a computer. Tried out on the live build with 14 emulated screens, the engine of iPhone and iPad, and drivers who steer at random:
+
+| What stopped people | Now |
+| --- | --- |
+| Somebody stood before the car, which braked and could then go neither on nor back: 6 of 11 random drives ended like that for good | People step aside for a driver who presses the pedal or sounds the horn, and one can always back away |
+| For somebody in the way the car stopped dead, from 36 km/h to 0 in one picture | It brakes as hard as a driver would and stops half a metre short |
+| Holding the brake never went over into reverse, so the car seemed broken at a wall | It stops, holds for half a second, then reverses; the pedal is labelled "Reverse" while the vehicle stands |
+| A tap on "Go" did nothing, and nothing said that it has to be held | A tap moves the vehicle a little, and "Hold Go to drive" shows until it does |
+| While walking there was no way to a vehicle | "Drive ▾" while walking too |
+| Tablets with a keyboard and laptops with a touch screen got no pedals | The first touch brings them |
+| On narrow phones ▶ touched the brake, and "Get out" lay over the car | Four pads side by side from 320 px on, larger on tablets; one thumb may slide from pad to pad |
+| Wedged in, one had to leave the car | After 3.5 s "Stuck? Back to the road" shows (key R at any time) |
+
+On 320 px phones "Night" was cut off as well; all five times of day fit now. The logic is in `src/sim/pilot.ts`, apart from the picture, and tested by drivers at random in `tests/pilot.test.mjs`. Not tried: a phone one can hold.
 
 ## Realism programme (merged into `main` and live since 2026-12-26)
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DriveStatus, NearVehicle } from '../../contracts'
 import { CloseIcon } from '../icons'
 import type { Store } from '../walkStore'
@@ -21,7 +21,7 @@ export function GetOutPill({ store, onGetOut }: { store: Store<DriveStatus>; onG
   // Subscribing to the flag alone avoids redrawing on every speed change.
   const fast = useSyncExternalStore(store.subscribe, () => Math.abs(store.get()?.speedKmh ?? 0) > EXIT_SPEED_KMH)
   return (
-    <button type="button" className="pill" aria-disabled={fast} onClick={onGetOut} data-testid="get-out">
+    <button type="button" className="pill pill--out" aria-disabled={fast} onClick={onGetOut} data-testid="get-out">
       <kbd>E</kbd>
       {fast ? 'Slow down to get out' : 'Get out'}
     </button>
@@ -34,6 +34,47 @@ export function GetInPill({ near, onGetIn }: { near: NearVehicle; onGetIn: () =>
       <kbd>E</kbd>
       Get in {vehicleName(near.kind).toLowerCase()}
     </button>
+  )
+}
+
+/** Comes up when the pedals are pressed and the vehicle gets nowhere: wedged in, or lost behind something. */
+export function RescuePill({ store, onRescue }: { store: Store<DriveStatus>; onRescue: () => void }) {
+  const stuck = useSyncExternalStore(store.subscribe, () => store.get()?.stuck ?? false)
+  if (!stuck) return null
+  return (
+    <button type="button" className="pill pill--above" onClick={onRescue} data-testid="back-to-road">
+      <kbd>R</kbd>
+      Stuck? Back to the road
+    </button>
+  )
+}
+
+/** Set once the visitor has driven: nobody needs to be told twice. */
+let knowsHow = false
+const MOVED_KMH = 6
+
+/** Says how to pull away, until the vehicle has. */
+export function StartTip({ store, touch }: { store: Store<DriveStatus>; touch: boolean }) {
+  const moved = useSyncExternalStore(store.subscribe, () => Math.abs(store.get()?.speedKmh ?? 0) > MOVED_KMH)
+  const [known, setKnown] = useState(knowsHow)
+  useEffect(() => {
+    if (!moved) return
+    knowsHow = true
+    setKnown(true)
+  }, [moved])
+  if (known) return null
+  return (
+    <p className="pill pill--above pill--tip" role="status" data-testid="start-tip">
+      {touch ? (
+        <span>
+          <b>Hold Go</b> to drive
+        </span>
+      ) : (
+        <span>
+          Hold <kbd>W</kbd> or <kbd>↑</kbd> to drive
+        </span>
+      )}
+    </p>
   )
 }
 
@@ -62,10 +103,11 @@ export function KeyHints({ onShowAll }: { onShowAll: () => void }) {
 
 const CONTROLS = [
   ['W or Up', 'Accelerate'],
-  ['S or Down', 'Brake, then reverse'],
+  ['S or Down', 'Brake, held on: reverse'],
   ['A D or Left Right', 'Steer'],
   ['Space', 'Handbrake'],
   ['G', 'Horn'],
+  ['R', 'Back to the road'],
   ['E', 'Get in or out'],
   ['M', 'Map'],
   ['Drag', 'Look around'],

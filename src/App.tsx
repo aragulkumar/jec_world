@@ -6,7 +6,7 @@ import { BuildingDetails } from './ui/BuildingDetails'
 import { BuildingDirectory } from './ui/BuildingDirectory'
 import { BuildingLabels } from './ui/BuildingLabels'
 import { DriveControls } from './ui/drive/DriveControls'
-import { ControlsDialog, EXIT_SPEED_KMH, GetInPill, GetOutPill, KeyHints, SpeedReadout } from './ui/drive/DriveDisplay'
+import { ControlsDialog, EXIT_SPEED_KMH, GetInPill, GetOutPill, KeyHints, RescuePill, SpeedReadout, StartTip } from './ui/drive/DriveDisplay'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { Hud } from './ui/Hud'
 import { Minimap } from './ui/map/Minimap'
@@ -15,7 +15,7 @@ import { displayName } from './ui/names'
 import { useQuality } from './ui/useQuality'
 import { WalkControls } from './ui/WalkControls'
 import { WalkReadout } from './ui/WalkReadout'
-import { useMedia } from './ui/useMedia'
+import { useMedia, useTouch } from './ui/useMedia'
 import { findDrawer } from './ui/webgl'
 import { createStore } from './ui/walkStore'
 import { wantsCalm } from './world/motion/calm'
@@ -50,6 +50,9 @@ const NO_3D = (
 
 const PHONE_QUERY = '(max-width: 760px), (max-height: 500px)'
 
+/** The letter of a key, also where the keyboard writes another alphabet. */
+const letterOf = ({ key, code }: KeyboardEvent) => (/^[a-z]$/i.test(key) || !code.startsWith('Key') ? key : code.slice(3)).toLowerCase()
+
 export function App() {
   const buildings = useMemo(() => buildBuildingViews(), [])
   const [resetToken, setResetToken] = useState(0)
@@ -70,7 +73,7 @@ export function App() {
   const [focusSearch, setFocusSearch] = useState(false)
   const walkStore = useMemo(() => createStore<WalkStatus>(), [])
   const driveStore = useMemo(() => createStore<DriveStatus>(), [])
-  const driveInput = useRef<DriveInput>({ steer: 0, throttle: 0, handbrake: false, horn: false, lookDX: 0, lookDY: 0 })
+  const driveInput = useRef<DriveInput>({ steer: 0, throttle: 0, tapped: 0, handbrake: false, horn: false, lookDX: 0, lookDY: 0 })
   const [driveRequest, setDriveRequest] = useState<DriveBridge['request']>({ vehicleId: null, kind: 'car' })
   const [near, setNear] = useState<NearVehicle | null>(null)
   const [controlsOpen, setControlsOpen] = useState(false)
@@ -81,7 +84,9 @@ export function App() {
   )
   const [soundOn, toggleSound] = useSound({ mode, lighting, walk: walkStore, drive: driveStore, driveInput })
   const smallScreen = useMedia(PHONE_QUERY)
-  const touch = useMedia('(pointer: coarse)')
+  const touch = useTouch()
+  /** Fingers, or too little room for the keyboard's hints: driving is shown with pedals to press. */
+  const pads = touch || smallScreen
   const [drawer] = useState(findDrawer)
   const [quality, toggleQuality] = useQuality(drawer === 'processor')
   const [sceneReady, setSceneReady] = useState(false)
@@ -146,6 +151,7 @@ export function App() {
   const getOut = useCallback(() => {
     if (Math.abs(driveStore.get()?.speedKmh ?? 0) <= EXIT_SPEED_KMH) changeMode('walk')
   }, [changeMode, driveStore])
+  const backToRoad = useCallback(() => setDriveRequest(({ vehicleId, kind }) => ({ vehicleId, kind, back: true })), [])
 
   const closeDetails = useCallback(() => {
     select(null)
@@ -193,7 +199,7 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase()
+      const key = letterOf(event)
       // The same key closes what it opened.
       if (!event.repeat && ((mapOpen && key === 'm') || (controlsOpen && key === 'h'))) {
         setMapOpen(false)
@@ -213,6 +219,7 @@ export function App() {
       if (plain && canWalk && !(event.target instanceof HTMLInputElement)) {
         if (key === 'e' && driving) getOut()
         else if (key === 'e' && walking) getIn()
+        else if (key === 'r' && driving) backToRoad()
         else if (key === 'h' && driving) setControlsOpen(true)
         else if (key === 'm' && moving) setMapOpen(true)
       }
@@ -226,7 +233,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [mapOpen, controlsOpen, moving, walking, driving, canWalk, getIn, getOut, walkDetails, selected, directoryOpen, openDirectory, changeMode, closeDetails, closeDirectory, closeWalkDetails])
+  }, [mapOpen, controlsOpen, moving, walking, driving, canWalk, getIn, getOut, backToRoad, walkDetails, selected, directoryOpen, openDirectory, changeMode, closeDetails, closeDirectory, closeWalkDetails])
 
   // After a mouse or touch click while driving, hand the keyboard back to the vehicle.
   useEffect(() => {
@@ -240,7 +247,7 @@ export function App() {
   }, [driving])
 
   return (
-    <main className="app" data-lighting={lighting} data-mode={mode} data-flight={flight?.kind} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined}>
+    <main className="app" data-lighting={lighting} data-mode={mode} data-flight={flight?.kind} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined} data-touch={touch || undefined} data-pads={pads || undefined}>
       <div className={sceneReady && !contextLost ? 'stage' : 'stage stage--empty'}>
         {drawer ? (
           <ErrorBoundary fallback={NO_3D} onFail={() => setSceneFailed(true)}>
@@ -327,10 +334,12 @@ export function App() {
         {driving && (
           <>
             {/* Small screens have no room for the controls under a sheet; leaving them out also releases them. */}
-            {(touch || smallScreen) && !(smallScreen && (directoryOpen || detailsShown)) && <DriveControls input={driveInput} />}
+            {pads && !(smallScreen && (directoryOpen || detailsShown)) && <DriveControls input={driveInput} store={driveStore} />}
             <GetOutPill store={driveStore} onGetOut={getOut} />
+            <RescuePill store={driveStore} onRescue={backToRoad} />
+            <StartTip store={driveStore} touch={pads} />
             <SpeedReadout store={driveStore} />
-            {!touch && !smallScreen && <KeyHints onShowAll={() => setControlsOpen(true)} />}
+            {!pads && <KeyHints onShowAll={() => setControlsOpen(true)} />}
             {controlsOpen && <ControlsDialog onClose={() => setControlsOpen(false)} />}
           </>
         )}

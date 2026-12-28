@@ -161,6 +161,11 @@ export function Hud(props: HudProps) {
           <VehiclePicker label="Vehicle ▾" title="Change vehicle" className="walk-here" testId="vehicle-switch" onPick={props.onDrive} />
         </div>
       )}
+      {mode === 'walk' && props.canWalk && (
+        <div className="go go--switch">
+          <VehiclePicker label="Drive ▾" title="Choose a vehicle to drive" className="walk-here" testId="walk-drive" onPick={props.onDrive} />
+        </div>
+      )}
 
       {mode === 'walk' && (
         <div className="hint card">

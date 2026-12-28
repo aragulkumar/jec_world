@@ -101,7 +101,8 @@ export const badge = (page: Page, number: string | number) =>
 export async function openCampus(page: Page, query = BY_PROCESSOR ? '?debug&adapt' : '?debug') {
   await page.goto(`/${query}`, { waitUntil: 'networkidle' })
   await expect(page.locator('[data-testid="building-label"]')).toHaveCount(NAMED.length)
-  await expect(badge(page, 2)).toBeVisible()
+  // With the first picture; a browser that has to compile every shader takes its time.
+  await expect(badge(page, 2)).toBeVisible({ timeout: 45_000 })
   await page.waitForFunction(() => Boolean(window.__JEC_WORLD__))
   await page.evaluate(() => document.fonts.ready.then(() => true))
   await page.waitForTimeout(600)

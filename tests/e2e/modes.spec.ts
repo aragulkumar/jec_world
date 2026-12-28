@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { badge, collectProblems, distance, openCampus, PHONE, reportDir, snapshot, withContext } from './helpers'
 import { campus, inBuilding, inRing, type Point } from './geo'
-import { expectDriving, startDrive } from './drive'
+import { driven, expectDriving, startDrive } from './drive'
 import { enterWalk, walker } from './walk'
 import { readFileSync } from 'node:fs'
 
@@ -88,7 +88,7 @@ test('every way in and out of walking and driving leaves a clean view', async ({
     const now = await snapshot(page)
     expect([now.walk, now.drive]).toEqual([null, null])
     expect(now.camera.fov).toBe(orbit.camera.fov)
-    for (const id of ['joystick', 'walk-exit', 'minimap', 'speed', 'get-out', 'get-in', 'drive-back']) {
+    for (const id of ['joystick', 'walk-exit', 'walk-drive', 'minimap', 'speed', 'get-out', 'get-in', 'drive-back']) {
       await expect(page.getByTestId(id), id).toHaveCount(0)
     }
     await expect(page.getByTestId('mode-walk')).toBeVisible()
@@ -138,6 +138,20 @@ test('every way in and out of walking and driving leaves a clean view', async ({
   await page.getByTestId('get-in').click()
   await expectDriving(page, 'car')
   await page.getByTestId('drive-back').click()
+  await expectOrbit()
+
+  // Whoever walks need not go back to the overview for a vehicle.
+  await enterWalk(page)
+  const walked = (await walker(page)).position
+  await page.getByTestId('walk-drive').click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('vehicle-bicycle')).toHaveCount(0)
+  await expect(app, 'Escape closes the list only').toHaveAttribute('data-mode', 'walk')
+  await page.getByTestId('walk-drive').click()
+  await page.getByTestId('vehicle-bicycle').click()
+  await expectDriving(page, 'bicycle')
+  expect(distance((await driven(page)).position, walked), 'brought to the road nearby').toBeLessThan(60)
+  await page.keyboard.press('Escape')
   await expectOrbit()
   expect(problems).toEqual([])
 })

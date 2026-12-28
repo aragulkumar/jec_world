@@ -233,6 +233,16 @@ export function vehicleFits(world: CollisionWorld, kind: VehicleKind, pose: Vehi
 /* ---- motion ---- */
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
+/** Front wheel angle beyond which the tyres let go at this speed; `share` of their hold is left for turning. */
+const mostAngle = (spec: VehicleSpec, speed: number, share = 1) => Math.atan((spec.grip * share * spec.wheelbaseM) / Math.max(1, speed * speed))
+
+/** How sharply a vehicle turns as its front wheels stand, 1/m, right positive. */
+export function curvature({ kind, speed, steer }: VehicleState): number {
+  const spec = VEHICLE_SPECS[kind]
+  const hold = mostAngle(spec, speed)
+  return Math.tan(clamp(steer, -hold, hold)) / spec.wheelbaseM
+}
+
 const approach = (value: number, target: number, step: number) =>
   value < target ? Math.min(target, value + step) : Math.max(target, value - step)
 
@@ -274,7 +284,7 @@ function drive(state: VehicleState, spec: VehicleSpec, input: VehicleInput, dt: 
   const most = (3.2 / (1 + Math.abs(speed) / 14)) * dt
   state.steer += clamp(reach, -most, most)
   // Never ask the tyres for more than they hold; braking takes some of it, the handbrake lets go.
-  const hold = Math.atan((spec.grip * Math.sqrt(1 - 0.7 * braked * braked) * spec.wheelbaseM) / Math.max(1, speed * speed))
+  const hold = mostAngle(spec, speed, Math.sqrt(1 - 0.7 * braked * braked))
   const limit = input.handbrake ? hold * 2.2 : hold
   const angle = clamp(state.steer, -limit, limit)
   const turn = (speed / spec.wheelbaseM) * Math.tan(angle) * dt

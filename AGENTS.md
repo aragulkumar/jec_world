@@ -60,6 +60,12 @@ Owner decision, 2026-12-26 (after the merge):
 - `kushvinth` merged the realism work, #1 to #13, into `main`, which put it on the live site.
 - The last changes to it (`docs/REALISM.md`, both follow-ups) go straight to `main` once all tests have passed. This is for those changes only; anything later needs the owner's word again.
 
+Owner update, 2026-12-28 (driving and optimisation):
+
+- A visitor could not drive and went to a computer for it. Driving is to work for everybody, on a phone and on a computer.
+- A second round of optimisation: memory and processor, found with flame graphs.
+- Commit every update locally, straight on `main`, without other branches. **No push** until the owner has read the report and says so.
+
 ## Data truth
 
 - The supplied OSM extract is the only geographic source, except for features measured from the owner's video (`data/landmarks.json`). The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.

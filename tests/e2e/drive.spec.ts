@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { badge, collectProblems, distance, openCampus, PHONE, reportDir, snapshot, withContext } from './helpers'
+import { badge, collectProblems, DESKTOP, distance, openCampus, PHONE, reportDir, snapshot, withContext } from './helpers'
 import { campus, distanceToBoundary, distanceToBuilding, inBuilding, inRing, type Point } from './geo'
 import { bodyPoints, driven, expectDriving, fresh, offset, speed, standstill, startDrive, turned, type Pose } from './drive'
 import { waitForRest } from './walk'
@@ -25,7 +25,7 @@ async function staysStopped(page: Page) {
   }
 }
 
-test('the keys drive and steer, and the brake holds the car until it is pressed again', async ({ page }) => {
+test('the keys drive and steer, and the brake held on stops the car, then reverses', async ({ page }) => {
   test.setTimeout(150_000)
   const problems = collectProblems(page)
   await openCampus(page)
@@ -36,9 +36,11 @@ test('the keys drive and steer, and the brake holds the car until it is pressed 
   await expect(page.getByTestId('speed')).toHaveText(/^0\s*km\/h$/)
   await expect(page.getByTestId('drive-hints')).toBeVisible()
   await expect(page.getByTestId('drive-touch')).toHaveCount(0)
+  await expect(page.getByTestId('start-tip')).toHaveText(/Hold\s*W\s*or\s*↑\s*to drive/)
 
   await page.keyboard.down('w')
   await faster(page, 20)
+  await expect(page.getByTestId('start-tip'), 'told once').toHaveCount(0)
   await page.screenshot({ path: `${REPORT_DIR}/driving-desktop.jpg`, quality: 80 })
   await page.keyboard.up('w')
   const rolling = await fresh(page)
@@ -51,17 +53,12 @@ test('the keys drive and steer, and the brake holds the car until it is pressed 
   expect(coasting.speedKmh).toBeLessThan(rolling.speedKmh)
   expect(coasting.speedKmh).toBeGreaterThan(0)
 
-  await page.keyboard.down('s')
-  await staysStopped(page)
+  // No second press: neither for reversing nor for going on from it.
   await expect(page.getByTestId('speed')).not.toContainText('reverse')
-  await page.keyboard.up('s')
-  await page.waitForTimeout(400)
   await page.keyboard.down('s')
   await reversing(page, 4)
   await expect(page.getByTestId('speed')).toContainText('reverse')
   await page.keyboard.up('s')
-
-  // Accelerating out of reverse needs no second press.
   await page.keyboard.down('ArrowUp')
   await faster(page, 8)
   const straight = await fresh(page)
@@ -88,10 +85,10 @@ test('the keys drive and steer, and the brake holds the car until it is pressed 
 // Backing with full lock from the spawn by building 2 meets that building; straight back from the one by
 // building 20 meets the compound wall. Holding the steering key first makes the path the same every time.
 for (const wall of [
-  { what: 'a building', select: 2, steer: 'a', gap: (point: Point) => distanceToBuilding(point, 2) },
-  { what: 'the compound wall', select: 20, steer: null, gap: distanceToBoundary },
+  { what: 'a building', select: 2, steer: 'a', gap: (point: Point) => distanceToBuilding(point, 2), rescue: (page: Page) => page.getByTestId('back-to-road').click() },
+  { what: 'the compound wall', select: 20, steer: null, gap: distanceToBoundary, rescue: (page: Page) => page.keyboard.press('r') },
 ]) {
-  test(`${wall.what} stops the car`, async ({ page }) => {
+  test(`${wall.what} stops the car, and there is a way back to the road`, async ({ page }) => {
     test.setTimeout(150_000)
     const problems = collectProblems(page)
     await openCampus(page)
@@ -118,6 +115,7 @@ for (const wall of [
     await page.waitForTimeout(2000)
     const end = await fresh(page)
     path.push(end)
+    await expect(page.getByTestId('back-to-road')).toBeVisible({ timeout: 45_000 })
     await page.screenshot({ path: `${REPORT_DIR}/against-${wall.what.split(' ').pop()}.jpg`, quality: 80 })
     await page.keyboard.up('s')
     if (wall.steer) await page.keyboard.up(wall.steer)
@@ -131,6 +129,18 @@ for (const wall of [
       }
     }
     expect(Math.min(...bodyPoints(end, 4.1, 1.75, 0).map(wall.gap)), 'gap to the wall').toBeLessThan(0.3)
+
+    // The same car, on the road again and free to go.
+    await wall.rescue(page)
+    await expect(page.getByTestId('back-to-road')).toHaveCount(0)
+    const back = await fresh(page)
+    expect(back).toMatchObject({ vehicleId: start.vehicleId, stuck: false })
+    expect(Math.min(...bodyPoints(back, 4.1, 1.75, 0).map(wall.gap)), 'room to the wall').toBeGreaterThan(0.5)
+    expect(distance(back.position, end.position), 'the road nearest to where it was').toBeLessThan(40)
+    await page.keyboard.down('w')
+    await faster(page, 15)
+    await page.keyboard.up('w')
+    expect(offset(back, await fresh(page)).ahead).toBeGreaterThan(2)
     expect(problems).toEqual([])
   })
 }
@@ -269,7 +279,7 @@ test('leaving drive restores the view and drops held keys', async ({ page }) => 
   expect(problems).toEqual([])
 })
 
-test('on a phone the pedals drive, steer, hold the brake and reverse', async ({ browser }) => {
+test('on a phone the pedals drive, steer, brake and reverse', async ({ browser }) => {
   test.setTimeout(150_000)
   await withContext(browser, { ...PHONE, reducedMotion: 'reduce' }, async (page) => {
     const problems = collectProblems(page)
@@ -287,17 +297,25 @@ test('on a phone the pedals drive, steer, hold the brake and reverse', async ({ 
       const box = (await page.getByTestId(id).boundingBox())!
       return { id: finger, x: box.x + box.width / 2, y: box.y + box.height / 2 }
     }
-    const [go, right, brake, handbrake, horn] = await Promise.all(
-      ['accelerate', 'right', 'brake', 'handbrake', 'horn'].map((name, finger) => centre(`drive-${name}`, finger)),
+    const [go, right, brake, handbrake, horn, left] = await Promise.all(
+      ['accelerate', 'right', 'brake', 'handbrake', 'horn', 'left'].map((name, finger) => centre(`drive-${name}`, finger)),
     )
-    const touch = (type: 'touchStart' | 'touchEnd', touchPoints: typeof go[]) =>
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: typeof go[]) =>
       session.send('Input.dispatchTouchEvent', { type, touchPoints })
     const held = (name: string) => page.getByTestId(`drive-${name}`)
 
+    // A tap is seen to do something, and the tip says what does more.
     const start = await driven(page)
+    await expect(page.getByTestId('start-tip')).toHaveText('Hold Go to drive')
+    await expect(held('brake')).toHaveText('Reverse')
+    await held('accelerate').tap()
+    await expect.poll(async () => offset(start, await driven(page)).ahead, { timeout: 45_000 }).toBeGreaterThan(0.05)
+
     await touch('touchStart', [go])
     await expect(held('accelerate')).toHaveAttribute('data-held', 'true')
     await faster(page, 20)
+    await expect(held('brake')).toHaveText('Brake')
+    await expect(page.getByTestId('start-tip')).toHaveCount(0)
     expect(offset(start, await fresh(page)).ahead).toBeGreaterThan(1)
     await touch('touchEnd', [])
     await expect(held('accelerate')).not.toHaveAttribute('data-held', 'true')
@@ -308,11 +326,13 @@ test('on a phone the pedals drive, steer, hold the brake and reverse', async ({ 
     expect(coasting.speedKmh).toBeGreaterThan(0)
 
     await touch('touchStart', [brake])
-    await staysStopped(page)
-    await touch('touchEnd', [])
-    await page.waitForTimeout(400)
-    await touch('touchStart', [brake])
     await reversing(page, 4)
+    await expect(held('brake')).toHaveText('Reverse')
+    // One thumb is enough for both pedals: it slides across.
+    await touch('touchMove', [{ ...go, id: brake.id }])
+    await expect(held('accelerate')).toHaveAttribute('data-held', 'true')
+    await expect(held('brake')).not.toHaveAttribute('data-held', 'true')
+    await faster(page, 4)
     await touch('touchEnd', [])
     await touch('touchStart', [handbrake])
     await staysStopped(page)
@@ -337,9 +357,15 @@ test('on a phone the pedals drive, steer, hold the brake and reverse', async ({ 
     await expect(held('right')).toHaveAttribute('data-held', 'true')
     await expect.poll(async () => turned(straight.heading, (await driven(page)).heading), { timeout: 45_000, intervals: [100] }).toBeGreaterThan(0.15)
     await page.screenshot({ path: `${REPORT_DIR}/driving-phone.jpg`, quality: 80 })
-    // Naming one point in touchEnd lifts only that finger.
-    await touch('touchEnd', [right])
+    // The thumb on the arrows slides as well, and turns the wheel the other way.
+    const bent = await fresh(page)
+    await touch('touchMove', [go, { ...left, id: right.id }])
+    await expect(held('left')).toHaveAttribute('data-held', 'true')
     await expect(held('right')).not.toHaveAttribute('data-held', 'true')
+    await expect.poll(async () => turned(bent.heading, (await driven(page)).heading), { timeout: 45_000, intervals: [100] }).toBeLessThan(-0.1)
+    // Naming one point in touchEnd lifts only that finger.
+    await touch('touchEnd', [{ ...left, id: right.id }])
+    await expect(held('left')).not.toHaveAttribute('data-held', 'true')
     await expect(held('accelerate')).toHaveAttribute('data-held', 'true')
     await touch('touchEnd', [])
 
@@ -355,6 +381,28 @@ test('on a phone the pedals drive, steer, hold the brake and reverse', async ({ 
     await expect(page.locator('.app')).toHaveAttribute('data-mode', 'walk')
     await expect(page.getByTestId('drive-touch')).toHaveCount(0)
     await expect(page.getByTestId('joystick')).toBeVisible()
+    expect(problems).toEqual([])
+  })
+})
+
+test('the first touch brings the pedals, also on what calls itself a computer', async ({ browser }) => {
+  await withContext(browser, { viewport: DESKTOP, hasTouch: true, reducedMotion: 'reduce' }, async (page) => {
+    const problems = collectProblems(page)
+    // Tablets with a keyboard and laptops with a touch screen say that they have a mouse; the emulated one does not.
+    await page.addInitScript(() => {
+      const ask = window.matchMedia.bind(window)
+      window.matchMedia = (query) => ask(query === '(pointer: coarse)' ? '(max-width: 0px)' : query)
+    })
+    await openCampus(page)
+    await startDrive(page)
+    await expect(page.getByTestId('drive-touch')).toHaveCount(0)
+    await expect(page.getByTestId('drive-hints')).toBeVisible()
+    await page.touchscreen.tap(720, 300)
+    await expect(page.getByTestId('drive-accelerate')).toBeVisible()
+    await expect(page.getByTestId('drive-hints')).toHaveCount(0)
+    const start = await driven(page)
+    await page.getByTestId('drive-accelerate').tap()
+    await expect.poll(async () => offset(start, await driven(page)).ahead, { timeout: 45_000 }).toBeGreaterThan(0.05)
     expect(problems).toEqual([])
   })
 })
