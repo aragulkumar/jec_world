@@ -20,6 +20,7 @@
     "test": "pnpm data:check && pnpm data:validate && pnpm test:data && pnpm build && playwright test",
     "qa:audit": "node scripts/qa/audit.mjs",
     "qa:bench": "node scripts/qa/bench.mjs",
+    "qa:card": "node scripts/qa/card.mjs",
     "qa:compare": "node scripts/qa/compare.mjs",
     "qa:flame": "node scripts/qa/flame.mjs",
     "qa:gallery": "node scripts/qa/gallery.mjs",
