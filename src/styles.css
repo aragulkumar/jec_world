@@ -707,7 +707,11 @@ kbd {
   align-items: baseline;
   gap: 6px;
   color: #fff;
-  text-shadow: 0 2px 12px rgb(8 18 24 / 80%);
+  /* A fine edge as well, because most walls here are as white as the letters. */
+  text-shadow:
+    0 0 2px rgb(8 18 24 / 85%),
+    0 1px 4px rgb(8 18 24 / 65%),
+    0 2px 12px rgb(8 18 24 / 80%);
   font-variant-numeric: tabular-nums;
 }
 
