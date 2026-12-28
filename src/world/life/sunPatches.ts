@@ -49,16 +49,13 @@ const SHARE = /* glsl */ `
   float share = 1.0 - smoothstep(-soft, soft, off);
   #ifdef FINE_LIGHT
     // The map of moving things draws them where it reaches.
-    if (shadeSize[2].y > 0.0) {
-      vec3 life = (shadeAt[2] * vec4(vPlace, 1.0)).xyz;
-      share *= smoothstep(0.47, 0.49, max(abs(life.x - 0.5), abs(life.y - 0.5)));
-    }
+    share *= smoothstep(0.94, 0.98, shadeRim(2, shadeSpot(2, shadeTurn * vPlace)));
   #endif
   if (share < 0.004) discard;
   const vec3 up = vec3(0.0, 1.0, 0.0);
   vec3 kept = skyOn(up) * 0.92 + lampsAt(vPlace, up);
   kept /= kept + sunLight * max(sunWay.y, 0.0) * sunShade(vPlace, up);
-  share *= exp(-airLoss.g * distance(vPlace, cameraPosition));
+  share *= exp(-airLoss.g * length(vAway));
   outgoingLight = mix(vec3(1.0), kept, share);
 }`
 

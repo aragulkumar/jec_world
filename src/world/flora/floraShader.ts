@@ -108,7 +108,7 @@ const leafLight = (open: string, thin: string, direct: string) => /* glsl */ `
   reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular * open_ * 0.5, reflectedLight.indirectDiffuse * 0.35);
   reflectedLight.directDiffuse *= ${direct};
   reflectedLight.directSpecular = min(reflectedLight.directSpecular * 0.5, reflectedLight.directDiffuse * 0.4);
-  float behind = max(-dot(placeNormal, sunWay), 0.0);
+  float behind = max(-dot(normal, sunWay), 0.0);
   reflectedLight.directDiffuse += sunLight * sunOpen * RECIPROCAL_PI * diffuseColor.rgb * vec3(1.3, 1.15, 0.5) * (behind * 0.6 + 0.12) * ${thin} * ${direct};
 }`
 
@@ -163,8 +163,8 @@ bool leafy = vPart.x > 0.5 && vPart.x < 2.5;
 diffuseColor.a = (leafy ? leafCover(sprayed.a, vSpray, FINE) : 1.0) * fadeCover(min(1.0, vGrown * 2.0), FINE);
 if (leafy) {
   // A flat spray seen from its edge would only be a smear; it goes quickly, as half of it would be a ghost.
-  vec3 flat_ = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
-  diffuseColor.a *= smoothstep(0.1, 0.16, abs(dot(flat_, normalize(vViewPosition))));
+  vec3 flat_ = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
+  diffuseColor.a *= smoothstep(0.1, 0.16, abs(dot(flat_, normalize(vAway))));
 }
 if (diffuseColor.a <= 0.0) discard;
 if (vPart.x < 0.5) {
@@ -195,11 +195,11 @@ const NEAR_NORMAL = /* glsl */ `
 {
   // Leaves are lit as part of the clump they belong to, whichever side is seen.
   normal = normalize(vNormal);
-  vec3 up_ = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-  vec3 side_ = normalize(cross(up_, normal) + vec3(0.0001, 0.0, 0.0));
+  bodyNormal = normal;
+  vec3 side_ = normalize(vec3(normal.z + 0.0001, 0.0, -normal.x));
+  vec3 up_ = vec3(0.0, 1.0, 0.0);
   if (leafy) normal = normalize(normal + side_ * (told.r - 0.5) * 0.9 + up_ * (told.g - 0.5) * 0.7);
   else normal = normalize(normal - side_ * grain.slope.x * 0.55 - up_ * grain.slope.y * 0.25);
-  nonPerturbedNormal = normalize(vNormal);
 }`
 
 /** The colour's fourth value holds the shape and the blossom of a plant in one number. */
@@ -364,13 +364,12 @@ told.y = sqrt(max(0.0, 1.0 - dot(told, told)));
 {
   vec2 facing = vec2(cos(vHeart.w), sin(vHeart.w));
   vec3 out_ = normalize(vec3(facing.x * told.x + facing.y * told.z, told.y, -facing.y * told.x + facing.x * told.z));
-  normal = normalize((viewMatrix * vec4(out_, 0.0)).xyz);
-  nonPerturbedNormal = normal;
+  normal = bodyNormal = out_;
   // The picture is flat; shade falls on the round crown it stands for, and on the trunk below that.
   crownAt = leafy ? vHeart.xyz + out_ * vec3(vSize.x, vSize.y * 0.7, vSize.x) + vec3(0.0, vSize.y * 0.25, 0.0) : vPlace + sunWay * 0.5;
 }`,
     // The far side of a crown lies in the shade of the near one, which a flat picture cannot cast.
-    light: `if (leafy) ${leafLight('1.05', '0.62', '0.85 * smoothstep(-0.3, 0.45, dot(placeNormal, sunWay))')}`,
+    light: `if (leafy) ${leafLight('1.05', '0.62', '0.85 * smoothstep(-0.3, 0.45, dot(normal, sunWay))')}`,
   }
 }
 

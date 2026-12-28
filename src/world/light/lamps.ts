@@ -17,6 +17,7 @@ export const LAMP_GLSL = /* glsl */ `
 uniform sampler2D lampGrid;
 uniform sampler2D lampList;
 uniform float lampLevel;
+uniform int lampsMost;
 
 /** Light of the street lamps nearby on a surface that faces n. */
 vec3 lampsAt(vec3 at, vec3 n) {
@@ -24,7 +25,7 @@ vec3 lampsAt(vec3 at, vec3 n) {
   if (lampLevel <= 0.0 || min(cell.x, cell.y) < 0.0 || max(cell.x, cell.y) >= ${CELLS.toFixed(1)}) return vec3(0.0);
   vec4 near = texelFetch(lampGrid, ivec2(cell), 0) * 255.0 + 0.5;
   float sum = 0.0;
-  for (int k = 0; k < 4; k += 1) {
+  for (int k = 0; k < lampsMost; k += 1) {
     int which = int(near[k]);
     if (which == 0) break;
     vec3 way = texelFetch(lampList, ivec2(which - 1, 0), 0).xyz - at;

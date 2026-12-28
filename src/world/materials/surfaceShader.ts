@@ -175,7 +175,7 @@ export const SURFACE_METAL = /* glsl */ `
 metalnessFactor = wallTable.y;`
 
 export const SURFACE_NORMAL = /* glsl */ `
-normal = normalize((viewMatrix * vec4(normalize(wallOut - wallAcross * wallSlope.x - wallAlong * wallSlope.y), 0.0)).xyz);`
+normal = normalize(wallOut - wallAcross * wallSlope.x - wallAlong * wallSlope.y);`
 
 export const SURFACE_LIGHT = /* glsl */ `
 reflectedLight.directDiffuse *= wallSun;

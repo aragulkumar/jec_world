@@ -37,14 +37,18 @@ export const lightUniforms = {
   /** where that picture lies now, copies of it to a metre, and how deep the shade goes */
   cloudShadeAt: { value: new THREE.Vector4(0, 0, 0, 0) },
 
-  /** depth seen from the sun: around the viewer, over the whole campus, and of what moves */
-  shadeNear: { value: null as THREE.Texture | null },
-  shadeFar: { value: null as THREE.Texture | null },
-  shadeLife: { value: null as THREE.Texture | null },
-  /** from the world into each of the three */
-  shadeAt: { value: new Float32Array(3 * 16) },
-  /** texels across, metres per texel; the third is 0 while nothing moves */
-  shadeSize: { value: new Float32Array([1, 1, 1, 1, 1, 0]) },
+  /** depth seen from the sun, one map above the other: around the viewer, over the whole campus, and of what moves */
+  shadeMap: { value: null as THREE.Texture | null },
+  /** one texel as a share of the whole picture */
+  shadeTexel: { value: new THREE.Vector2(1, 1) },
+  /** from the world to the axes of the light, which all of them share */
+  shadeTurn: { value: new Float32Array(9) },
+  /**
+   * What each of them shows of that, in two rows: texels to a metre across and along, depth to a metre, half
+   * its texels; then where the world's middle lies, in texels from the middle of the map and in depth, and
+   * the row of the picture its own middle is in.
+   */
+  shadeMaps: { value: new Float32Array(3 * 8) },
 
   /** see surround.ts */
   rimMap: { value: null as THREE.Texture | null },
@@ -58,6 +62,8 @@ export const lightUniforms = {
   lampGrid: { value: null as THREE.Texture | null },
   lampList: { value: null as THREE.Texture | null },
   lampLevel: { value: 0 },
+  /** the four of a cell; as a number in the code the driver would write each of them out, in every program */
+  lampsMost: { value: 4 },
   /** share of rooms with their lamps on, and how bright those are */
   roomLamps: { value: new THREE.Vector2() },
 

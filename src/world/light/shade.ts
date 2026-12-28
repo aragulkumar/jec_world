@@ -2,6 +2,7 @@
  * Shadow maps of the sun or the moon: a sharp one around the viewer, a wide one over the whole campus,
  * and on high detail one for people and vehicles. What stands still is drawn once and kept until the
  * light, the viewer's place or the scenery changes; only the last one is drawn with every picture.
+ * They lie above each other in one picture, so that a material needs the code that reads them only once.
  */
 import * as THREE from 'three'
 import type { Quality } from '../../contracts'
@@ -60,13 +61,15 @@ export function depthOnly(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTarg
   gl.setRenderTarget(before)
 }
 
-/** The depth of a shadow map, read as the share of light that gets through. */
-export function shadeTarget(size: number) {
-  const depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedShortType)
-  depthTexture.compareFunction = THREE.LessEqualCompare
-  depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter
-  return new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, generateMipmaps: false, depthTexture })
+/** A depth that is read as the share of light that gets through. */
+export function shadeDepth(width: number, height = width) {
+  const depth = new THREE.DepthTexture(width, height, THREE.UnsignedShortType)
+  depth.compareFunction = THREE.LessEqualCompare
+  depth.minFilter = depth.magFilter = THREE.LinearFilter
+  return depth
 }
+export const shadeTarget = (depthTexture: THREE.DepthTexture) =>
+  new THREE.WebGLRenderTarget(depthTexture.width, depthTexture.height, { format: THREE.RedFormat, generateMipmaps: false, depthTexture })
 
 class ShadeMap {
   readonly light = new THREE.DirectionalLight()
@@ -75,23 +78,27 @@ class ShadeMap {
   /** Metres from its middle to its sides; 0 while it is out of use. */
   half = NaN
 
+  /** `from`: the texels of `depth` below this map */
   constructor(
     private readonly index: number,
     readonly size: number,
+    private readonly from: number,
     layer: number,
+    depth: THREE.DepthTexture,
   ) {
     const { shadow } = this.light
-    shadow.map = shadeTarget(size)
+    shadow.map = shadeTarget(depth)
+    // Drawing one map leaves the others alone. three counts in sizes of this one.
+    shadow.map.scissor.set(0, from, size, size)
+    shadow.map.scissorTest = true
     shadow.mapSize.set(size, size)
+    shadow.getFrameExtents().set(depth.width / size, depth.height / size)
+    shadow.getViewport(0).set(0, from / size, 1, 1)
     shadow.autoUpdate = false
     shadow.camera.layers.set(layer)
     this.light.castShadow = true
     this.light.name = ['shade-near', 'shade-campus', 'shade-moving'][index]
     this.rest()
-  }
-
-  get depth() {
-    return this.light.shadow.map?.depthTexture ?? null
   }
 
   /** Looks along the light at a square of ground and everything that can throw a shadow on it. */
@@ -121,20 +128,29 @@ class ShadeMap {
     light.shadow.updateMatrices(light)
     light.shadow.needsUpdate = true
     this.half = half
-    lightUniforms.shadeAt.value.set(light.shadow.matrix.elements, this.index * 16)
-    lightUniforms.shadeSize.value.set([this.size, across], this.index * 2)
+    this.tell(light.shadow.matrix.elements)
   }
 
-  /** Puts the map out of use: no place in the world falls on it. */
+  /** Tells the shaders how to get from the world into this map: turned like all of them, then sized and moved. */
+  private tell(m: ArrayLike<number>) {
+    const { size, from } = this
+    const long = [0, 1, 2].map((row) => Math.hypot(m[row], m[row + 4], m[row + 8]))
+    lightUniforms.shadeTurn.value.set([0, 4, 8].flatMap((column) => long.map((length, row) => m[column + row] / length)))
+    lightUniforms.shadeMaps.value.set(
+      [long[0] * size, long[1] * size, long[2], size / 2, (m[12] - 0.5) * size, (m[13] - 0.5) * size, m[14], from + size / 2],
+      this.index * 8,
+    )
+  }
+
+  /** Puts the map out of use: the whole world is a speck far beyond its rim. */
   rest() {
     if (this.half === 0) return
     this.half = 0
-    lightUniforms.shadeAt.value.set(this.view.makeScale(0, 0, 0).setPosition(9, 9, 0).elements, this.index * 16)
-    lightUniforms.shadeSize.value[this.index * 2 + 1] = 0
+    const { size, from } = this
+    lightUniforms.shadeMaps.value.set([1e-6, 1e-6, 1e-6, size / 2, size * 9, size * 9, 0, from + size / 2], this.index * 8)
   }
 
   dispose() {
-    this.light.shadow.map?.depthTexture?.dispose()
     this.light.shadow.map?.dispose()
     this.light.shadow.map = null
     this.light.dispose()
@@ -151,6 +167,7 @@ function restingLight() {
 }
 
 export class Shade {
+  private readonly depth: THREE.DepthTexture
   private readonly near: ShadeMap
   private readonly campus: ShadeMap
   private readonly moving: ShadeMap | null
@@ -165,15 +182,15 @@ export class Shade {
     private readonly scene: THREE.Scene,
     gl: THREE.WebGLRenderer,
   ) {
-    const size = quality === 'high' ? 2048 : 1024
-    this.near = new ShadeMap(0, size, LAYER.still)
-    this.campus = new ShadeMap(1, size, LAYER.still)
-    this.moving = quality === 'high' ? new ShadeMap(2, 1024, LAYER.moving) : null
+    const high = quality === 'high'
+    const size = high && gl.capabilities.maxTextureSize >= 5120 ? 2048 : 1024
+    this.depth = shadeDepth(size, high ? size * 2 + 1024 : size * 2)
+    this.near = new ShadeMap(0, size, 0, LAYER.still, this.depth)
+    this.campus = new ShadeMap(1, size, size, LAYER.still, this.depth)
+    this.moving = high ? new ShadeMap(2, 1024, size * 2, LAYER.moving, this.depth) : null
     this.lights = [this.near.light, this.campus.light, this.moving?.light ?? restingLight()]
-    lightUniforms.shadeNear.value = this.near.depth
-    lightUniforms.shadeFar.value = this.campus.depth
-    lightUniforms.shadeLife.value = this.moving?.depth ?? null
-    if (!this.moving) lightUniforms.shadeSize.value.set([1, 0], 4)
+    lightUniforms.shadeMap.value = this.depth
+    lightUniforms.shadeTexel.value.set(1 / this.depth.width, 1 / this.depth.height)
     this.renew(gl)
   }
 
@@ -235,9 +252,9 @@ export class Shade {
   }
 
   dispose() {
-    // When the detail level changes, the maps of the next one are in use by now.
-    const { shadeNear, shadeFar, shadeLife } = lightUniforms
-    if (shadeNear.value === this.near.depth) for (const map of [shadeNear, shadeFar, shadeLife]) map.value = null
     for (const map of [this.near, this.campus, this.moving]) map?.dispose()
+    this.depth.dispose()
+    // When the detail level changes, the maps of the next one are in use by now.
+    if (lightUniforms.shadeMap.value === this.depth) lightUniforms.shadeMap.value = null
   }
 }

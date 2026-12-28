@@ -198,8 +198,8 @@ const NORMAL = /* glsl */ `
 #ifdef FINE_LIGHT
 if (made == ${MADE.headlamp} || made == ${MADE.roundLamp}) {
   vec2 at = lampSpot(made);
-  vec3 px = dFdx(-vViewPosition);
-  vec3 py = dFdy(-vViewPosition);
+  vec3 px = dFdx(vPlace);
+  vec3 py = dFdy(vPlace);
   vec2 sx = dFdx(vSpot);
   vec2 sy = dFdy(vSpot);
   float turn = sx.x * sy.y - sy.x * sx.y < 0.0 ? -1.0 : 1.0;
@@ -259,7 +259,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02), bar);`,
   metal: 'metalnessFactor = 0.0;',
   output: /* glsl */ `
 {
-  float grazing = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 5.0);
+  float grazing = pow(1.0 - saturate(dot(normal, toEye)), 5.0);
   float dirt = 0.05 + 0.1 * macroAt(vLocal.zy * 0.6).x;
   float held = mix(max(vOpen, grazing), 1.0, bar);
   outgoingLight += (1.0 - bar) * dirt * 0.35 * (reflectedLight.indirectDiffuse + reflectedLight.directDiffuse) / max(vTint.rgb, vec3(0.01));

@@ -10,6 +10,7 @@ import type { CampusData, Structure } from '../../data/campus'
 import { plantsOf } from '../flora/plants'
 import { groundPicture, heightPicture, PLAN_TOP_M } from './groundPlan'
 import { LAMP_GLSL } from './lamps'
+import { SHADE_ONCE } from './lightShader'
 import { drawnTexture } from '../textures'
 import { painterOf, Sheet } from './sheet'
 import { lightUniforms, RIM_LAYERS, SURROUND_M } from './state'
@@ -69,12 +70,10 @@ in vec2 spot;
 out vec4 floor_;
 uniform sampler2D ground;
 uniform sampler2D heights;
-uniform sampler2DShadow shadeFar;
-uniform mat4 shadeAt[3];
-uniform vec2 shadeSize[3];
 uniform vec3 sunWay;
 uniform vec3 sunLight;
 uniform vec3 groundLight;
+${SHADE_ONCE}
 ${LAMP_GLSL}
 void main() {
   vec3 color = texture(ground, spot).rgb;
@@ -82,10 +81,10 @@ void main() {
   vec3 at = vec3((spot.x - 0.5) * ${(SURROUND_M * 2).toFixed(1)}, 0.4, (spot.y - 0.5) * ${(SURROUND_M * 2).toFixed(1)});
   vec4 plan = texture(heights, spot);
   // Under a building there is no ground to see; its place is taken by lit ground, not by a dark hole.
-  vec3 far = (shadeAt[1] * vec4(at, 1.0)).xyz;
+  vec3 far = shadeSpot(1, shadeTurn * at);
   float open = 0.0;
-  for (int k = 0; k < 4; k += 1) open += texture(shadeFar, vec3(far.xy + (vec2(k % 2, k / 2) - 0.5) * 2.0 / shadeSize[1].x, min(far.z, 0.9999))) * 0.25;
-  open = max(max(abs(far.x - 0.5), abs(far.y - 0.5)) < 0.495 ? open : 1.0, step(0.02, plan.r) * 0.45);
+  for (int k = 0; k < 4; k += 1) open += textureLod(shadeMap, shadePoint(1, vec3(far.xy + (vec2(k % 2, k / 2) - 0.5) * 2.0, min(far.z, 0.9999))), 0.0) * 0.25;
+  open = max(shadeRim(1, far) < 0.99 ? open : 1.0, step(0.02, plan.r) * 0.45);
   vec3 sun = sunLight * max(sunWay.y, 0.0);
   vec3 light = max(groundLight - sun, vec3(0.0)) * (1.0 - 0.6 * plan.b) + sun * open + lampsAt(at, vec3(0.0, 1.0, 0.0));
   floor_ = vec4(color * light / max(groundLight, vec3(0.0001)) * 0.5, plan.b);
@@ -125,11 +124,11 @@ export class Surround {
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
     })
-    const { shadeFar, shadeAt, shadeSize, sunWay, sunLight, groundLight, lampGrid, lampList, lampLevel } = lightUniforms
+    const { shadeMap, shadeTexel, shadeTurn, shadeMaps, sunWay, sunLight, groundLight, lampGrid, lampList, lampLevel, lampsMost } = lightUniforms
     this.floorPainter = painterOf(FLOOR, {
       heights: { value: this.heights },
       ground: { value: this.ground },
-      ...{ shadeFar, shadeAt, shadeSize, sunWay, sunLight, groundLight, lampGrid, lampList, lampLevel },
+      ...{ shadeMap, shadeTexel, shadeTurn, shadeMaps, sunWay, sunLight, groundLight, lampGrid, lampList, lampLevel, lampsMost },
     })
   }
 

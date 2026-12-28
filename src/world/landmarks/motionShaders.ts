@@ -15,7 +15,7 @@ transformed += uAcross * (wave * motion.z * motion.x);
 transformed.y += sin(motion.x * 5.0 - uTime * 3.3 + motion.y) * motion.z * 0.45 * motion.x;`,
   color: 'diffuseColor.rgb *= vTint;',
   // Every facet of a waving flag is flat.
-  normal: 'normal = nonPerturbedNormal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));',
+  normal: 'normal = bodyNormal = normalize(cross(dFdx(vPlace), dFdy(vPlace)));',
 }
 
 /** Half the width of the upright face a jet is drawn on, and its height, in metres. */

@@ -105,8 +105,8 @@ if (slot <= ${SLOT.trousers}) {
   vec2 at = vec2(abs(vCloth.x), vCloth.y);
   crest = macroAt(vec2(dot(at, way) / 1.9, dot(at, vec2(-way.y, way.x)) / 0.55) + vWear.z * 7.0).y;
   // Tilts the surface by how fast the folds rise from one pixel to the next.
-  vec3 px = dFdx(-vViewPosition);
-  vec3 py = dFdy(-vViewPosition);
+  vec3 px = dFdx(vPlace);
+  vec3 py = dFdy(vPlace);
   vec3 a = cross(py, normal);
   vec3 b = cross(normal, px);
   float area = dot(px, a);
@@ -120,12 +120,12 @@ const LIGHT = /* glsl */ `
   reflectedLight.indirectDiffuse *= open_;
   reflectedLight.indirectSpecular *= open_ * open_;
   reflectedLight.directDiffuse *= mix(0.7, 1.0, open_);
-  float facing = dot(placeNormal, sunWay);
+  float facing = dot(normal, sunWay);
   if (slot == ${SLOT.skin} || slot == ${SLOT.face}) {
     float under = smoothstep(-0.35, 0.25, facing) - clamp(facing, 0.0, 1.0);
     reflectedLight.directDiffuse += sunLight * sunOpen * RECIPROCAL_PI * diffuseColor.rgb * vec3(0.3, 0.12, 0.08) * max(under, 0.0);
   } else if (slot <= ${SLOT.trousers}) {
-    float rim = pow(1.0 - saturate(dot(normal, geometryViewDir)), 4.0);
+    float rim = pow(1.0 - saturate(dot(normal, toEye)), 4.0);
     reflectedLight.indirectDiffuse *= 1.0 + 0.5 * rim;
   }
   if (slot == ${SLOT.screen}) totalEmissiveRadiance += vec3(0.32, 0.4, 0.5);

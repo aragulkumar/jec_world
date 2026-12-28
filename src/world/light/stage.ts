@@ -5,6 +5,7 @@
  * is soft light travels in the picture's alpha.
  */
 import * as THREE from 'three'
+import { SHADE_ONCE } from './lightShader'
 import { painterOf, Sheet } from './sheet'
 import { lightUniforms } from './state'
 
@@ -43,9 +44,7 @@ uniform float shafts;
 uniform int looks;
 uniform mat4 toWorld;
 uniform vec3 sunWay;
-uniform sampler2DShadow shadeNear;
-uniform sampler2DShadow shadeFar;
-uniform mat4 shadeAt[3];
+${SHADE_ONCE}
 ${FAR_CODE}
 
 float farAt(ivec2 p) {
@@ -66,15 +65,16 @@ float dustAt(ivec2 here, float d, float start) {
   float toward = dot(way, sunWay);
   if (toward < 0.05) return 0.0;
   float sum = 0.0;
+  vec3 from = shadeTurn * toWorld[3].xyz;
+  vec3 turned = shadeTurn * way * reach;
   for (int k = 0; k < looks; k += 1) {
     // Short steps close by, where shafts are seen best.
     float along = (float(k) + start) / float(looks);
-    vec3 at = toWorld[3].xyz + way * reach * along * along;
-    vec3 near = (shadeAt[0] * vec4(at, 1.0)).xyz;
-    vec3 wide = (shadeAt[1] * vec4(at, 1.0)).xyz;
-    bool close = max(abs(near.x - 0.5), abs(near.y - 0.5)) < 0.495;
-    float open = close ? textureLod(shadeNear, near, 0.0) : textureLod(shadeFar, vec3(wide.xy, min(wide.z, 0.9999)), 0.0);
-    sum += open * along * exp(-max(at.y, 0.0) / ${DUST.highM.toFixed(1)});
+    vec3 at = from + turned * along * along;
+    vec3 near = shadeSpot(0, at);
+    vec3 wide = shadeSpot(1, at);
+    vec3 point = shadeRim(0, near) < 0.99 ? shadePoint(0, near) : shadePoint(1, vec3(wide.xy, min(wide.z, 0.9999)));
+    sum += textureLod(shadeMap, point, 0.0) * along * exp(-max(toWorld[3].y + way.y * reach * along * along, 0.0) / ${DUST.highM.toFixed(1)});
   }
   return 2.0 * sum / float(looks) * reach / ${DUST.reachM.toFixed(1)} * ${phase('toward')} / ${PHASE_TOP.toFixed(4)};
 }
@@ -203,9 +203,10 @@ export class Stage {
     looks: { value: 12 },
     toWorld: { value: new THREE.Matrix4() },
     sunWay: lightUniforms.sunWay,
-    shadeNear: lightUniforms.shadeNear,
-    shadeFar: lightUniforms.shadeFar,
-    shadeAt: lightUniforms.shadeAt,
+    shadeMap: lightUniforms.shadeMap,
+    shadeTexel: lightUniforms.shadeTexel,
+    shadeTurn: lightUniforms.shadeTurn,
+    shadeMaps: lightUniforms.shadeMaps,
   })
   private readonly compose = painterOf(COMPOSE, {
     ...this.shared,

@@ -6,17 +6,25 @@
 import { GRAVITY, GUSTS, trains } from './waves'
 
 const gl = (value: number) => value.toFixed(4)
-const list = (count: number) => trains(count).map(({ k, pace, steep }) => `vec4(${[...k, pace, steep].map(gl).join(', ')})`)
+/** Trains of waves on high and on low detail. */
+const [FINE, PLAIN] = [10, 7]
 
-const table = (count: number) => `const int TRAINS = ${count};\nconst vec4 trains[TRAINS] = vec4[TRAINS](${list(count).join(', ')});`
+/** As numbers in the code the driver would write out every train, and take a third of a second longer to compile the ground. */
+export const rippleUniforms = {
+  trains: { value: Float32Array.from([...trains(FINE), ...trains(PLAIN)].flatMap(({ k, pace, steep }) => [...k, pace, steep].map((value) => Number(gl(value))))) },
+  trainsOf: { value: Int32Array.of(0, FINE, FINE, FINE + PLAIN) },
+}
 
 /** Needs uTime from the motion clock. */
 export const RIPPLE_GLSL = /* glsl */ `
 /** radians to a metre along x and z, radians to a second, and the greatest slope */
+uniform vec4 trains[${FINE + PLAIN}];
+/** the first of them and the one after the last, on high and on low detail */
+uniform ivec4 trainsOf;
 #ifdef FINE_LIGHT
-  ${table(10)}
+  #define TRAINS trainsOf.xy
 #else
-  ${table(7)}
+  #define TRAINS trainsOf.zw
 #endif
 
 /**
@@ -29,8 +37,8 @@ vec3 ripples(vec2 at, float pixel, float still, vec3 eye) {
   // Crests wind about and come in groups, or they would run on as straight as a ruler.
   vec2 wound = at + 0.38 * sin(at.yx * vec2(0.53, 0.61) + vec2(0.0, 1.7)) + 0.1 * sin(at.yx * vec2(1.97, 1.73) + vec2(4.1, 2.3));
   vec3 found = vec3(0.0, 0.0, 0.0002);
-  for (int i = 0; i < TRAINS; i++) {
-    vec4 train = trains[i];
+  for (int i = 0; i < TRAINS.y - TRAINS.x; i++) {
+    vec4 train = trains[TRAINS.x + i];
     float k = train.z * train.z / ${gl(GRAVITY)};
     float run = dot(train.xy, wound) - train.z * uTime;
     float group = 1.0 + 0.8 * sin(0.27 * (train.x * wound.y - train.y * wound.x) + 0.09 * run + 0.045 * train.z * uTime + float(i) * 1.7);

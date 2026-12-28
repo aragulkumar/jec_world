@@ -14,7 +14,7 @@ export const shared = {
   ...lightUniforms,
   /** see surfaceMaps.ts */
   surfaceMaps: { value: null as THREE.Texture | null },
-  /** 1 samples surfaces twice to hide the repeat, 0 once, for phones */
+  /** 1 for the maps of high detail, 0 for those of low detail, which are half as wide */
   surfaceFine: { value: 1 },
 }
 
@@ -43,7 +43,7 @@ export interface MaterialPatch {
   rough?: string
   /** may change `metalnessFactor` */
   metal?: string
-  /** may change `normal`, in view space */
+  /** may change `normal`, a direction in the world */
   normal?: string
   /** after all light has been summed in `reflectedLight` */
   light?: string
@@ -76,18 +76,16 @@ vec4 macroOnce(vec2 p, float share) { return textureLod(surfaceMaps, vec3(p, 0.0
 
 struct Detail { vec2 slope; float tone; float rough; };
 
-/** Fine structure at p metres. A second, larger and turned copy hides that the picture repeats. */
+/** Fine structure at p metres. On high detail a second, larger and turned copy hides that the picture repeats. */
 Detail detailAt(vec2 p, float layer, float tileM) {
   vec4 near = texture(surfaceMaps, vec3(p / tileM, layer));
-  Detail found = Detail(near.xy * 2.0 - 1.0, near.z * 2.0, near.w * 2.0);
-  if (surfaceFine > 0.5) {
+  #ifdef FINE_LIGHT
     vec4 wide = texture(surfaceMaps, vec3(vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y) / (tileM * 3.7) + 0.37, layer));
     vec2 tilt = wide.xy * 2.0 - 1.0;
-    found.slope = found.slope * 0.75 + vec2(0.8 * tilt.x + 0.6 * tilt.y, -0.6 * tilt.x + 0.8 * tilt.y) * 0.5;
-    found.tone += (wide.z * 2.0 - 1.0) * 0.8;
-    found.rough += (wide.w * 2.0 - 1.0) * 0.6;
-  }
-  return found;
+    return Detail(near.xy * 1.5 - 0.75 + vec2(0.4 * tilt.x + 0.3 * tilt.y, -0.3 * tilt.x + 0.4 * tilt.y), near.z * 2.0 + wide.z * 1.6 - 0.8, near.w * 2.0 + wide.w * 1.2 - 0.6);
+  #else
+    return Detail(near.xy * 2.0 - 1.0, near.z * 2.0, near.w * 2.0);
+  #endif
 }
 
 /** Way in which a value that changes evenly over a flat face grows, along the face's own axes. */
@@ -100,6 +98,9 @@ vec2 growth(vec2 px, vec2 py, float dx, float dy) {
 const place = (source: string, include: string, code: string | undefined, before = false) =>
   code ? source.replace(`#include <${include}>`, before ? `${code}\n#include <${include}>` : `#include <${include}>\n${code}`) : source
 const swap = (source: string, include: string, code = '') => source.replace(`#include <${include}>`, code)
+
+/** The place, and the way there from the viewer. */
+const PLACE_PARS = 'varying vec3 vPlace;\n#define vAway (vPlace - cameraPosition)'
 
 /** Where the point stands in the world, for shade, haze and everything laid out in metres. */
 const PLACE_MAIN = /* glsl */ `
@@ -114,9 +115,49 @@ const PLACE_MAIN = /* glsl */ `
   vPlace = (modelMatrix * placed).xyz;
 }`
 
-type Lit = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
-const isLit = (material: THREE.Material): material is Lit =>
-  (material as THREE.MeshStandardMaterial).isMeshStandardMaterial || (material as THREE.MeshLambertMaterial).isMeshLambertMaterial
+/**
+ * The pixels of what is lit: three's standard material as far as this site uses it, with every direction in the
+ * world and nothing worked out twice. A value that waits for its turn takes up registers, and so does one that is
+ * handed on from the corners; a card that runs out of them shades half as many pixels at a time.
+ */
+const litPixels = (sun: MaterialPatch['sun'], pars: string, code: Record<'color' | 'alpha' | 'rough' | 'metal' | 'normal' | 'light' | 'output' | 'finish', string>) => /* glsl */ `
+uniform vec3 diffuse;
+uniform vec3 emissive;
+uniform float roughness;
+uniform float metalness;
+uniform float opacity;
+uniform sampler2D dfgLUT;
+#include <common>
+#include <color_pars_fragment>
+${sun ? '#define SUN_KNOWN' : 'varying vec3 vNormal;'}
+${pars}
+void main() {
+  vec4 diffuseColor = vec4(diffuse, opacity);
+  vec3 totalEmissiveRadiance = emissive;
+  #include <color_fragment>
+  ${sun ? sunFirst(sun) : ''}
+  ${code.color}
+  ${code.alpha}
+  float roughnessFactor = roughness;
+  ${code.rough}
+  float metalnessFactor = metalness;
+  ${code.metal}
+  vec3 normal = normalize(${sun?.facing ?? 'vNormal'});
+  #ifdef DOUBLE_SIDED
+    if (!gl_FrontFacing) normal = -normal;
+  #endif
+  /** the way the body faces, before anything finer bends it */
+  vec3 bodyNormal = normal;
+  ${code.normal}
+  ${LIGHT_MAIN}
+  ${code.light}
+  vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance;
+  ${code.output}
+  #include <opaque_fragment>
+  ${code.finish}
+  #include <colorspace_fragment>
+  #include <premultiplied_alpha_fragment>
+}`
 
 /** Settings of the detail level, compiled into every material: 1 when shade, water and glass are drawn finely. */
 export const detailDefines = { fine: true }
@@ -155,7 +196,7 @@ export function atDetail<T>(fine: boolean, work: () => T): T {
 export function patchMaterial<T extends THREE.Material>(material: T, ...patches: MaterialPatch[]): T {
   const all = (part: Exclude<keyof MaterialPatch, 'key' | 'uniforms' | 'share' | 'sun'>) =>
     patches.map((patch) => patch[part]).filter(Boolean).join('\n')
-  const lit = isLit(material)
+  const lit = 'isMeshStandardMaterial' in material
   const sun = lit ? patches.find((patch) => patch.sun)?.sun : undefined
   const glow = material.blending === THREE.AdditiveBlending
   const finish = patches.some((patch) => patch.share) ? '' : lit ? LIGHT_OUT : glow ? GLOW_OUT : HAZE_OUT
@@ -167,23 +208,20 @@ export function patchMaterial<T extends THREE.Material>(material: T, ...patches:
     vertexShader = place(vertexShader, 'beginnormal_vertex', all('vertexNormal'))
     vertexShader = place(vertexShader, 'begin_vertex', all('vertexShape'))
     vertexShader = place(vertexShader, 'project_vertex', `${PLACE_MAIN}\n${all('vertexMain')}`)
+    if (lit) vertexShader = place(vertexShader, 'normal_vertex', 'vNormal = transformNormalByInverseViewMatrix(vNormal, viewMatrix);')
     for (const unused of ['shadowmap_pars_vertex', 'shadowmap_vertex']) vertexShader = swap(vertexShader, unused)
 
-    fragmentShader = place(fragmentShader, 'common', `${detailDefines.fine ? '#define FINE_LIGHT\n' : ''}${sun ? '#define SUN_KNOWN\n' : ''}${SHARED_GLSL}\nvarying vec3 vPlace;${SKY_PARS}${lit ? '' : `\n${all('fragmentPars')}`}`)
+    const pars = `${detailDefines.fine ? '#define FINE_LIGHT\n' : ''}${SHARED_GLSL}\n${PLACE_PARS}${SKY_PARS}${lit ? LIGHT_PARS : ''}\n${all('fragmentPars')}`
     if (lit) {
-      fragmentShader = place(fragmentShader, 'lights_pars_begin', LIGHT_PARS)
-      fragmentShader = swap(fragmentShader, 'shadowmap_pars_fragment', all('fragmentPars'))
-      fragmentShader = swap(fragmentShader, 'lights_fragment_begin', LIGHT_MAIN)
-      fragmentShader = swap(fragmentShader, 'lights_fragment_maps')
+      const code = { color: all('color'), alpha: all('alpha'), rough: all('rough'), metal: all('metal'), normal: all('normal'), light: all('light'), output: all('output'), finish }
+      fragmentShader = litPixels(sun, pars, code)
+    } else {
+      fragmentShader = place(fragmentShader, 'common', pars)
+      fragmentShader = place(fragmentShader, 'color_fragment', all('color'))
+      fragmentShader = place(fragmentShader, 'alphatest_fragment', all('alpha'))
+      fragmentShader = place(fragmentShader, 'opaque_fragment', all('output'), true)
+      fragmentShader = swap(fragmentShader, 'tonemapping_fragment', finish)
     }
-    fragmentShader = place(fragmentShader, 'color_fragment', `${sun ? sunFirst(sun) : ''}\n${all('color')}`)
-    fragmentShader = place(fragmentShader, 'alphatest_fragment', all('alpha'))
-    fragmentShader = place(fragmentShader, 'roughnessmap_fragment', all('rough'))
-    fragmentShader = place(fragmentShader, 'metalnessmap_fragment', all('metal'))
-    fragmentShader = place(fragmentShader, 'normal_fragment_maps', all('normal'))
-    fragmentShader = place(fragmentShader, 'aomap_fragment', all('light'))
-    fragmentShader = place(fragmentShader, 'opaque_fragment', all('output'), true)
-    fragmentShader = swap(fragmentShader, 'tonemapping_fragment', finish)
     shader.vertexShader = vertexShader
     shader.fragmentShader = fragmentShader
   }

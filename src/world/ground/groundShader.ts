@@ -20,13 +20,14 @@ import { surfaceUniforms } from '../materials/surfaceShader'
 import { COUNTRY_GLSL } from './country'
 import { GROUND_MAP_GLSL, groundMapUniforms } from './groundMap'
 import { LAMP_EVERY_M } from './highway'
-import { RIPPLE_GLSL } from './ripples'
+import { RIPPLE_GLSL, rippleUniforms } from './ripples'
 import { SHORE_M } from './shore'
 
 /** Height of grass that the picture from above can tell at most. */
 export const GRASS_TOP_M = 0.5
 
 export const groundUniforms = {
+  ...rippleUniforms,
   ...surfaceUniforms,
   ...groundMapUniforms,
   /** 1 while the picture from above is taken */
@@ -37,7 +38,8 @@ export const groundUniforms = {
 const MELT_M = 7000
 export const HORIZON_M = 13000
 
-const is = (...names: KindName[]) => `(${names.map((name) => `groundKind == ${kindIndex(name)}`).join(' || ')})`
+/** One test, however many names: the answers wait in registers, of which this shader needs every one. */
+const is = (...names: KindName[]) => `((groundBit & ${names.reduce((bits, name) => bits | (1 << kindIndex(name)), 0)}) != 0)`
 const vec3 = (color: string) => {
   const { r, g, b } = new THREE.Color(color)
   return `vec3(${[r, g, b].map((value) => value.toFixed(4)).join(', ')})`
@@ -85,6 +87,7 @@ const COLOR = /* glsl */ `
 float groundCode = vColor.a * ${KIND_STEPS}.0;
 diffuseColor.a = 1.0;
 int groundKind = int(groundCode);
+int groundBit = 1 << groundKind;
 float groundWear = clamp((groundCode - float(groundKind) - 0.01) / 0.98, 0.0, 1.0);
 vec4 groundFine = surfaceKinds[groundKind * 2];
 vec4 groundTable = surfaceKinds[groundKind * 2 + 1];
@@ -95,7 +98,8 @@ float groundGrass = 0.0;
 float groundTall = 0.0;
 /** light of the lamps along the main road outside */
 float groundLamp = 0.0;
-vec3 groundUp = vUp;
+/** 1 where the surface lies as it is seen, less where a side too thin to see takes after the top */
+float groundSide = 1.0;
 {
   vec3 told = diffuseColor.rgb;
   bool natural = ${is('open', 'land', 'lawn', 'water', 'marsh', 'shore')};
@@ -108,6 +112,9 @@ vec3 groundUp = vUp;
   /** metres of ground in one pixel, the long way */
   float pixel = max(length(px), length(py));
   vec2 laidPixel = max(abs(laidX) + abs(laidY), vec2(0.0004));
+  /** which way the pattern of slabs runs, along and across */
+  vec4 runs = vec4(0.0);
+  if (pixel < 0.02) runs = vec4(growth(px, py, laidX.x, laidY.x), growth(px, py, laidX.y, laidY.y));
   /** 1 beside the viewer, 0 where single blotches and grains can no longer be told apart */
   float near = 1.0 - smoothstep(0.12, 0.55, pixel);
   /** the same for the grain of the surface maps, whose repeat would show from above */
@@ -234,7 +241,7 @@ vec3 groundUp = vUp;
       float past = pastMap(groundAt);
       float made = smoothstep(-90.0, 30.0, past);
       if (made > 0.0) {
-        vec3 eye = normalize(cameraPosition - vPlace);
+        vec3 eye = normalize(-vAway);
         /** metres of ground that something a metre tall hides from the viewer */
         float hidden = min(sqrt(1.0 - eye.y * eye.y) / max(eye.y, 0.02), 30.0);
         /** by how much shade falls away from the sun, for a metre of height */
@@ -320,7 +327,7 @@ vec3 groundUp = vUp;
       openColor = mix(openColor * mix(1.0, 0.55, min(1.0, wet * 3.0)), marshy ? vec3(0.04, 0.042, 0.029) : WATER, smoothstep(0.3, 1.0, wet));
       groundGrass *= 1.0 - wet;
       groundTall *= 1.0 - wet;
-      vec3 ripple = ripples(groundAt, pixel, ${is('water')} ? 0.0 : 1.0, normalize(cameraPosition - vPlace));
+      vec3 ripple = ripples(groundAt, pixel, ${is('water')} ? 0.0 : 1.0, normalize(-vAway));
       openRough = mix(1.0, sqrt(sqrt(2.0 * ripple.z)), smoothstep(0.4, 0.9, wet));
       openSlope = mix(openSlope, ripple.xy, smoothstep(0.3, 0.8, wet));
     }
@@ -348,7 +355,7 @@ vec3 groundUp = vUp;
       // Rain and soil darken the sides of slabs. One too thin to see takes after the top, or it would show as a row of dots.
       float seen = 1.0 - smoothstep(0.4, 1.3, pixel / max(vLaid.w, 0.01));
       diffuseColor.rgb *= mix(1.0, 0.62 * (0.75 + 0.5 * small.x) * (0.8 + 0.4 * middle.x), seen);
-      groundUp = mix(vec3(0.0, 1.0, 0.0), vUp, seen);
+      groundSide = seen;
       edge = -1.0;
     } else if (${is('concrete', 'paving', 'drain')}) {
       bool paved = ${is('paving')};
@@ -398,7 +405,7 @@ vec3 groundUp = vUp;
         if (pixel < 0.02) {
           // The rims are rounded. The place in the pattern changes evenly across a joint, which the distance to it does not.
           vec2 rim = smoothstep(0.03, 0.006, off) * step(wide * 0.5, off) * sign(cell + 0.5 - grid) * smoothstep(0.012, 0.004, laidPixel) * 0.5;
-          groundSlope += growth(px, py, laidX.x, laidY.x) * rim.x + growth(px, py, laidX.y, laidY.y) * rim.y;
+          groundSlope += runs.xy * rim.x + runs.zw * rim.y;
         }
         if (paved) {
           // Rain leaves its dirt along the joints: one stretch is dark and broad with it, the next is clean.
@@ -521,22 +528,21 @@ if (fromAbove > 0.5) {
 }`
 
 const NORMAL = /* glsl */ `
-normal = normalize(normalize((viewMatrix * vec4(groundUp, 0.0)).xyz) - (viewMatrix * vec4(groundSlope.x, 0.0, groundSlope.y, 0.0)).xyz);`
+normal = normalize(normalize(mix(vec3(0.0, 1.0, 0.0), bodyNormal, groundSide)) - vec3(groundSlope.x, 0.0, groundSlope.y));`
 
 const LIGHT = /* glsl */ `
 reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.64, 0.3) * (groundLamp * lampLevel * 0.55);
 if (groundGrass > 0.0) {
-  vec3 eye = normalize(cameraPosition - vPlace);
-  float toward = dot(normalize(eye.xz + 0.0001), normalize(sunWay.xz + 0.0001)) * (1.0 - abs(eye.y));
+  float toward = dot(normalize(toEye.xz + 0.0001), normalize(sunWay.xz + 0.0001)) * (1.0 - abs(toEye.y));
   // With the sun behind the viewer no shade shows between the blades. Against the light it does, and their tips glow.
   reflectedLight.directDiffuse *= 1.0 + 0.3 * groundGrass * toward;
-  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * diffuseColor.rgb * vec3(1.3, 1.2, 0.4) * (groundGrass * max(-toward, 0.0) * 0.3);
+  reflectedLight.directDiffuse += sunLight * sunOpen * RECIPROCAL_PI * diffuseColor.rgb * vec3(1.3, 1.2, 0.4) * (groundGrass * max(-toward, 0.0) * 0.3);
   reflectedLight.directSpecular *= 1.0 - 0.85 * groundGrass;
   reflectedLight.indirectSpecular *= 1.0 - 0.7 * groundGrass;
 }`
 
 const OUTPUT = /* glsl */ `
-if (length(vPlace.xz) > ${MELT_M.toFixed(1)}) outgoingLight = mix(outgoingLight, skyAt(vec3(vPlace.x - cameraPosition.x, 0.0, vPlace.z - cameraPosition.z), 1.5), smoothstep(${MELT_M.toFixed(1)}, ${(HORIZON_M * 0.93).toFixed(1)}, length(vPlace.xz)));`
+if (length(vPlace.xz) > ${MELT_M.toFixed(1)}) outgoingLight = mix(outgoingLight, skyAt(vec3(vAway.x, 0.0, vAway.z), 1.5), smoothstep(${MELT_M.toFixed(1)}, ${(HORIZON_M * 0.93).toFixed(1)}, length(vPlace.xz)));`
 
 /** For geometry of a Mesher that has slabs `laid`. */
 export function groundMaterial() {

@@ -101,7 +101,7 @@ vec3 facadeMirror(vec3 dir) {
 
 /** What is seen through an opening at \`local\` (from its centre and the floor) along the view line. The heavy parts are called in one place each. */
 vec3 facadeBehind(vec2 local, float side, vec2 cell, vec3 paint, float sunShare, vec2 foot, vec3 outward, vec3 across, vec3 fromSky, vec3 fromGround, FacadeOpening o) {
-  vec3 ray = normalize(vPlace - cameraPosition);
+  vec3 ray = normalize(vAway);
   vec2 slope = vec2(dot(ray, across), ray.y) / max(-dot(ray, outward), 0.05);
   vec3 sun = vec3(dot(sunWay, across), sunWay.y, dot(sunWay, outward));
 

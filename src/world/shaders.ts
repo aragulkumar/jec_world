@@ -14,7 +14,7 @@ import { groundMaterial } from './ground/groundShader'
 import { PLAN, planBrushes } from './ground/groundMap'
 import { clothShade } from './landmarks/motionShaders'
 import { sunPatchMaterial } from './life/sunPatches'
-import { depthOnly, SHADE_LIGHTS, shadeTarget } from './light/shade'
+import { depthOnly, shadeDepth, SHADE_LIGHTS, shadeTarget } from './light/shade'
 import { painterOf } from './light/sheet'
 import { COMPOSE, CORNERS, samplesAt } from './light/stage'
 import { FLOOR, RIM } from './light/surround'
@@ -265,7 +265,7 @@ export class Shaders {
     const picture = new THREE.WebGLRenderTarget(4, 4, { samples: samplesAt(this.gl.getPixelRatio()), colorSpace: THREE.SRGBColorSpace })
     picture.texture.internalFormat = 'RGBA8'
     this.draw(quality, Object.assign(picture, { isXRRenderTarget: true }), () => this.gl.render(stage(seen), camera))
-    const shade = shadeTarget(4)
+    const shade = shadeTarget(shadeDepth(4))
     depthOnly(this.gl, shade)
     this.draw(quality, shade, () => this.gl.render(stage(shadows), camera))
   }
