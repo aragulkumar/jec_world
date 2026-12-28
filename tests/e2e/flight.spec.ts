@@ -107,8 +107,8 @@ test('the tour names places, ends by itself at the overview and brings the inter
   await expect
     .poll(
       async () => {
-        const caption = page.locator('[data-testid="tour-caption"][data-on="true"]')
-        if (await caption.count()) captions.add((await caption.textContent()) ?? '')
+        // All at once: asking for its text would wait for ever if it has just gone.
+        for (const caption of await page.locator('[data-testid="tour-caption"][data-on="true"]').allTextContents()) captions.add(caption)
         return app(page).getAttribute('data-flight')
       },
       { timeout: 540_000, intervals: [250] },

@@ -141,7 +141,9 @@ test('keyboard: open directory, move with arrows, select, and Escape back out', 
   await expect(page.getByTestId('building-directory')).toBeHidden()
   await expect(toggle).toBeFocused()
 
-  // A focused badge is activated from the keyboard too.
+  // A focused badge is activated from the keyboard too. From the building chosen before, this one is out of view.
+  await page.getByTestId('reset-view').click()
+  await waitForStill(page)
   await badge(page, 9).focus()
   await page.keyboard.press('Enter')
   await expect(details(page)).toContainText('EC Department')
