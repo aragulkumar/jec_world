@@ -9,6 +9,7 @@ import { gateLeaves, landmarks, landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { createCrowd, type CrowdPerson, type Seat } from '../../sim/crowd'
 import { createGate, type Comer, type Gate } from '../../sim/gate'
+import { createNearby, REACH_M } from '../../sim/nearby'
 import { createObstacles } from '../../sim/obstacles'
 import { createTraffic, type TrafficVehicle } from '../../sim/traffic'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
@@ -92,6 +93,9 @@ function staticWorld(campus: CampusData, buildings: Structure[]): CollisionWorld
 
 const NOBODY: readonly CrowdPerson[] = []
 
+/** Whether any part of a vehicle can be within reach of somebody at `point`. */
+const within = ({ x, z }: VehicleBody, point: Vec2) => Math.abs(x - point[0]) < REACH_M + 6 && Math.abs(z - point[1]) < REACH_M + 6
+
 /** Height of a bench's boards. */
 const BENCH_M = 0.485
 
@@ -118,6 +122,8 @@ export interface LifeStore {
   onScreen: (x: number, z: number) => boolean
   /** static obstacles plus every vehicle but `except`; the same object, refilled on each call */
   worldWithVehicles: (except?: string) => CollisionWorld
+  /** the same as far as somebody or something at `point` can get before the next picture; also refilled */
+  worldAround: (point: Vec2, except?: string) => CollisionWorld
   /** a vehicle of this kind on the road nearest to `point`, reusing the one brought before */
   summon: (kind: VehicleKind, point: Vec2) => FleetVehicle
   /** puts a vehicle on the road nearest to `point`, with room to pull away where there is any */
@@ -136,8 +142,8 @@ export interface LifeStore {
   gate: Gate
   /** moves everyone who moves by themselves */
   step: (dt: number) => void
-  /** the sides of the buses, which the cameras must see over or stay in front of */
-  busWalls: () => Wall[]
+  /** the sides of the buses around `point`, which the cameras must see over or stay in front of */
+  busWalls: (point: Vec2) => readonly Wall[]
   /** true once a test has taken traffic and people away */
   quiet: boolean
 }
@@ -155,6 +161,7 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
     ...STANDING,
   }))
   const world: CollisionWorld = { boundary: base.boundary, polygons: base.polygons, circles: base.circles.slice() }
+  const nearby = createNearby(base)
   // Vehicles move, so the crowd learns of them as it goes and is only walled in by what stands still.
   const obstacles = createObstacles(base)
   const crowd = createCrowd(life, obstacles, { seed: 7, seats: benchSeats(campus, buildings) })
@@ -198,10 +205,10 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
     },
     gate: leaves,
     quiet: false,
-    busWalls() {
+    busWalls(point) {
       const walls: Wall[] = []
       for (const bus of [...fleet, ...(store.quiet ? [] : traffic)]) {
-        if (bus.kind !== 'bus' || bus === store.driving) continue
+        if (bus.kind !== 'bus' || bus === store.driving || !within(bus, point)) continue
         const { lengthM, widthM, heightM } = VEHICLE_SPECS.bus
         const [fx, fz] = [Math.sin(bus.heading) * (lengthM / 2), -Math.cos(bus.heading) * (lengthM / 2)]
         const [sx, sz] = [Math.cos(bus.heading) * (widthM / 2), Math.sin(bus.heading) * (widthM / 2)]
@@ -234,6 +241,12 @@ export function createLifeStore(campus: CampusData, buildings: Structure[]): Lif
       for (const vehicle of fleet) if (vehicle.id !== except) world.circles.push(...vehicleCircles(vehicle))
       if (!store.quiet) for (const vehicle of traffic) world.circles.push(...vehicleCircles(vehicle))
       return world
+    },
+    worldAround(point, except) {
+      const found = nearby.at(point[0], point[1])
+      for (const vehicle of fleet) if (vehicle.id !== except && within(vehicle, point)) found.circles.push(...vehicleCircles(vehicle))
+      if (!store.quiet) for (const vehicle of traffic) if (within(vehicle, point)) found.circles.push(...vehicleCircles(vehicle))
+      return found
     },
     summon(kind, point) {
       const id = `own-${kind}`

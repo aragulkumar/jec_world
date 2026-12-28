@@ -283,7 +283,7 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
       const step = (run ? RUN_SPEED : WALK_SPEED) * strength * time
       // Short sub-steps keep slow devices from skipping past thin posts and corners.
       const pieces = Math.max(1, Math.ceil(step / 0.3))
-      const world = life.worldWithVehicles()
+      const world = life.worldAround(walk.position)
       let next = walk.position
       for (let piece = 0; piece < pieces; piece += 1) {
         next = moveCircle(world, next, [(dx / length) * (step / pieces), (dz / length) * (step / pieces)], RADIUS)
@@ -314,7 +314,7 @@ export function Walker({ buildings, walkInput, onWalkStatus, resetToken, selecte
     const pitch = walk.pitch + walk.climb
     const flat = Math.cos(pitch) * BOOM_M
     eye.set(x - Math.sin(walk.yaw) * flat, HEAD_M + Math.sin(pitch) * BOOM_M, z + Math.cos(walk.yaw) * flat)
-    const open = Math.min(clearFraction(tall, head, eye), clearFraction(life.busWalls(), head, eye))
+    const open = Math.min(clearFraction(tall, head, eye), clearFraction(life.busWalls(walk.position), head, eye))
     const free = Math.max(0.8, open * BOOM_M - 0.5)
     walk.boom = free < walk.boom ? free : walk.boom + (free - walk.boom) * Math.min(1, dt * 5)
     camera.position.copy(head).lerp(eye, walk.boom / BOOM_M)

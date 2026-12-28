@@ -61,7 +61,7 @@ function meeting(wall: Wall, { x, z }: Place, dx: number, dz: number): number {
  * Fraction (0..1] of the camera boom that is clear of walls. The boom runs from the character's
  * head to the wanted camera position; walls lower than the boom at the crossing are ignored.
  */
-export function clearFraction(walls: Wall[], from: Place, to: Place): number {
+export function clearFraction(walls: readonly Wall[], from: Place, to: Place): number {
   let clear = 1
   for (const wall of walls) {
     const t = meeting(wall, from, to.x - from.x, to.z - from.z)

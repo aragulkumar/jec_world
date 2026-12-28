@@ -232,7 +232,7 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
     touch.lookDX = 0
     touch.lookDY = 0
 
-    stepPilot(pilot, state, input, elapsed, store.worldWithVehicles(fleet.id), store.people)
+    stepPilot(pilot, state, input, elapsed, store.worldAround([state.x, state.z], fleet.id), store.people)
     Object.assign(fleet, {
       x: state.x,
       z: state.z,
@@ -262,7 +262,7 @@ export function Driver({ drive, store, buildings, from }: DriverProps) {
       return eye.set(state.x - Math.sin(yaw) * flat, chase.aim + 0.4 + Math.sin(pitch) * boom, state.z + Math.cos(yaw) * flat)
     }
     // A bus behind would swallow the camera: climb until it can be seen over. Under the canopy of the gate it stays low.
-    const buses = store.busWalls()
+    const buses = store.busWalls([state.x, state.z])
     const clear = [memory.pitch, 0.55, 0.8].find((pitch) => pitch >= memory.pitch && clearFraction(buses, head, aimFrom(pitch)) === 1) ?? 1.1
     const over = pitchUnder(clear, { x: state.x, y: chase.aim + 0.4, z: state.z }, yaw, boom)
     memory.over += (over - memory.over) * (reduced ? 1 : 1 - Math.exp(-4 * elapsed))
