@@ -83,19 +83,12 @@ function watch() {
 
 const linked = (page: Page) => page.evaluate(() => window.__LINKED__.splice(0))
 
-/** What is seen from close by is compiled in pieces after the first picture; waits until nothing has come for a while. */
+/** What is seen from close by is compiled in pieces after the first picture, or before a new detail level is shown; waits until the page says that all is there. */
 async function compiled(page: Page) {
-  let quiet = 0
-  await expect
-    .poll(
-      async () => {
-        await page.waitForTimeout(500)
-        quiet = (await linked(page)).length ? 0 : quiet + 1
-        return quiet
-      },
-      { message: 'shaders keep being compiled', timeout: 45_000, intervals: [100] },
-    )
-    .toBeGreaterThanOrEqual(5)
+  // A click takes a picture or two to get to the scene.
+  await frames(page, 4)
+  await expect.poll(async () => (await snapshot(page)).shadersSettled, { message: 'shaders keep being compiled', timeout: 90_000 }).toBe(true)
+  await linked(page)
 }
 
 async function light(page: Page, name: 'day' | 'night') {

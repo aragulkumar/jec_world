@@ -20,6 +20,8 @@ export interface WorldSnapshot {
   /** false while one time of day glides into the next */
   lightSettled: boolean
   skySettled: boolean
+  /** true once every program of the detail level is there */
+  shadersSettled: boolean
   shadow: { enabled: boolean; type: number }
   lights: Array<{
     type: string
@@ -141,6 +143,7 @@ export function DebugBridge() {
           dpr: state.gl.getPixelRatio(),
           lightSettled: runtimeState.lightSettled,
           skySettled: runtimeState.skySettled,
+          shadersSettled: runtimeState.shadersSettled,
           shadow: {
             enabled: state.gl.shadowMap.enabled,
             type: state.gl.shadowMap.type,

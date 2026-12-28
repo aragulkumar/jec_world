@@ -20,6 +20,8 @@ export const runtimeState = {
   lightSettled: true,
   /** false until the clouds of the chosen time of day are painted in full */
   skySettled: true,
+  /** false while programs of the detail level are still being compiled, or those that paint its textures are around */
+  shadersSettled: false,
   /** optical-centre shift in CSS pixels, so QA can wait for it to settle */
   offset: [0, 0] as [number, number],
   mode: 'orbit' as ViewMode,

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { Quality } from '../contracts'
+import { runtimeState } from './debug'
 import { Shaders } from './shaders'
 
 /** How often to ask whether the card is done, and the rest after a flight before anything more is compiled. */
@@ -34,9 +35,11 @@ export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, 
   useMemo(() => shaders.start(quality, !standing), [shaders, quality])
   /** The first picture is on the screen. The card does one thing after the other, so whatever it is given to compile before that holds the picture up. */
   const [seen, setSeen] = useState(false)
+  const pictures = useRef(0)
 
   useEffect(() => {
     if (shown === quality) return
+    runtimeState.shadersSettled = false
     shaders.start(quality, !standing)
     // On a change the viewer may stand anywhere, so everything has to be there.
     if (shown) while (shaders.next());
@@ -54,17 +57,26 @@ export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, 
     if (!seen || shown !== quality || (standing && !calm)) return
     let timer = 0
     let begun = false
+    const from = pictures.current
     const go = () => {
       if (shaders.settle()) {
         if (begun && !standing) return onStanding()
         begun = true
-        if (!shaders.next()) return shaders.putAway()
+        if (!shaders.next()) {
+          if (pictures.current > from) {
+            shaders.putAway()
+            runtimeState.shadersSettled = true
+            return
+          }
+          // A detail level that was just chosen has its textures painted with the next picture.
+          invalidate()
+        }
       }
       timer = window.setTimeout(go, ASK_MS)
     }
     timer = window.setTimeout(go, standing ? REST_MS : 0)
     return () => window.clearTimeout(timer)
-  }, [calm, onStanding, quality, seen, shaders, shown, standing])
+  }, [calm, invalidate, onStanding, quality, seen, shaders, shown, standing])
 
   // A graphics context that comes back has lost all programs.
   useEffect(() => {
@@ -82,6 +94,7 @@ export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, 
 
   const told = useRef(false)
   useFrame(() => {
+    pictures.current += 1
     if (told.current) return
     told.current = true
     onFirstPicture()
