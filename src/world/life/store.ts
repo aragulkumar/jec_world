@@ -8,7 +8,8 @@ import { life } from '../../data/life'
 import { gateLeaves, landmarks, landmarkSolids } from '../../data/landmarks'
 import { siteDetails } from '../../data/siteDetails'
 import { createCrowd, type CrowdPerson, type Seat } from '../../sim/crowd'
-import { createGate, type Comer, type Gate } from '../../sim/gate'
+import type { Actors } from '../../sim/actors'
+import { createGate, type Gate } from '../../sim/gate'
 import { createNearby, REACH_M } from '../../sim/nearby'
 import { createObstacles } from '../../sim/obstacles'
 import { createTraffic, type TrafficVehicle } from '../../sim/traffic'
@@ -92,6 +93,23 @@ function staticWorld(campus: CampusData, buildings: Structure[], drawn: FacadeDe
 }
 
 const NOBODY: readonly CrowdPerson[] = []
+
+/** The four sides of a bus. */
+function addSides(bus: VehicleBody, walls: Wall[]) {
+  const { lengthM, widthM, heightM } = VEHICLE_SPECS.bus
+  const [fx, fz] = [Math.sin(bus.heading) * (lengthM / 2), -Math.cos(bus.heading) * (lengthM / 2)]
+  const [sx, sz] = [Math.cos(bus.heading) * (widthM / 2), Math.sin(bus.heading) * (widthM / 2)]
+  const corners = [
+    [bus.x + fx + sx, bus.z + fz + sz],
+    [bus.x + fx - sx, bus.z + fz - sz],
+    [bus.x - fx - sx, bus.z - fz - sz],
+    [bus.x - fx + sx, bus.z - fz + sz],
+  ]
+  corners.forEach(([ax, az], index) => {
+    const [bx, bz] = corners[(index + 1) % 4]
+    walls.push({ ax, az, bx, bz, height: heightM })
+  })
+}
 
 /** Whether any part of a vehicle can be within reach of somebody at `point`. */
 const within = ({ x, z }: VehicleBody, point: Vec2) => Math.abs(x - point[0]) < REACH_M + 6 && Math.abs(z - point[1]) < REACH_M + 6
@@ -185,13 +203,23 @@ export function createLifeStore(campus: CampusData, buildings: Structure[], draw
     ...STANDING,
   }))
 
-  /** Everybody the gate may have to open for: whoever drives or walks, and any vehicle left standing in it. */
-  function* comers(): Generator<Comer> {
-    for (const vehicle of store.quiet ? fleet : [...fleet, ...traffic]) {
-      yield { x: vehicle.x, z: vehicle.z, driving: vehicle === store.driving || Math.abs(vehicle.speed) > 0.3 }
-    }
-    if (store.player) yield { x: store.player.position[0], z: store.player.position[1], driving: false }
-    if (!store.quiet) for (const { x, z, speed } of crowd.people) if (speed > 0.3) yield { x, z, driving: false }
+  // Filled anew at every step, so that nothing is made that would only be thrown away.
+  /** everything on wheels, and what of it traffic has to heed: the visitor's vehicle, and any that is left on a road */
+  const wheels: FleetVehicle[] = []
+  const heeded: FleetVehicle[] = []
+  /** Where each of the fleet was when it was last found to be on a road or not: most never move. */
+  const spots: { x: number; z: number; road: boolean }[] = []
+  const standsOnRoad = ({ x, z }: FleetVehicle, index: number) => {
+    const spot = (spots[index] ??= { x: NaN, z: NaN, road: false })
+    if (spot.x !== x || spot.z !== z) Object.assign(spot, { x, z, road: onRoad(x, z) })
+    return spot.road
+  }
+  const forTraffic: Actors = { vehicles: heeded, people: crowd.people }
+  const forPeople: Actors = { vehicles: wheels }
+  /** The gate opens for whoever drives or walks, and for any vehicle left standing in it. */
+  const show = (vehicle: FleetVehicle) => {
+    wheels.push(vehicle)
+    leaves.see(vehicle.x, vehicle.z, vehicle === store.driving || Math.abs(vehicle.speed) > 0.3)
   }
 
   const store: LifeStore = {
@@ -208,33 +236,24 @@ export function createLifeStore(campus: CampusData, buildings: Structure[], draw
     quiet: false,
     busWalls(point) {
       const walls: Wall[] = []
-      for (const bus of [...fleet, ...(store.quiet ? [] : traffic)]) {
-        if (bus.kind !== 'bus' || bus === store.driving || !within(bus, point)) continue
-        const { lengthM, widthM, heightM } = VEHICLE_SPECS.bus
-        const [fx, fz] = [Math.sin(bus.heading) * (lengthM / 2), -Math.cos(bus.heading) * (lengthM / 2)]
-        const [sx, sz] = [Math.cos(bus.heading) * (widthM / 2), Math.sin(bus.heading) * (widthM / 2)]
-        const corners = [
-          [bus.x + fx + sx, bus.z + fz + sz],
-          [bus.x + fx - sx, bus.z + fz - sz],
-          [bus.x - fx - sx, bus.z - fz - sz],
-          [bus.x - fx + sx, bus.z - fz + sz],
-        ]
-        corners.forEach(([ax, az], index) => {
-          const [bx, bz] = corners[(index + 1) % 4]
-          walls.push({ ax, az, bx, bz, height: heightM })
-        })
-      }
+      for (const vehicle of fleet) if (vehicle.kind === 'bus' && vehicle !== store.driving && within(vehicle, point)) addSides(vehicle, walls)
+      if (!store.quiet) for (const vehicle of traffic) if (vehicle.kind === 'bus' && within(vehicle, point)) addSides(vehicle, walls)
       return walls
     },
     step(dt) {
-      leaves.step(dt, comers())
-      if (store.quiet) return
       const player = store.player?.position
-      // Traffic heeds the player's vehicle, any vehicle left on a road, and people.
-      const heeded = fleet.filter((vehicle) => vehicle === store.driving || onRoad(vehicle.x, vehicle.z))
-      sim.step(dt, { player, vehicles: heeded, people: crowd.people })
-      sim.vehicles.forEach((body, index) => follow(traffic[index], body, sim.share))
-      crowd.step(dt, { player, vehicles: [...fleet, ...traffic] })
+      wheels.length = heeded.length = 0
+      for (const vehicle of fleet) show(vehicle)
+      if (!store.quiet) for (const vehicle of traffic) show(vehicle)
+      if (player) leaves.see(player[0], player[1], false)
+      if (!store.quiet) for (let i = 0; i < crowd.people.length; i += 1) if (crowd.people[i].speed > 0.3) leaves.see(crowd.people[i].x, crowd.people[i].z, false)
+      leaves.step(dt)
+      if (store.quiet) return
+      for (let i = 0; i < fleet.length; i += 1) if (fleet[i] === store.driving || standsOnRoad(fleet[i], i)) heeded.push(fleet[i])
+      forTraffic.player = forPeople.player = player
+      sim.step(dt, forTraffic)
+      for (let i = 0; i < traffic.length; i += 1) follow(traffic[i], sim.vehicles[i], sim.share)
+      crowd.step(dt, forPeople)
     },
     find: (id) => fleet.find((vehicle) => vehicle.id === id),
     worldWithVehicles(except) {

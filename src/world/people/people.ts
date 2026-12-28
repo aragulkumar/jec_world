@@ -152,7 +152,7 @@ export class People {
   /** Adds a person whose joints are in `posed`. */
   private put(figure: Figure, look: PersonLook, frame: THREE.Matrix4, detail: Detail) {
     if (this.count >= this.capacity) return
-    const { data, mesh, shapes, sizes } = this
+    const { data, shapes } = this
     const wear = wearOf(look)
     let at = this.count * POSE_WIDTH * 4
     for (let bone = 0; bone < BONE_COUNT; bone += 1, at += 8) {
@@ -170,23 +170,23 @@ export class People {
     const { build } = figure
     const near = detail < 2
     const hand = figure.busyHand
-    const parts = [
-      shapes.body[look.cut][detail],
-      detail < 3 ? shapes.hair[look.hairStyle][detail] : -1,
-      look.bagKind === 'none' ? -1 : shapes[look.bagKind][build][detail],
-      near && look.card ? shapes.card[build] : look.scarf ? shapes.scarf[detail] : -1,
-      near && hand ? shapes[hand.thing][build][hand.side > 0 ? 0 : 1] : -1,
-    ]
     const first = this.count * PARTS
-    parts.forEach((shape, part) => {
-      const id = first + part
-      mesh.setVisibleAt(id, shape >= 0)
-      if (shape < 0) return
-      mesh.setGeometryIdAt(id, shape)
-      mesh.setMatrixAt(id, frame)
-      this.triangles += sizes[shape]
-    })
+    this.part(first, shapes.body[look.cut][detail], frame)
+    this.part(first + 1, detail < 3 ? shapes.hair[look.hairStyle][detail] : -1, frame)
+    this.part(first + 2, look.bagKind === 'none' ? -1 : shapes[look.bagKind][build][detail], frame)
+    this.part(first + 3, near && look.card ? shapes.card[build] : look.scarf ? shapes.scarf[detail] : -1, frame)
+    this.part(first + 4, near && hand ? shapes[hand.thing][build][hand.side > 0 ? 0 : 1] : -1, frame)
     this.count += 1
+  }
+
+  /** One of the `PARTS` of somebody; -1 for nothing. */
+  private part(id: number, shape: number, frame: THREE.Matrix4) {
+    const { mesh } = this
+    mesh.setVisibleAt(id, shape >= 0)
+    if (shape < 0) return
+    mesh.setGeometryIdAt(id, shape)
+    mesh.setMatrixAt(id, frame)
+    this.triangles += this.sizes[shape]
   }
 
   commit() {

@@ -185,10 +185,13 @@ export function Flora({ campus, buildings, quality }: { campus: CampusData; buil
     const { shapeSize, floraReach } = floraUniforms
     const found: { plant: Plant; far: number }[] = []
     for (const plant of plants) {
-      const [dx, dz] = [plant.x - at.x, plant.z - at.z]
-      if (Math.abs(dx) > wanted + 9 || Math.abs(dz) > wanted + 9) continue
+      const dx = plant.x - at.x
+      if (Math.abs(dx) > wanted + 9) continue
+      const dz = plant.z - at.z
+      if (Math.abs(dz) > wanted + 9) continue
       const size = shapeSize.value[plant.shape]
-      const far = Math.max(0, Math.hypot(dx, plant.base + size.y * plant.sy * 0.5 - at.y, dz) - STEP_M - 0.5) / size.w
+      const up = plant.base + size.y * plant.sy * 0.5 - at.y
+      const far = Math.max(0, Math.sqrt(dx * dx + up * up + dz * dz) - STEP_M - 0.5) / size.w
       if (far < wanted) found.push({ plant, far })
     }
     // Where too many stand close together the pictures start sooner.

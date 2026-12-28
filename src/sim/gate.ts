@@ -4,14 +4,6 @@
  */
 import type { GateLeaf } from '../data/landmarks'
 
-/** Whoever may want to pass. */
-export interface Comer {
-  x: number
-  z: number
-  /** on wheels and moving: seen from further off */
-  driving: boolean
-}
-
 /** Metres from the middle of an opening at which its leaves are opened for a vehicle, and for somebody on foot. */
 const SEEN_M = { driving: 28, walking: 8.5 }
 /** Once open they stay so for this many metres and seconds more, so that they do not flap. */
@@ -24,8 +16,10 @@ const STEP_S = 1 / 60
 export interface Gate {
   /** radians each leaf is turned, in the order given; see GateLeaf */
   readonly turns: readonly number[]
+  /** tells of somebody who may want to pass; those on wheels and `driving` are seen from further off */
+  see(x: number, z: number, driving: boolean): void
   /** lets time pass for the leaves */
-  step(dt: number, comers: Iterable<Comer>): void
+  step(dt: number): void
 }
 
 export function createGate(leaves: readonly GateLeaf[]): Gate {
@@ -39,7 +33,7 @@ export function createGate(leaves: readonly GateLeaf[]): Gate {
     const dz = z - leaves[leaf].opening[1]
     return Math.sqrt(dx * dx + dz * dz)
   }
-  const call = ({ x, z, driving }: Comer) => {
+  const see = (x: number, z: number, driving: boolean) => {
     const reach = driving ? SEEN_M.driving : SEEN_M.walking
     let nearest = Infinity
     for (let leaf = 0; leaf < leaves.length; leaf += 1) nearest = Math.min(nearest, distance(leaf, x, z))
@@ -67,9 +61,9 @@ export function createGate(leaves: readonly GateLeaf[]): Gate {
 
   return {
     turns,
-    step(dt, comers) {
-      for (const comer of comers) call(comer)
-      for (let left = Math.min(dt, 1); left > 1e-6; left -= STEP_S) leaves.forEach((_, leaf) => swing(leaf, Math.min(STEP_S, left)))
+    see,
+    step(dt) {
+      for (let left = Math.min(dt, 1); left > 1e-6; left -= STEP_S) for (let leaf = 0; leaf < leaves.length; leaf += 1) swing(leaf, Math.min(STEP_S, left))
     },
   }
 }

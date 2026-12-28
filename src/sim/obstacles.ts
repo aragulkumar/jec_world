@@ -69,18 +69,28 @@ export function createObstacles(world: CollisionWorld): Obstacles {
     }),
   )
 
+  const inside = (x: number, z: number): boolean => {
+    if (world.boundary.length > 2 && !inRing(x, z, world.boundary)) return true
+    for (let i = 0; i < world.polygons.length; i += 1) {
+      if (x < bounds[i * 4] || x > bounds[i * 4 + 1] || z < bounds[i * 4 + 2] || z > bounds[i * 4 + 3]) continue
+      const polygon = world.polygons[i]
+      if (!inRing(x, z, polygon[0])) continue
+      let courtyard = false
+      for (let hole = 1; hole < polygon.length; hole += 1) courtyard ||= inRing(x, z, polygon[hole])
+      if (!courtyard) return true
+    }
+    return false
+  }
+  /** What was found for cells that no wall runs through, where it holds for every place in them. */
+  const whole = new Map<number, boolean>()
+
   return {
     solid(x, z) {
-      if (world.boundary.length > 2 && !inRing(x, z, world.boundary)) return true
-      for (let i = 0; i < world.polygons.length; i += 1) {
-        if (x < bounds[i * 4] || x > bounds[i * 4 + 1] || z < bounds[i * 4 + 2] || z > bounds[i * 4 + 3]) continue
-        const polygon = world.polygons[i]
-        if (!inRing(x, z, polygon[0])) continue
-        let courtyard = false
-        for (let hole = 1; hole < polygon.length; hole += 1) courtyard ||= inRing(x, z, polygon[hole])
-        if (!courtyard) return true
-      }
-      return false
+      const at = key(Math.floor(x / CELL_M), Math.floor(z / CELL_M))
+      if (cells.get(at)?.walls.length) return inside(x, z)
+      let answer = whole.get(at)
+      if (answer === undefined) whole.set(at, (answer = inside(x, z)))
+      return answer
     },
     resolve(point, radius) {
       const cell = cells.get(key(Math.floor(point.x / CELL_M), Math.floor(point.z / CELL_M)))

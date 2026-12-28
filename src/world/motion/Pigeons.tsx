@@ -111,8 +111,8 @@ export function Pigeons({ lighting, quality }: { lighting: Lighting; quality: Qu
     const [bird, wing] = [new THREE.Object3D(), new THREE.Object3D()]
     // Heading first, then pitch or lift.
     bird.rotation.order = wing.rotation.order = 'YXZ'
-    return { bird, wing, matrix: new THREE.Matrix4() }
-  }, [])
+    return { bird, wing, matrix: new THREE.Matrix4(), pose: flock.pose(0, 0) }
+  }, [flock])
   const clock = useRef({ seconds: 0, last: 0 })
   const still = useRef(false)
 
@@ -129,9 +129,9 @@ export function Pigeons({ lighting, quality }: { lighting: Lighting; quality: Qu
     bodies.visible = wings.visible = shown
     if (!shown) return
 
-    const { bird, wing, matrix } = dummies
+    const { bird, wing, matrix, pose } = dummies
     for (let index = 0; index < flock.count; index += 1) {
-      const pose = flock.pose(index, still.current ? STILL_AT_S : clock.current.seconds)
+      flock.pose(index, still.current ? STILL_AT_S : clock.current.seconds, pose)
       bird.position.set(pose.x, pose.y, pose.z)
       // Head down is a turn of the nose (-Z) towards the ground.
       bird.rotation.set(-pose.pitch, -pose.heading, 0)
@@ -140,7 +140,7 @@ export function Pigeons({ lighting, quality }: { lighting: Lighting; quality: Qu
       bodies.setMatrixAt(index, bird.matrix)
       // Folded wings lie back along the flanks.
       const folded = 1 - pose.spread
-      for (const side of [0, 1]) {
+      for (let side = 0; side < 2; side += 1) {
         // The left wing is the right one turned half round, which keeps the lift upwards.
         wing.position.set((side ? -1 : 1) * (0.05 + 0.025 * folded), 0.035 + 0.035 * folded, -0.04 * folded - 0.01)
         wing.rotation.set(0, side * Math.PI + (side ? 1 : -1) * 1.45 * folded, pose.lift)

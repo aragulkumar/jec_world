@@ -6,6 +6,9 @@
  * Lengths inside are those of a person of size 1 (1.73 m tall); taller people take longer steps.
  */
 
+import { lengthOf } from '../data/plane'
+import { easing } from './ease'
+
 /** Ankle above a flat sole; ball and heel of the foot as seen from the ankle; the toes beyond the ball. */
 export const FOOT = { ankle: 0.075, ballZ: 0.125, ballY: 0.05, heelZ: 0.05, toes: 0.07 }
 /** Half the distance between the feet when standing, walking and running. */
@@ -18,6 +21,10 @@ const STOP = 0.12
 /** A standing foot steps after the body when it is this far from its place or turned this far off. */
 const OFF_PLACE_M = 0.11
 const OFF_TURN = 0.5
+/** Seconds that changes of the body and of a foot take. */
+const TAKES = { speed: 0.09, gain: 0.18, go: 0.16, foot: 0.022 }
+const sharesAfter = easing(TAKES)
+const AT_ONCE: Readonly<typeof TAKES> = { speed: 1, gain: 1, go: 1, foot: 1 }
 
 export interface Foot {
   /** where it stands on the ground; while lifted, where it will be set down */
@@ -124,7 +131,7 @@ export function placeGait(gait: Gait, x: number, z: number, heading: number, spe
     foot.fromTurn = foot.turn
     foot.since = 0
     foot.pitch = foot.toes = foot.lift = 0
-    show(gait, foot, at, size, 1)
+    show(gait, foot, at, size, AT_ONCE)
   })
 }
 
@@ -137,8 +144,8 @@ export function createGait(x: number, z: number, heading: number, speed = 0, pha
   return gait
 }
 
-/** Works out how a foot is held at this moment of its step; `ease` is how much of the way to it is gone in one picture. */
-function show(gait: Gait, foot: Foot, at: number, size: number, ease: number) {
+/** Works out how a foot is held at this moment of its step, and brings it nearer to that by a share of the way. */
+function show(gait: Gait, foot: Foot, at: number, size: number, share: Readonly<typeof TAKES>) {
   const { run, ground } = gait
   // Slow steps are flat steps.
   const effort = clamp(gait.speed / size / 1.1, 0.3, 1)
@@ -178,9 +185,9 @@ function show(gait: Gait, foot: Foot, at: number, size: number, ease: number) {
     }
     toes = pitch > 0 ? pitch * smooth(0, 0.3, u) : pitch
   }
-  foot.pitch += (pitch - foot.pitch) * ease
-  foot.toes += (toes - foot.toes) * ease
-  foot.lift += (high - foot.lift) * ease
+  foot.pitch += (pitch - foot.pitch) * share.foot
+  foot.toes += (toes - foot.toes) * share.foot
+  foot.lift += (high - foot.lift) * share.foot
 }
 
 /** Moves the feet along with a body that is now at x, z and faces `heading`. */
@@ -188,38 +195,37 @@ export function stepGait(gait: Gait, x: number, z: number, heading: number, dt: 
   if (dt <= 0) return
   const dx = x - gait.x
   const dz = z - gait.z
-  const moved = Math.hypot(dx, dz)
+  const moved = lengthOf(dx, dz)
   const speed = moved / dt
   // Put somewhere else, or a picture came very late.
   if (moved > 1.5 * size) {
     placeGait(gait, x, z, heading, Math.min(speed, gait.speed), gait.phase, size)
     return
   }
-  const quick = 1 - Math.exp(-dt / 0.09)
-  const slow = 1 - Math.exp(-dt / 0.18)
-  const ease = 1 - Math.exp(-dt / 0.022)
+  const share = sharesAfter(dt)
   const before = gait.speed
-  gait.speed += (speed - gait.speed) * quick
-  gait.gain += ((gait.speed - before) / dt - gait.gain) * slow
-  gait.turning += (turnTo(gait.heading, heading) / dt - gait.turning) * slow
+  gait.speed += (speed - gait.speed) * share.speed
+  gait.gain += ((gait.speed - before) / dt - gait.gain) * share.gain
+  gait.turning += (turnTo(gait.heading, heading) / dt - gait.turning) * share.gain
   gait.x = x
   gait.z = z
   gait.heading = heading
-  const [fx, fz] = [Math.sin(heading), -Math.cos(heading)]
+  const fx = Math.sin(heading)
+  const fz = -Math.cos(heading)
   if (moved > 1e-5) {
     // The left of someone facing fx, fz lies along fz, -fx.
-    gait.ahead += ((dx * fx + dz * fz) / moved - gait.ahead) * quick
-    gait.aside += ((dx * fz - dz * fx) / moved - gait.aside) * quick
+    gait.ahead += ((dx * fx + dz * fz) / moved - gait.ahead) * share.speed
+    gait.aside += ((dx * fz - dz * fx) / moved - gait.aside) * share.speed
   }
   const pace = gait.speed / size
   const [left, right] = gait.feet
   const wasWalking = gait.walking
   gait.walking = gait.speed > (wasWalking ? STOP : START)
-  gait.go += ((gait.walking ? 1 : 0) - gait.go) * (1 - Math.exp(-dt / 0.16))
+  gait.go += ((gait.walking ? 1 : 0) - gait.go) * share.go
   gait.run = smooth(1.95, 2.55, pace)
 
   // Way the body goes, for the place of the next step.
-  const norm = Math.hypot(gait.ahead, gait.aside) || 1
+  const norm = lengthOf(gait.ahead, gait.aside) || 1
   const wayX = (fx * gait.ahead + fz * gait.aside) / norm
   const wayZ = (fz * gait.ahead - fx * gait.aside) / norm
 
@@ -228,44 +234,43 @@ export function stepGait(gait: Gait, x: number, z: number, heading: number, dt: 
     const travel = travelAt(stride / size) * size
     const reach = reachAt(travel / size) * size
     gait.ground = travel / stride
+    /** how far a foot is behind the body */
+    const behind = (foot: Foot) => (x - foot.x) * wayX + (z - foot.z) * wayZ
     if (!wasWalking) {
       // The foot that lags behind goes first, unless one is already off the ground.
-      const behind = (foot: Foot) => (x - foot.x) * wayX + (z - foot.z) * wayZ
       const first = left.up ? 0 : right.up ? 1 : behind(left) >= behind(right) ? 0 : 1
       const foot = gait.feet[first]
       gait.phase = part(gait.ground + (foot.up ? foot.step * (1 - gait.ground) : 0) - first * 0.5 + 1)
     }
     // A leg that trails too far hurries the steps along.
     let late = 0
-    for (const foot of gait.feet) if (!foot.up) late = Math.max(late, (x - foot.x) * wayX + (z - foot.z) * wayZ - (travel - reach) - 0.04 * size)
+    for (const foot of gait.feet) if (!foot.up) late = Math.max(late, behind(foot) - (travel - reach) - 0.04 * size)
     gait.phase += (moved / stride) * (1 + clamp(late / (0.1 * size), 0, 2))
     gait.phase = part(gait.phase)
     const apart = mix(APART.walk, APART.run, gait.run) * size
-    gait.feet.forEach((foot, index) => {
-      const side = index === 0 ? 1 : -1
-      const at = part(gait.phase + index * 0.5)
+    for (const foot of gait.feet) {
+      const side = foot === left ? 1 : -1
+      const at = part(gait.phase + (foot === left ? 0 : 0.5))
+      let along = reach - at * stride
+      let set = true
       if (at < gait.ground) {
-        const past = at * stride
-        if (foot.up) {
-          foot.up = false
-          // Pictures so far apart that the step was not seen to its end: set it where it belongs by now.
-          if (foot.step < 0.6 && past > 0.1 * size) setDown(foot, reach - past)
-        } else if ((x - foot.x) * wayX + (z - foot.z) * wayZ > travel + 0.25 * size) setDown(foot, reach - past)
+        // It stays, unless it trails too far or pictures are so far apart that its step was not seen to the end: set it where it belongs by now.
+        set = foot.up ? foot.step < 0.6 && at * stride > 0.1 * size : behind(foot) > travel + 0.25 * size
+        foot.up = false
       } else {
         const gone = (at - gait.ground) / (1 - gait.ground)
         // A step that begins late, as the first ones do, goes the whole way in the time that is left.
         if (!foot.up) lift(foot, gone < 0.12 ? 0 : gone)
         foot.step = (gone - foot.since) / (1 - foot.since)
-        setDown(foot, reach + (1 - at) * stride)
+        along = reach + (1 - at) * stride
       }
-      show(gait, foot, at, size, ease)
-
-      function setDown(target: Foot, along: number) {
-        target.x = x + wayX * along + fz * side * apart
-        target.z = z + wayZ * along - fx * side * apart
-        target.turn = heading + gait.turning * 0.12 - side * SPLAY * (1 - 0.6 * gait.run)
+      if (set) {
+        foot.x = x + wayX * along + fz * side * apart
+        foot.z = z + wayZ * along - fx * side * apart
+        foot.turn = heading + gait.turning * 0.12 - side * SPLAY * (1 - 0.6 * gait.run)
       }
-    })
+      show(gait, foot, at, size, share)
+    }
     return
   }
 
@@ -273,8 +278,8 @@ export function stepGait(gait: Gait, x: number, z: number, heading: number, dt: 
   const lead = clamp(gait.turning, -3, 3) * 0.16
   let worst: Foot | null = null
   let most = 1
-  gait.feet.forEach((foot, index) => {
-    const side = index === 0 ? 1 : -1
+  for (const foot of gait.feet) {
+    const side = foot === left ? 1 : -1
     const homeX = x + fz * side * APART.stand * size
     const homeZ = z - fx * side * APART.stand * size
     const homeTurn = heading - side * SPLAY
@@ -288,14 +293,14 @@ export function stepGait(gait: Gait, x: number, z: number, heading: number, dt: 
         foot.step = 0
       }
     } else {
-      const off = Math.max(Math.hypot(homeX - foot.x, homeZ - foot.z) / (OFF_PLACE_M * size), Math.abs(turnTo(foot.turn, homeTurn)) / OFF_TURN)
+      const off = Math.max(lengthOf(homeX - foot.x, homeZ - foot.z) / (OFF_PLACE_M * size), Math.abs(turnTo(foot.turn, homeTurn)) / OFF_TURN)
       if (off > most) {
         most = off
         worst = foot
       }
     }
-    show(gait, foot, 0, size, ease)
-  })
+    show(gait, foot, 0, size, share)
+  }
   if (worst && !left.up && !right.up) lift(worst, 0)
 }
 
@@ -308,17 +313,19 @@ function lift(foot: Foot, since: number) {
   foot.fromTurn = foot.turn
 }
 
-/** Where the ankle of a drawn foot is, as seen from the place under it: forwards and up, for size 1. */
-export function ankleOf(foot: Foot): [along: number, up: number] {
+const ankle = { along: 0, up: 0 }
+/** Where the ankle of a drawn foot is, as seen from the place under it: forwards and up, for size 1. Holds until it is asked again. */
+export function ankleOf(foot: Foot): Readonly<typeof ankle> {
   const c = Math.cos(foot.pitch)
   const s = Math.sin(foot.pitch)
   if (foot.pitch >= 0) {
     // Rolling over the ball, whose sole is on the ground; hanging toes must clear it too.
     const drop = foot.toes > 0 ? Math.sin(foot.toes) * FOOT.toes : 0
-    return [
-      FOOT.ballZ + FOOT.ballY * s - FOOT.ballZ * c,
-      FOOT.ankle - FOOT.ballY + FOOT.ballY * c + FOOT.ballZ * s + drop + foot.lift,
-    ]
+    ankle.along = FOOT.ballZ + FOOT.ballY * s - FOOT.ballZ * c
+    ankle.up = FOOT.ankle - FOOT.ballY + FOOT.ballY * c + FOOT.ballZ * s + drop + foot.lift
+  } else {
+    ankle.along = -FOOT.heelZ + FOOT.ankle * s + FOOT.heelZ * c
+    ankle.up = FOOT.ankle * c - FOOT.heelZ * s + foot.lift
   }
-  return [-FOOT.heelZ + FOOT.ankle * s + FOOT.heelZ * c, FOOT.ankle * c - FOOT.heelZ * s + foot.lift]
+  return ankle
 }

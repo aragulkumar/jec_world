@@ -6,7 +6,7 @@
 import type * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import type { CrowdPerson } from '../../sim/crowd'
-import { CUTS, type Detail } from '../people/body'
+import { CUTS, DETAILS, type Detail } from '../people/body'
 import { Figure, type Hold, type Moment } from '../people/figure'
 import { driverLook, guardLook, personLook, STUDENT_LOOK, type PersonLook } from '../people/looks'
 import { People } from '../people/people'
@@ -42,8 +42,14 @@ const FAR_COST = 90
 interface Actor {
   figure: Figure
   look: PersonLook
+  /** triangles at each detail */
+  costs: readonly number[]
   /** when they last moved, in seconds */
   at: number
+  /** where the ground under them was last looked up, and how high it is */
+  onX: number
+  onZ: number
+  ground: number
 }
 
 export interface CastView {
@@ -64,6 +70,12 @@ export interface CastView {
 export class Cast {
   readonly people = new People(CAPACITY)
   private readonly actors = new Map<string, Actor>()
+  /** the actors of the crowd, by their place in it */
+  private readonly walkers: Actor[] = []
+  /** Who of the crowd is in the picture, and how far away everybody is; the same lists for every picture. */
+  private readonly seen: number[] = []
+  private readonly far: number[] = []
+  private readonly nearer = (a: number, b: number) => (this.far[a] < this.far[b] ? -1 : this.far[a] > this.far[b] ? 1 : 0)
   private view!: CastView
   private level!: Level
   private perMetre = 1
@@ -82,7 +94,8 @@ export class Cast {
       const look = dress()
       let seed = 7
       for (let i = 0; i < key.length; i += 1) seed = (seed * 31 + key.charCodeAt(i)) % 9973
-      actor = { figure: new Figure(CUTS[look.cut].build, look.size, seed, look.carries), look, at: -Infinity }
+      const costs = DETAILS.map((detail) => this.people.cost(look, detail))
+      actor = { figure: new Figure(CUTS[look.cut].build, look.size, seed, look.carries), look, costs, at: -Infinity, onX: NaN, onZ: NaN, ground: 0 }
       this.actors.set(key, actor)
     }
     return actor
@@ -143,23 +156,33 @@ export class Cast {
 
   /** People on foot, nearest first, as finely as the budget allows. */
   crowd(people: readonly CrowdPerson[]) {
+    const { seen, far, walkers } = this
     const { camera, inView, moving } = this.view
-    const { position } = camera
-    const seen: { person: CrowdPerson; index: number; distance: number }[] = []
-    people.forEach((person, index) => {
-      const distance = Math.hypot(person.x - position.x, position.y - 1, person.z - position.z)
-      if (distance <= this.level.farM && inView(person.x, person.z, 1)) seen.push({ person, index, distance })
-    })
-    seen.sort((a, b) => a.distance - b.distance)
+    const { x, y, z } = camera.position
+    seen.length = 0
+    for (let index = 0; index < people.length; index += 1) {
+      const person = people[index]
+      far[index] = Math.sqrt((person.x - x) ** 2 + (y - 1) ** 2 + (person.z - z) ** 2)
+      if (far[index] <= this.level.farM && inView(person.x, person.z, 1)) seen.push(index)
+    }
+    seen.sort(this.nearer)
     let left = this.level.budget
-    seen.forEach(({ person, index, distance }, order) => {
-      const actor = this.actor(`person-${index}`, () => (person.guard === undefined ? personLook(index) : guardLook(person.guard)))
+    for (let order = 0; order < seen.length; order += 1) {
+      const index = seen[order]
+      const person = people[index]
+      const actor = (walkers[index] ??= this.actor(`person-${index}`, () => (person.guard === undefined ? personLook(index) : guardLook(person.guard))))
       const spare = left - (seen.length - order - 1) * FAR_COST
-      let detail = this.detailAt(distance)
-      while (detail < 3 && this.people.cost(actor.look, detail) > spare) detail = (detail + 1) as Detail
-      left -= this.people.cost(actor.look, detail)
-      this.stand(actor, person, person.speed, groundLevel(person.x, person.z), detail, moving)
-    })
+      let detail = this.detailAt(far[index])
+      while (detail < 3 && actor.costs[detail] > spare) detail = (detail + 1) as Detail
+      left -= actor.costs[detail]
+      // Most stand or sit still.
+      if (actor.onX !== person.x || actor.onZ !== person.z) {
+        actor.onX = person.x
+        actor.onZ = person.z
+        actor.ground = groundLevel(person.x, person.z)
+      }
+      this.stand(actor, person, person.speed, actor.ground, detail, moving)
+    }
   }
 
   private riding(vehicle: FleetVehicle, driven: boolean): Actor {
@@ -168,7 +191,7 @@ export class Cast {
 
   /** Triangles of whoever rides or drives a vehicle at this distance. */
   riderCost(vehicle: FleetVehicle, driven: boolean, distance: number): number {
-    return this.people.cost(this.riding(vehicle, driven).look, this.riderDetail(driven, distance))
+    return this.riding(vehicle, driven).costs[this.riderDetail(driven, distance)]
   }
 
   private riderDetail(driven: boolean, distance: number): Detail {

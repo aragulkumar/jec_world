@@ -17,7 +17,10 @@ const gate = landmarks.structures.find((item) => item.kind === 'gate')
 const leaves = gateLeaves(gate)
 const FRAME = 1 / 30
 const run = (gate_, seconds, comers = () => []) => {
-  for (let t = 0; t < seconds; t += FRAME) gate_.step(FRAME, comers(t))
+  for (let t = 0; t < seconds; t += FRAME) {
+    for (const { x, z, driving } of comers(t)) gate_.see(x, z, driving)
+    gate_.step(FRAME)
+  }
   return [...gate_.turns]
 }
 const near = (actual, wanted, slack = 0.01) => actual.forEach((value, i) => assert.ok(Math.abs(value - wanted[i]) < slack, `leaf ${i}: ${value} instead of ${wanted[i]}`))
@@ -80,7 +83,8 @@ test('no leaf turns in jerks or faster than somebody can push it, at any frame r
     let fastest = 0
     for (let t = 0; t < 2; t += frame) {
       const before = [...doors.turns]
-      doors.step(frame, [{ x, z, driving: true }])
+      doors.see(x, z, true)
+      doors.step(frame)
       doors.turns.forEach((turn, i) => (fastest = Math.max(fastest, Math.abs(turn - before[i]) / frame)))
     }
     assert.ok(fastest < 0.8, `${fastest}`)

@@ -94,7 +94,7 @@ test('legs reach the feet: what is drawn stands where the footstep is', () => {
       const [fx, fz] = [Math.sin(spot.heading), -Math.cos(spot.heading)]
       const x = spot.x + (drawn.x * fz + drawn.z * fx) * person.size
       const z = spot.z + (-drawn.x * fx + drawn.z * fz) * person.size
-      const [along] = ankleOf(foot)
+      const { along } = ankleOf(foot)
       const [wantedX, wantedZ] = [foot.atX + Math.sin(foot.atTurn) * along * person.size, foot.atZ - Math.cos(foot.atTurn) * along * person.size]
       if (!foot.up) worst = Math.max(worst, Math.hypot(x - wantedX, z - wantedZ))
     })

@@ -1,6 +1,6 @@
 /** Height of what is underfoot. Roads and paving stand a little above the open ground, with a bank of soil at their edges. */
 import { buildBuildingViews, campus, unnumberedStructures, type Vec2 } from '../../data/campus'
-import { inRing } from '../../data/plane'
+import { inRing, lengthOf } from '../../data/plane'
 import { boxOf, type Box } from './outline'
 import { groundOf } from './pads'
 
@@ -23,16 +23,19 @@ const flat = (ring: Vec2[], y: number, road = false): Layer => ({ at: (x, z) => 
 
 /** Soil beside an open edge, sloping down to the open ground. */
 const bank = ([ax, az]: Vec2, [bx, bz]: Vec2, top: number): Layer => {
-  const [dx, dz] = [bx - ax, bz - az]
+  const dx = bx - ax
+  const dz = bz - az
   const long2 = dx * dx + dz * dz || 1
   return {
     at: (x, z) => {
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / long2))
-      const out = Math.hypot(x - ax - dx * t, z - az - dz * t) / BANK_M
-      const step = BANK.findIndex(([reach]) => reach > out)
-      if (step < 1) return null
-      const [[near, high], [far, low]] = [BANK[step - 1], BANK[step]]
-      return top * (high + ((low - high) * (out - near)) / (far - near))
+      const out = lengthOf(x - ax - dx * t, z - az - dz * t) / BANK_M
+      if (out >= 1) return null
+      let step = 1
+      while (BANK[step][0] <= out) step += 1
+      const near = BANK[step - 1]
+      const far = BANK[step]
+      return top * (near[1] + ((far[1] - near[1]) * (out - near[0])) / (far[0] - near[0]))
     },
     y: top * BANK[0][1],
     road: false,
@@ -64,7 +67,8 @@ function lay(): Map<number, Layer[]> {
 }
 
 let cells: Map<number, Layer[]> | null = null
-const around = (x: number, z: number) => (cells ??= lay()).get(keyOf(x, z)) ?? []
+const NOTHING: readonly Layer[] = []
+const around = (x: number, z: number) => (cells ??= lay()).get(keyOf(x, z)) ?? NOTHING
 
 /** Height of the ground, road or paving at a place on the campus, metres. */
 export function groundLevel(x: number, z: number): number {

@@ -24,7 +24,8 @@ export interface Flock {
   /** around everything the birds reach, for culling */
   centre: [number, number, number]
   radius: number
-  pose: (index: number, seconds: number) => BirdPose
+  /** where a bird is and how it holds itself; `out` is filled in and given back, so that a flock needs no new objects for every picture */
+  pose: (index: number, seconds: number, out?: BirdPose) => BirdPose
 }
 
 /** Seconds: on the ground, then up, twice round the plaza and down again. */
@@ -85,26 +86,22 @@ export function pigeonFlock(marks: LandmarkFile, count = 24): Flock {
     return 1 - smooth((t - COME_DOWN_S) / (DOWN_S - COME_DOWN_S))
   }
 
-  const position = (index: number, seconds: number): [number, number, number] => {
+  const [here, soon] = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }]
+  const position = (index: number, seconds: number, k: number, out: typeof here) => {
     const bird = birds[index]
-    const k = flying(index, seconds)
     // A few steps to and fro while on the ground.
     const walkX = Math.sin(seconds * 0.31 + bird.phase) * 0.6
     const walkZ = Math.cos(seconds * 0.23 + bird.phase * 2) * 0.6
     // Half a turn is the west end of the loop, beside the dome.
     const angle = Math.PI + ((seconds + START_S - (TAKE_OFF_S + AIRBORNE_S) / 2) / LAP_S) * Math.PI * 2 + bird.place
-    const [x, z] = world(
-      LOOP.u + Math.cos(angle) * (LOOP.alongM + bird.side),
-      Math.sin(angle) * (LOOP.acrossM + bird.side) + Math.sin(seconds * 1.3 + bird.phase),
-    )
+    const u = LOOP.u + Math.cos(angle) * (LOOP.alongM + bird.side)
+    const v = Math.sin(angle) * (LOOP.acrossM + bird.side) + Math.sin(seconds * 1.3 + bird.phase)
     const height = LOOP.heightM + 2.5 * Math.sin(angle * 2 + 1) + bird.rise + 0.5 * Math.sin(seconds * 2.1 + bird.phase)
     // Height first and distance after, so a bird clears the dome before it crosses over to the loop.
-    const out = k * k
-    return [
-      (bird.spot[0] + walkX) * (1 - out) + x * out,
-      GROUND_Y + (height - GROUND_Y) * (1 - (1 - k) ** 3),
-      (bird.spot[1] + walkZ) * (1 - out) + z * out,
-    ]
+    const away = k * k
+    out.x = (bird.spot[0] + walkX) * (1 - away) + (obelisk.x + u * east - v * south) * away
+    out.y = GROUND_Y + (height - GROUND_Y) * (1 - (1 - k) ** 3)
+    out.z = (bird.spot[1] + walkZ) * (1 - away) + (obelisk.z + u * south + v * east) * away
   }
 
   const [cx, cz] = world(LOOP.u, 0)
@@ -112,23 +109,24 @@ export function pigeonFlock(marks: LandmarkFile, count = 24): Flock {
     count,
     centre: [cx, 10, cz],
     radius: LOOP.alongM + 12,
-    pose(index, seconds) {
+    pose(index, seconds, out = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, lift: 0, spread: 0 }) {
       const bird = birds[index]
       const k = flying(index, seconds)
-      const [x, y, z] = position(index, seconds)
-      const [ax, ay, az] = position(index, seconds + 0.05)
-      const speed = Math.hypot(ax - x, az - z) / 0.05
+      position(index, seconds, k, here)
+      position(index, seconds + 0.05, flying(index, seconds + 0.05), soon)
+      const dx = soon.x - here.x
+      const dz = soon.z - here.z
+      const speed = Math.sqrt(dx * dx + dz * dz) / 0.05
       const airborne = smooth(k * 6)
       const glide = Math.sin(seconds * 0.8 + bird.phase * 3) > 0.75
-      return {
-        x,
-        y,
-        z,
-        heading: speed > 1.5 ? Math.atan2(ax - x, -(az - z)) : bird.phase + Math.sin(seconds * 0.4 + bird.phase),
-        pitch: k === 0 ? (Math.sin(seconds * 5 + bird.phase * 4) > 0.7 ? 0.75 : 0) : -Math.atan2(ay - y, Math.max(0.1, speed * 0.05)) * 0.6,
-        lift: airborne * (glide ? 0.12 : 0.75 * Math.sin(seconds * Math.PI * 2 * 3.1 + bird.phase)),
-        spread: airborne,
-      }
+      out.x = here.x
+      out.y = here.y
+      out.z = here.z
+      out.heading = speed > 1.5 ? Math.atan2(dx, -dz) : bird.phase + Math.sin(seconds * 0.4 + bird.phase)
+      out.pitch = k === 0 ? (Math.sin(seconds * 5 + bird.phase * 4) > 0.7 ? 0.75 : 0) : -Math.atan2(soon.y - here.y, Math.max(0.1, speed * 0.05)) * 0.6
+      out.lift = airborne * (glide ? 0.12 : 0.75 * Math.sin(seconds * Math.PI * 2 * 3.1 + bird.phase))
+      out.spread = airborne
+      return out
     },
   }
 }

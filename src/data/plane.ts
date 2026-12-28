@@ -1,9 +1,12 @@
 /**
  * Points, lines and outlines on the ground plane. Planting, furniture and paving ask these some
  * hundred thousand times at the start, so nothing here makes lists on the way, and roots stand in
- * for Math.hypot, which takes about ten times as long.
+ * for Math.hypot, which takes about ten times as long and wraps every number it is given.
  */
 import type { Vec2 } from './campus'
+
+/** How long a way of `dx` and `dz` is. */
+export const lengthOf = (dx: number, dz: number): number => Math.sqrt(dx * dx + dz * dz)
 
 /** Whether a point lies inside an outline. */
 export function inRing(x: number, z: number, ring: readonly Vec2[]): boolean {

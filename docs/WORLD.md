@@ -155,6 +155,12 @@ Nobody is modelled after a real person: bodies, clothes and the one plain face a
 
 **Crowd** (`sim/crowd.ts`): walkers go in threes, twos and alone. Company walks side by side after a common point and waits for stragglers. People keep left, make way early for those who come towards them, walk round groups and parked vehicles, wait for a vehicle before they cross, and now and then stop to talk or to look at a phone. Speeds change gradually. The simulation runs in steps of 1/30 s and is interpolated for every picture. Whoever cannot make way in time is put right at once, which shows as a quick shuffle beside a passing bus.
 
+**What everybody costs on the processor.** All of it runs for every picture, so:
+
+- *Ask only who is near.* The crowd keeps for each person a list of whom they may meet, made anew once somebody has gone 0.6 m; a driver looks round once per step and then minds only what is in reach. `sim/obstacles.ts` remembers which squares of ground no wall runs through.
+- *Keep what holds for a while:* the random values behind posture change every few seconds, the ground under somebody who stands does not change at all.
+- *Hand over objects, not numbers.* V8 wraps every number that is given to a function which does not become part of its caller, and throws it away again. `Math.hypot` never becomes part of it; `lengthOf` (`data/plane.ts`) does.
+
 `ground/level.ts` gives the exact height of road, paving, turf or soil at any place, for feet and wheels alike.
 
 ## Vehicles

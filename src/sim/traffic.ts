@@ -7,6 +7,7 @@
  * The front axle follows the lane and draws the rear axle after it, as on a real vehicle.
  */
 import type { LifeData, RoadEdge, VehicleKind } from '../contracts'
+import { lengthOf } from '../data/plane'
 import type { Actors } from './actors'
 import { createRandom } from './random'
 import { VEHICLE_SPECS, type VehicleBody, type VehiclePose } from './vehicle'
@@ -112,12 +113,12 @@ const turnBetween = ([ax, az]: Point, [bx, bz]: Point) => Math.atan2(ax * bz - a
 /** Speed from which a driver comes to rest within some metres, braking less and less towards the end. */
 const halt = (gap: number) => (gap > 0 ? 1.67 * gap ** 0.6 : 0)
 /** The same for slowing down to a speed. */
-const slow = (speed: number, gap: number) => Math.hypot(speed, halt(gap))
+const slow = (speed: number, gap: number) => lengthOf(speed, halt(gap))
 
 function makePath(points: Point[], node: number, spacing = SPACING_M): Path {
   const at = [0]
-  const clean = points.filter(([x, z], i) => i === 0 || Math.hypot(x - points[i - 1][0], z - points[i - 1][1]) > 1e-6)
-  for (let i = 1; i < clean.length; i += 1) at.push(at[i - 1] + Math.hypot(clean[i][0] - clean[i - 1][0], clean[i][1] - clean[i - 1][1]))
+  const clean = points.filter(([x, z], i) => i === 0 || lengthOf(x - points[i - 1][0], z - points[i - 1][1]) > 1e-6)
+  for (let i = 1; i < clean.length; i += 1) at.push(at[i - 1] + lengthOf(clean[i][0] - clean[i - 1][0], clean[i][1] - clean[i - 1][1]))
   const length = at[at.length - 1]
   const count = Math.max(2, Math.round(length / spacing))
   const xs: number[] = []
@@ -148,7 +149,7 @@ function makeLane(points: Point[], offset: number): Path {
     pointOn(centre, d, out)
     pointOn(centre, d + 0.6, ahead)
     pointOn(centre, d - 0.6, behind)
-    const long = Math.hypot(ahead.x - behind.x, ahead.z - behind.z) || 1
+    const long = lengthOf(ahead.x - behind.x, ahead.z - behind.z) || 1
     return [out.x + ((ahead.z - behind.z) / long) * offset, out.z - ((ahead.x - behind.x) / long) * offset]
   })
   for (let pass = 0; pass < 16; pass += 1) {
@@ -174,7 +175,7 @@ function pointOn({ xs, zs, length }: Path, s: number, out: { x: number; z: numbe
 /** The way a path runs at its start or its end. */
 function direction({ xs, zs }: Path, end: boolean): Point {
   const i = end ? xs.length - 1 : 1
-  const length = Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]) || 1
+  const length = lengthOf(xs[i] - xs[i - 1], zs[i] - zs[i - 1]) || 1
   return [(xs[i] - xs[i - 1]) / length, (zs[i] - zs[i - 1]) / length]
 }
 
@@ -186,7 +187,7 @@ function carPasses({ xs, zs }: Path, [ax, az]: Point, clear: Clear): boolean {
   const { wheelbaseM, widthM } = VEHICLE_SPECS.car
   let [rx, rz] = [xs[0] - ax * wheelbaseM, zs[0] - az * wheelbaseM]
   return xs.every((x, i) => {
-    const long = Math.hypot(x - rx, zs[i] - rz) || 1
+    const long = lengthOf(x - rx, zs[i] - rz) || 1
     const [ux, uz] = [(x - rx) / long, (zs[i] - rz) / long]
     rx = x - ux * wheelbaseM
     rz = zs[i] - uz * wheelbaseM
@@ -197,7 +198,7 @@ function carPasses({ xs, zs }: Path, [ax, az]: Point, clear: Clear): boolean {
 /** From one lane into the next: an easy bend, or a tighter one further out where something stands at the corner. */
 function connector(from: Path, to: Path, node: number, uTurn: boolean, clear: Clear): Path {
   const [x0, z0] = [from.xs[from.xs.length - 1], from.zs[from.zs.length - 1]]
-  const long = Math.hypot(to.xs[0] - x0, to.zs[0] - z0)
+  const long = lengthOf(to.xs[0] - x0, to.zs[0] - z0)
   let path = join(from, to, node, uTurn ? 5 : long * 0.41)
   for (const share of uTurn ? [] : [0.5, 0.6, 0.72, 0.85]) {
     if (carPasses(path, direction(from, true), clear)) break
@@ -312,7 +313,7 @@ function distanceTo(path: Path, [x, z]: [number, number]): number {
   let best = Infinity
   for (let s = 0; s <= path.length; s += 2) {
     pointOn(path, s, probe)
-    best = Math.min(best, Math.hypot(probe.x - x, probe.z - z))
+    best = Math.min(best, lengthOf(probe.x - x, probe.z - z))
   }
   return best
 }
@@ -384,6 +385,20 @@ export function createTraffic(
   let carry = 0
   let relocations = 0
   let actors: Actors = {}
+  /** Whom and what a driver minds just now: people, other traffic, vehicles that stand or are the visitor's. */
+  const near = { people: [] as { x: number; z: number }[], traffic: [] as VehicleBody[], vehicles: [] as VehicleBody[], any: false }
+  /** Notes all that is within `reach` metres of a driver, who asks for nothing else while on the way. */
+  const lookRound = ({ body }: Driver, reach: number) => {
+    const { x, z } = body
+    const { people, traffic, vehicles } = near
+    const close = (other: VehicleBody) => squared(other.x - x, other.z - z) < (reach + VEHICLE_SPECS[other.kind].lengthM / 2) ** 2
+    people.length = traffic.length = vehicles.length = 0
+    for (const person of actors.people ?? NONE) if (squared(person.x - x, person.z - z) < reach * reach) people.push(person)
+    for (const other of drivers) if (other.body !== body && close(other.body)) traffic.push(other.body)
+    for (const other of actors.vehicles ?? NONE) if (close(other)) vehicles.push(other)
+    const { player } = actors
+    near.any = people.length + traffic.length + vehicles.length > 0 || (!!player && squared(player[0] - x, player[1] - z) < reach * reach)
+  }
 
   const round = convoy ? convoyRound(lanes, convoy.from, convoy.via) : []
   /** How far along the round each of its paths begins, and the whole way round. */
@@ -419,7 +434,7 @@ export function createTraffic(
     const toward = Math.atan2(wayX - probe.x, probe.z - wayZ)
     onRoute(route, front, probe)
     const [dx, dz] = [probe.x - rear.x, probe.z - rear.z]
-    const long = Math.hypot(dx, dz) || 1
+    const long = lengthOf(dx, dz) || 1
     const [ux, uz] = [dx / long, dz / long]
     pose.rearX = probe.x - ux * wheelbaseM
     pose.rearZ = probe.z - uz * wheelbaseM
@@ -463,19 +478,19 @@ export function createTraffic(
     found.what = 0
     found.speed = 0
     found.beside = false
-    for (const other of drivers) if (other !== self && overlap(x, z, r, other.body) > 0) return meet(self, TRAFFIC, other.body)
-    for (const body of actors.vehicles ?? NONE) if (overlap(x, z, r, body) > 0) return meet(self, PEOPLE, body)
+    for (const body of near.traffic) if (overlap(x, z, r, body) > 0) return meet(self, TRAFFIC, body)
+    for (const body of near.vehicles) if (overlap(x, z, r, body) > 0) return meet(self, PEOPLE, body)
     const { player } = actors
     if (player) {
       const far = squared(player[0] - x, player[1] - z)
       if (far < (r + PLAYER_RADIUS) ** 2) return meet(self, PEOPLE)
       if (far < (r + PLAYER_RADIUS + BESIDE_M) ** 2) found.beside = true
     }
-    const near = (r + PERSON_RADIUS) ** 2
+    const touched = (r + PERSON_RADIUS) ** 2
     const beside = (r + PERSON_RADIUS + BESIDE_M) ** 2
-    for (const person of actors.people ?? NONE) {
+    for (const person of near.people) {
       const far = squared(person.x - x, person.z - z)
-      if (far < near) return meet(self, PEOPLE)
+      if (far < touched) return meet(self, PEOPLE)
       if (far < beside) found.beside = true
     }
     return 0
@@ -483,6 +498,7 @@ export function createTraffic(
 
   /** Total overlap of this vehicle, at a place, with everything else. */
   const crush = (self: Driver, at: VehiclePose): number => {
+    if (!near.any) return 0
     const spec = VEHICLE_SPECS[self.body.kind]
     const r = spec.widthM / 2
     const count = Math.ceil((spec.lengthM - spec.widthM) / r) + 1
@@ -491,12 +507,12 @@ export function createTraffic(
       const along = (i / Math.max(1, count - 1) - 0.5) * (spec.lengthM - spec.widthM)
       const x = at.x + Math.sin(at.heading) * along
       const z = at.z - Math.cos(at.heading) * along
-      for (const other of drivers) if (other !== self) total += overlap(x, z, r, other.body)
-      for (const body of actors.vehicles ?? NONE) total += overlap(x, z, r, body)
+      for (const body of near.traffic) total += overlap(x, z, r, body)
+      for (const body of near.vehicles) total += overlap(x, z, r, body)
       const { player } = actors
       if (player) total += Math.max(0, r + PLAYER_RADIUS - Math.sqrt(squared(player[0] - x, player[1] - z)))
       const reach = r + PERSON_RADIUS
-      for (const person of actors.people ?? NONE) {
+      for (const person of near.people) {
         const far = squared(person.x - x, person.z - z)
         if (far < reach * reach) total += reach - Math.sqrt(far)
       }
@@ -534,6 +550,7 @@ export function createTraffic(
   /** Puts a driver on a random lane, well clear of everything; a bus of the convoy stays on its round. */
   const place = (driver: Driver, index: number, allowed?: typeof canRelocate): boolean => {
     refused = false
+    lookRound(driver, Infinity)
     const spec = VEHICLE_SPECS[driver.body.kind]
     const player = actors.player ?? actors.vehicles?.[0]
     const playerX = Array.isArray(player) ? player[0] : (player as VehicleBody | undefined)?.x
@@ -547,7 +564,7 @@ export function createTraffic(
       pointOn(lane, s, probe)
       const x = probe.x
       const z = probe.z
-      if (playerX !== undefined && playerZ !== undefined && Math.hypot(x - playerX, z - playerZ) < 60) continue
+      if (playerX !== undefined && playerZ !== undefined && lengthOf(x - playerX, z - playerZ) < 60) continue
       if (touching(driver, x, z, spec.lengthM / 2 + 4)) continue
       if (allowed && !allowed({ x: driver.body.x, z: driver.body.z }, { x, z })) {
         refused = true
@@ -607,7 +624,9 @@ export function createTraffic(
     const spec = VEHICLE_SPECS[body.kind]
     const half = spec.lengthM / 2
     const { speed } = body
-    Object.assign(body.last, { x: body.x, z: body.z, heading: body.heading })
+    body.last.x = body.x
+    body.last.z = body.z
+    body.last.heading = body.heading
     let cruise = CRUISE[body.kind]
     const leader = driver.convoy?.follows
     if (leader && behindBy(driver, leader) > CONVOY_STRAGGLE_M) cruise *= 1.3
@@ -662,8 +681,10 @@ export function createTraffic(
 
     // Anything in the lane ahead, and people right beside it.
     const look = early + (speed * speed) / 4.4 + GAP_M + 3.5
+    // As far as it looks, and some metres more: its width, the room it leaves them, and what bends take it off its lane.
+    lookRound(driver, half + look + 6)
     let careful = false
-    for (let d = 0.3; d <= look; d += 0.7) {
+    for (let d = 0.3; near.any && d <= look; d += 0.7) {
       onRoute(route, driver.s + half - spec.widthM / 2 + d, probe)
       if (touching(driver, probe.x, probe.z, spec.widthM / 2 + 0.02)) {
         limit(slow(found.speed, d - GAP_M - early - found.speed * 0.7), found.what)

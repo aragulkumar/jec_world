@@ -77,6 +77,17 @@ interface Track {
   seed: number
 }
 
+/** Height of the ground under the wheels: front left, front right, rear left, rear right. */
+function under({ kind, x, z, heading }: FleetVehicle): [number, number, number, number] {
+  const { wheelbaseM, rearM, widthM } = VEHICLE_SPECS[kind]
+  const [fx, fz] = [Math.sin(heading), -Math.cos(heading)]
+  const front = wheelbaseM - rearM
+  const half = TWO_WHEELED[kind] ? 0 : widthM * 0.42
+  // Left of the way ahead is (fz, -fx).
+  const at = (ahead: number, left: number) => groundLevel(x + fx * ahead + fz * left, z + fz * ahead - fx * left)
+  return [at(front, half), at(front, -half), at(-rearM, half), at(-rearM, -half)]
+}
+
 export interface VehicleScene {
   camera: THREE.PerspectiveCamera
   /** height of the picture in CSS pixels */
@@ -311,22 +322,14 @@ export class Vehicles {
   /** Wheels, springs and balance of a vehicle as time goes on. */
   private follow(vehicle: FleetVehicle, ridden: boolean, now: number, dt: number): Track {
     const spec = VEHICLE_SPECS[vehicle.kind]
-    const [fx, fz] = [Math.sin(vehicle.heading), -Math.cos(vehicle.heading)]
-    const front = spec.wheelbaseM - spec.rearM
-    const half = TWO_WHEELED[vehicle.kind] ? 0 : spec.widthM * 0.42
-    // Front left, front right, rear left, rear right; left of the way ahead is (fz, -fx).
-    const under = () =>
-      [[front, half], [front, -half], [-spec.rearM, half], [-spec.rearM, -half]].map(([ahead, left]) =>
-        groundLevel(vehicle.x + fx * ahead + fz * left, vehicle.z + fz * ahead - fx * left),
-      ) as [number, number, number, number]
     let track = this.tracks.get(vehicle.id)
     if (!track) {
       let seed = 0
       for (let i = 0; i < vehicle.id.length; i += 1) seed = (seed * 31 + vehicle.id.charCodeAt(i)) % 997
-      track = { rolled: seed, rest: 1, ride: createRide(under(), vehicle.kind, ridden), still: SETTLE_S, at: now, color: new THREE.Color(vehicle.colour), seed: seed % 32 }
+      track = { rolled: seed, rest: 1, ride: createRide(under(vehicle), vehicle.kind, ridden), still: SETTLE_S, at: now, color: new THREE.Color(vehicle.colour), seed: seed % 32 }
       this.tracks.set(vehicle.id, track)
     }
-    if (now - track.at > FORGET_S) track.ride = createRide(under(), vehicle.kind, ridden)
+    if (now - track.at > FORGET_S) track.ride = createRide(under(vehicle), vehicle.kind, ridden)
     track.at = now
     track.still = Math.abs(vehicle.speed) > 0.01 ? 0 : track.still + dt
     track.rolled += vehicle.speed * dt
@@ -335,7 +338,7 @@ export class Vehicles {
     const settled = track.still > SETTLE_S && (!TWO_WHEELED[vehicle.kind] || (!ridden && Math.abs(track.ride.roll - ON_STAND) < 0.002))
     if (settled) return track
     const { speed, along, aside } = vehicle
-    stepRide(track.ride, vehicle.kind, { speed, along, aside, ground: under(), wheelbaseM: spec.wheelbaseM, trackM: spec.widthM * 0.84, rest: track.rest, ridden }, dt)
+    stepRide(track.ride, vehicle.kind, { speed, along, aside, ground: under(vehicle), wheelbaseM: spec.wheelbaseM, trackM: spec.widthM * 0.84, rest: track.rest, ridden }, dt)
     return track
   }
 

@@ -7,6 +7,7 @@
  * people in one place or somebody inside a wall or a vehicle, is put right at once.
  */
 import type { LifeData } from '../contracts'
+import { lengthOf } from '../data/plane'
 import type { Actors } from './actors'
 import type { Obstacles } from './obstacles'
 import { createRandom } from './random'
@@ -25,6 +26,11 @@ const EASY = 1.7
 const URGENT = 9
 /** Plaza walks draw more people per metre than the pavement beside a road. */
 const FOOT_DRAW = 4
+/** People mind others who are this close, and vehicles in a radius that grows with their speed. */
+const MIND_M = 5
+/** Who is near whom is worked out anew once somebody has gone this far; a jump out of the way in between may be as long as `JUMP_M`. */
+const DRIFT_M = 0.6
+const JUMP_M = 0.65
 
 export interface CrowdPerson {
   x: number
@@ -132,6 +138,31 @@ interface Agent {
   lookS: number
   shiftS: number
   phoneS: number
+  /** where they were found to be clear of walls and posts */
+  freeX: number
+  freeZ: number
+  /** where they were when it was last worked out who is near whom, and whom they may have to mind since then */
+  wasX: number
+  wasZ: number
+  near: Agent[]
+}
+
+/** Somebody to keep clear of, and how they move. */
+type Mover = Pick<Agent, 'x' | 'z' | 'vx' | 'vz'>
+const apart2 = (a: Mover, b: Mover) => (b.x - a.x) ** 2 + (b.z - a.z) ** 2
+
+/** What people need to know of a vehicle, worked out once for everybody. */
+interface Hazard {
+  x: number
+  z: number
+  fx: number
+  fz: number
+  speed: number
+  /** metres it covers while people get out of its way, and the distance at which they look at it at all */
+  ahead: number
+  reach: number
+  halfWidth: number
+  halfLength: number
 }
 
 function buildPaths(life: LifeData, obstacles: Obstacles): Path[] {
@@ -147,7 +178,7 @@ function buildPaths(life: LifeData, obstacles: Obstacles): Path[] {
       for (let i = 1; i < points.length; i += 1) {
         const [ax, az] = points[i - 1]
         const [bx, bz] = points[i]
-        const length = Math.hypot(bx - ax, bz - az)
+        const length = lengthOf(bx - ax, bz - az)
         const dx = (bx - ax) / length
         const dz = (bz - az) / length
         const count = Math.max(1, Math.ceil(length / 2))
@@ -159,7 +190,7 @@ function buildPaths(life: LifeData, obstacles: Obstacles): Path[] {
           }
           obstacles.resolve(point, RADIUS + 0.15)
           const last = path.xs.length - 1
-          if (last >= 0) path.length += Math.hypot(point.x - path.xs[last], point.z - path.zs[last])
+          if (last >= 0) path.length += lengthOf(point.x - path.xs[last], point.z - path.zs[last])
           path.xs.push(point.x)
           path.zs.push(point.z)
           path.at.push(path.length)
@@ -247,6 +278,7 @@ export function createCrowd(
     const agent: Agent = {
       body, party, x, z, heading, px: x, pz: z, ph: heading, vx: 0, vz: 0, back: 0, left: 0,
       homeX: x, homeZ: z, homeTurn: heading, seat, post: null, lookS: between(0, 3), shiftS: between(4, 30), phoneS: 0,
+      freeX: NaN, freeZ: NaN, wasX: NaN, wasZ: NaN, near: [],
     }
     party.members.push(agent)
     agents.push(agent)
@@ -263,7 +295,7 @@ export function createCrowd(
     pointOn(path, s, spot)
     const { x, z, fx, fz } = spot
     const places = RANKS[count - 1].map(([back, side]) => ({ x: x - fx * back + fz * side, z: z - fz * back - fx * side }))
-    if (places.some((place) => obstacles.solid(place.x, place.z) || agents.some((other) => Math.hypot(other.x - place.x, other.z - place.z) < 2))) continue
+    if (places.some((place) => obstacles.solid(place.x, place.z) || agents.some((other) => lengthOf(other.x - place.x, other.z - place.z) < 2))) continue
     // Company slows people down, and so does a phone.
     const phone = count === 1 && random() < 0.28
     const party = newParty(path, x, z, phone ? between(0.88, 1.05) : count === 1 ? between(1.15, 1.6) : count === 2 ? between(1.05, 1.32) : between(1, 1.22))
@@ -312,8 +344,58 @@ export function createCrowd(
     guard.post = post
     guard.body.guard = index
   })
-  const together = parties.filter((party) => !party.path && party.members.length > 1)
-  const radiusOf = new Map(together.map((party) => [party, Math.max(...party.members.map((item) => Math.hypot(item.x - party.x, item.z - party.z)))]))
+  /** Those who stand or sit on the ground together. Whoever shares a bench keeps to it. */
+  const groups = parties
+    .filter((party) => !party.path && party.members.length > 1 && !party.members[0].body.seatM)
+    .map((party) => ({ party, x: party.x, z: party.z, vx: 0, vz: 0, radius: Math.max(...party.members.map((item) => lengthOf(item.x - party.x, item.z - party.z))) }))
+  const visitor: Mover = { x: 0, z: 0, vx: 0, vz: 0 }
+  /** Whoever is met one by one; those who stand or sit together are passed as a group. */
+  const single = agents.filter(({ party }) => party.path || party.members.length === 1)
+  /** Two by two everybody who may touch before it is worked out anew, in the order of `agents`. */
+  const pairs: Agent[] = []
+  const hazards: Hazard[] = []
+  let hazardous = 0
+
+  /** Works out who is near whom, if somebody has gone far enough since the last time. */
+  const sortOut = () => {
+    if (agents.every((self) => Math.abs(self.x - self.wasX) <= DRIFT_M && Math.abs(self.z - self.wasZ) <= DRIFT_M)) return
+    const touch = SPACING + 2 * DRIFT_M + JUMP_M
+    const mind = MIND_M + 2 * (DRIFT_M + JUMP_M)
+    pairs.length = 0
+    for (let i = 0; i < agents.length; i += 1) {
+      const self = agents[i]
+      self.wasX = self.x
+      self.wasZ = self.z
+      self.near.length = 0
+      for (const other of single) {
+        if (other.party !== self.party && Math.abs(other.x - self.x) < mind && Math.abs(other.z - self.z) < mind) self.near.push(other)
+      }
+      for (let j = i + 1; j < agents.length; j += 1) {
+        const other = agents[j]
+        if (Math.abs(other.x - self.x) < touch && Math.abs(other.z - self.z) < touch) pairs.push(self, other)
+      }
+    }
+  }
+
+  const lookOut = (vehicles: Actors['vehicles'] = []) => {
+    hazardous = vehicles.length
+    for (let i = 0; i < hazardous; i += 1) {
+      const { x, z, heading, speed: goes, intent, kind } = vehicles[i]
+      const { lengthM, widthM } = VEHICLE_SPECS[kind]
+      const hazard = (hazards[i] ??= { x: 0, z: 0, fx: 0, fz: 0, speed: 0, ahead: 0, reach: 0, halfWidth: 0, halfLength: 0 })
+      // Way is made for a driver who wants to go, before the vehicle moves.
+      const speed = intent ?? goes
+      hazard.x = x
+      hazard.z = z
+      hazard.fx = Math.sin(heading)
+      hazard.fz = -Math.cos(heading)
+      hazard.speed = speed
+      hazard.ahead = Math.abs(speed) * 1.6
+      hazard.reach = lengthM / 2 + hazard.ahead + 2
+      hazard.halfWidth = widthM / 2
+      hazard.halfLength = lengthM / 2
+    }
+  }
 
   /** Who talks, and who looks at whom. */
   const converse = (party: Party) => {
@@ -328,7 +410,8 @@ export function createCrowd(
       // The others turn to whoever has begun to speak, each a little later.
       if (party.speaker >= 0) for (const member of members) member.lookS = Math.min(member.lookS, between(0.15, 0.8))
     }
-    members.forEach((self, index) => {
+    for (let index = 0; index < members.length; index += 1) {
+      const self = members[index]
       const { body } = self
       self.phoneS = Math.max(0, self.phoneS - STEP_S)
       const speaking = index === party.speaker
@@ -352,14 +435,14 @@ export function createCrowd(
       }
       body.busy = self.phoneS > 0 ? 'phone' : members.length > 1 && still ? 'talk' : null
       if (body.busy === 'phone') body.look = null
-    })
+    }
   }
 
   /** Guards turn to whoever comes: a vehicle, the visitor, somebody on foot. */
   const watch = (self: Agent, post: LifeData['guards'][number], actors: Actors) => {
     let nearest = 1
     const see = (x: number, z: number, reach: number) => {
-      const share = Math.hypot(x - self.x, z - self.z) / reach
+      const share = lengthOf(x - self.x, z - self.z) / reach
       if (share >= nearest) return
       nearest = share
       probe.x = x
@@ -367,7 +450,10 @@ export function createCrowd(
     }
     for (const vehicle of actors.vehicles ?? []) if (Math.abs(vehicle.speed) > 0.5) see(vehicle.x, vehicle.z, 24)
     if (actors.player) see(actors.player[0], actors.player[1], 11)
-    for (const other of agents) if (other.party.path && !other.party.halted) see(other.x, other.z, 8)
+    for (let i = 0; i < single.length; i += 1) {
+      const other = single[i]
+      if (other.party.path && !other.party.halted && Math.abs(other.x - self.x) < 8) see(other.x, other.z, 8)
+    }
     const aside = nearest < 1 ? turnTo(post.heading, Math.atan2(probe.x - self.x, self.z - probe.z)) : 0
     // Nobody turns their back to the road for somebody behind them.
     const heeded = nearest < 1 && Math.abs(aside) < 2.2
@@ -382,14 +468,13 @@ export function createCrowd(
       const [fx, fz] = [Math.sin(vehicle.heading), -Math.cos(vehicle.heading)]
       const [dx, dz] = [party.x - party.ox / 2 - vehicle.x, party.z - party.oz / 2 - vehicle.z]
       const along = dx * fx + dz * fz
-      return along > -3 && along < 5 + vehicle.speed * 4 && Math.abs(dx * -fz + dz * fx) < 4 + Math.hypot(party.ox, party.oz) / 2
+      return along > -3 && along < 5 + vehicle.speed * 4 && Math.abs(dx * -fz + dz * fx) < 4 + lengthOf(party.ox, party.oz) / 2
     })
 
   /** Moves the point on that a walking party follows. */
   const lead = (party: Party, actors: Actors) => {
     const path = party.path as Path
     const { members } = party
-    const mean = (read: (item: Agent) => number) => members.reduce((sum, item) => sum + read(item), 0) / members.length
     party.timer -= STEP_S
     if (party.halted) {
       if (party.timer > 0) return
@@ -397,20 +482,22 @@ export function createCrowd(
       party.timer = between(50, 190)
       if (members.length === 1 && random() > 0.3) members[0].phoneS = 0
     } else if (party.timer <= 0) {
-      const clear = party.s > 2 && party.s < path.length - 4 && Math.hypot(party.ox, party.oz) < 0.2
-      if (!clear || agents.some((other) => other.party !== party && Math.hypot(other.x - members[0].x, other.z - members[0].z) < 2.5)) party.timer = 2
+      const clear = party.s > 2 && party.s < path.length - 4 && lengthOf(party.ox, party.oz) < 0.2
+      if (!clear || agents.some((other) => other.party !== party && lengthOf(other.x - members[0].x, other.z - members[0].z) < 2.5)) party.timer = 2
       else halt(party)
       if (party.halted) return
     }
 
     // It waits for those who fall behind.
-    const lag = mean((item) => Math.hypot(slotX(item) - item.x, slotZ(item) - item.z)) - party.pace * AIM_S
+    let behind = 0
+    for (const item of members) behind += lengthOf(slotX(item) - item.x, slotZ(item) - item.z)
+    const lag = behind / members.length - party.pace * AIM_S
     let go = party.pace * STEP_S * clamp(1.6 - lag * 1.6, 0, 1)
     if (party.waitS > 0) {
       party.waitS = roadBusy(party, actors) ? party.waitS - STEP_S : 0
       go = 0
     }
-    const off = Math.hypot(party.ox, party.oz)
+    const off = lengthOf(party.ox, party.oz)
     if (off > 0) {
       // Across and along at once, no faster than they walk.
       const keep = Math.max(0, off - go * 0.8) / off
@@ -424,14 +511,16 @@ export function createCrowd(
       const [x, z] = [spot.x + party.ox, spot.z + party.oz]
       const next = path.next[Math.floor(random() * path.next.length)]
       take(party, next, 0, x, z)
-      party.waitS = Math.hypot(party.ox, party.oz) > 2.5 && roadBusy(party, actors) ? 9 : 0
+      party.waitS = lengthOf(party.ox, party.oz) > 2.5 && roadBusy(party, actors) ? 9 : 0
     }
     place(party)
-    const blocked = party.waitS === 0 && mean((item) => Math.hypot(item.vx, item.vz)) < 0.3
-    party.blockedS = blocked ? party.blockedS + STEP_S : 0
+    let speeds = 0
+    for (const item of members) speeds += lengthOf(item.vx, item.vz)
+    party.blockedS = party.waitS === 0 && speeds / members.length < 0.3 ? party.blockedS + STEP_S : 0
     // Something is in the way for good: turn back.
     if (party.blockedS > 6 && path.reverse) {
-      take(party, path.reverse, Math.max(0, path.reverse.length - party.s), mean((item) => item.x), mean((item) => item.z))
+      const [x, z] = [members.reduce((sum, item) => sum + item.x, 0) / members.length, members.reduce((sum, item) => sum + item.z, 0) / members.length]
+      take(party, path.reverse, Math.max(0, path.reverse.length - party.s), x, z)
       place(party)
     }
   }
@@ -450,7 +539,7 @@ export function createCrowd(
     const ease = STEP_S / 0.45
     const fx = party.fx + (spot.fx - party.fx) * ease
     const fz = party.fz + (spot.fz - party.fz) * ease
-    const length = Math.hypot(fx, fz)
+    const length = lengthOf(fx, fz)
     if (length > 0.05) [party.fx, party.fz] = [fx / length, fz / length]
     else [party.fx, party.fz] = [spot.fz, -spot.fx]
   }
@@ -479,7 +568,7 @@ export function createCrowd(
     const [mx, mz] = [members.reduce((sum, item) => sum + item.homeX, 0) / members.length, members.reduce((sum, item) => sum + item.homeZ, 0) / members.length]
     for (const member of members) {
       const [dx, dz] = [member.homeX - mx, member.homeZ - mz]
-      const distance = Math.hypot(dx, dz) || 1
+      const distance = lengthOf(dx, dz) || 1
       const room = Math.max(distance, 0.5 + 0.06 * members.length)
       member.homeX = mx + (dx / distance) * room
       member.homeZ = mz + (dz / distance) * room
@@ -503,27 +592,29 @@ export function createCrowd(
         const { x: aroundX, z: aroundZ } = self.post ?? { x: self.homeX, z: self.homeZ }
         const [x, z] = [aroundX + between(-0.09, 0.09), aroundZ + between(-0.09, 0.09)]
         // Never further than a step from where the group stands.
-        const group = radiusOf.get(party)
-        if (!group || Math.abs(Math.hypot(x - party.x, z - party.z) - group) < 0.1) [self.homeX, self.homeZ] = [x, z]
+        const group = groups.find((item) => item.party === party)
+        if (!group || Math.abs(lengthOf(x - party.x, z - party.z) - group.radius) < 0.1) [self.homeX, self.homeZ] = [x, z]
         self.homeTurn += between(-0.2, 0.2)
         if (group) self.homeTurn += turnTo(self.homeTurn, Math.atan2(party.x - self.homeX, self.homeZ - party.z)) * 0.4
       }
       wish.x = (self.homeX - self.x) / AIM_S
       wish.z = (self.homeZ - self.z) / AIM_S
-      if (Math.hypot(wish.x, wish.z) < 0.03) wish.x = wish.z = 0
+      if (lengthOf(wish.x, wish.z) < 0.03) wish.x = wish.z = 0
     }
     const most = going ? party.pace * 1.35 : 1.1
-    const speed = Math.hypot(wish.x, wish.z)
+    const speed = lengthOf(wish.x, wish.z)
     if (speed > most) {
       wish.x *= most / speed
       wish.z *= most / speed
     }
   }
 
-  /** Bends the wish so as to pass something that is at dx, dz and moves with ox, oz at a distance of `room`. */
-  const pass = (self: Agent, dx: number, dz: number, ox: number, oz: number, room: number, share: number) => {
-    const wx = self.vx - ox
-    const wz = self.vz - oz
+  /** Bends the wish so as to pass somebody at a distance of `room`. */
+  const pass = (self: Agent, other: Mover, room: number, share: number) => {
+    const dx = other.x - self.x
+    const dz = other.z - self.z
+    const wx = self.vx - other.vx
+    const wz = self.vz - other.vz
     const speed2 = wx * wx + wz * wz
     const closing = dx * wx + dz * wz
     if (speed2 < 0.02 || closing <= 0) return
@@ -531,11 +622,11 @@ export function createCrowd(
     if (t >= 3) return
     let mx = dx - wx * t
     let mz = dz - wz * t
-    let miss = Math.hypot(mx, mz)
+    let miss = lengthOf(mx, mz)
     if (miss >= room) return
     if (miss < 0.12) {
       // Straight at each other: both keep to the left.
-      const own = Math.hypot(self.vx, self.vz) || 1
+      const own = lengthOf(self.vx, self.vz) || 1
       mx = -self.vz / own
       mz = self.vx / own
       miss = 1
@@ -554,7 +645,7 @@ export function createCrowd(
    * someone is as seen from it, to its right and ahead, `hu` and `hv` how much room to give it.
    */
   const round = (u: number, v: number, fx: number, fz: number, hu: number, hv: number) => {
-    const speed = Math.hypot(wish.x, wish.z)
+    const speed = lengthOf(wish.x, wish.z)
     if (speed < 0.2) return
     const wu = (wish.x * -fz + wish.z * fx) / speed
     const wv = (wish.x * fx + wish.z * fz) / speed
@@ -592,20 +683,11 @@ export function createCrowd(
     const moving = self.vx * self.vx + self.vz * self.vz > 0.04
     let sudden = EASY
     if (moving) {
-      for (const other of agents) {
-        if (other.party === party || (!other.party.path && other.party.members.length > 1)) continue
-        const dx = other.x - self.x
-        const dz = other.z - self.z
-        if (dx * dx + dz * dz > 25) continue
-        pass(self, dx, dz, other.vx, other.vz, COMFORT_M, other.vx * other.vx + other.vz * other.vz > 0.04 ? 0.6 : 1)
+      for (const other of self.near) {
+        if (apart2(self, other) <= MIND_M * MIND_M) pass(self, other, COMFORT_M, other.vx * other.vx + other.vz * other.vz > 0.04 ? 0.6 : 1)
       }
       // A group is walked round, not through.
-      for (const group of together) {
-        if (group === party) continue
-        const dx = group.x - self.x
-        const dz = group.z - self.z
-        if (dx * dx + dz * dz < 49) pass(self, dx, dz, 0, 0, (radiusOf.get(group) as number) + 0.6, 1)
-      }
+      for (const group of groups) if (group.party !== party && apart2(self, group) < 49) pass(self, group, group.radius + 0.6, 1)
       // Trees, posts and walls: the point they are about to reach is pushed clear of them.
       probe.x = self.x + self.vx * 0.7
       probe.z = self.z + self.vz * 0.7
@@ -619,9 +701,9 @@ export function createCrowd(
     if (player) {
       const dx = self.x - player[0]
       const dz = self.z - player[1]
-      const distance = Math.hypot(dx, dz)
+      const distance = lengthOf(dx, dz)
       const reach = self.seat === null ? 1.35 : 0.7
-      const atHome = !party.path && Math.hypot(self.homeX - player[0], self.homeZ - player[1]) < reach
+      const atHome = !party.path && lengthOf(self.homeX - player[0], self.homeZ - player[1]) < reach
       if (atHome) wish.x = wish.z = 0
       if (distance < reach && distance > 1e-6) {
         const push = clamp((reach - distance) * 4, 0, 1.7)
@@ -630,24 +712,21 @@ export function createCrowd(
         wish.x += (dx / distance) * (push - toward)
         wish.z += (dz / distance) * (push - toward)
         sudden = 4
-      } else if (moving) pass(self, -dx, -dz, 0, 0, 1.2, 1)
+      } else if (moving) {
+        visitor.x = player[0]
+        visitor.z = player[1]
+        pass(self, visitor, 1.2, 1)
+      }
     }
-    for (const vehicle of actors.vehicles ?? []) {
-      const spec = VEHICLE_SPECS[vehicle.kind]
-      // Way is made for a driver who wants to go, before the vehicle moves.
-      const speed = vehicle.intent ?? vehicle.speed
-      const ahead = Math.abs(speed) * 1.6
-      const reach = spec.lengthM / 2 + ahead + 2
-      const dx = self.x - vehicle.x
-      const dz = self.z - vehicle.z
-      if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue
-      const fx = Math.sin(vehicle.heading)
-      const fz = -Math.cos(vehicle.heading)
+    for (let i = 0; i < hazardous; i += 1) {
+      const hazard = hazards[i]
+      const dx = self.x - hazard.x
+      const dz = self.z - hazard.z
+      if (Math.abs(dx) > hazard.reach || Math.abs(dz) > hazard.reach) continue
+      const { fx, fz, speed, ahead, halfWidth, halfLength } = hazard
       const u = dx * -fz + dz * fx
       let v = dx * fx + dz * fz
       if (speed < 0) v = -v
-      const halfWidth = spec.widthM / 2
-      const halfLength = spec.lengthM / 2
       const side = u >= 0 ? 1 : -1
       if (Math.abs(speed) < 1) round(u, dx * fx + dz * fz, fx, fz, halfWidth + 0.5, halfLength + 0.5)
       const near = Math.abs(speed) < 1 ? 0.35 : 0.6
@@ -673,6 +752,7 @@ export function createCrowd(
   }
 
   const tick = (actors: Actors) => {
+    sortOut()
     for (const party of parties) {
       converse(party)
       if (party.path) lead(party, actors)
@@ -686,32 +766,32 @@ export function createCrowd(
       const most = heed(self, actors) * STEP_S
       const ax = wish.x - self.vx
       const az = wish.z - self.vz
-      const change = Math.hypot(ax, az)
+      const change = lengthOf(ax, az)
       const share = change > most ? most / change : 1
       self.vx += ax * share
       self.vz += az * share
-      if (Math.hypot(self.vx, self.vz) < 0.015) self.vx = self.vz = 0
+      if (lengthOf(self.vx, self.vz) < 0.015) self.vx = self.vz = 0
       self.x += self.vx * STEP_S
       self.z += self.vz * STEP_S
     }
-    for (let i = 0; i < agents.length; i += 1) {
-      const a = agents[i]
-      for (let j = i + 1; j < agents.length; j += 1) {
-        const b = agents[j]
-        const dx = b.x - a.x
-        const dz = b.z - a.z
-        if (Math.abs(dx) >= SPACING || Math.abs(dz) >= SPACING) continue
-        const distance = Math.hypot(dx, dz)
-        if (distance >= SPACING) continue
-        const half = (SPACING - distance) / 2
-        // Coincident walkers separate along x.
-        const nx = distance > 1e-6 ? dx / distance : 1
-        const nz = distance > 1e-6 ? dz / distance : 0
-        a.x -= nx * half
-        a.z -= nz * half
-        b.x += nx * half
-        b.z += nz * half
-      }
+    // Somebody may have had to jump out of the way of a vehicle.
+    sortOut()
+    for (let i = 0; i < pairs.length; i += 2) {
+      const a = pairs[i]
+      const b = pairs[i + 1]
+      const dx = b.x - a.x
+      const dz = b.z - a.z
+      if (Math.abs(dx) >= SPACING || Math.abs(dz) >= SPACING) continue
+      const distance = lengthOf(dx, dz)
+      if (distance >= SPACING) continue
+      const half = (SPACING - distance) / 2
+      // Coincident walkers separate along x.
+      const nx = distance > 1e-6 ? dx / distance : 1
+      const nz = distance > 1e-6 ? dz / distance : 0
+      a.x -= nx * half
+      a.z -= nz * half
+      b.x += nx * half
+      b.z += nz * half
     }
     for (const self of agents) finish(self)
   }
@@ -725,24 +805,31 @@ export function createCrowd(
       self.z = self.homeZ
       return
     }
-    obstacles.resolve(self, RADIUS)
-    if (obstacles.solid(self.x, self.z)) {
-      self.x = self.px
-      self.z = self.pz
+    const { x, z } = self
+    // Most stand still, where there was nothing in the way a moment ago.
+    if (x !== self.freeX || z !== self.freeZ) {
+      obstacles.resolve(self, RADIUS)
+      if (obstacles.solid(self.x, self.z)) {
+        self.x = self.px
+        self.z = self.pz
+      } else if (self.x === x && self.z === z) {
+        self.freeX = x
+        self.freeZ = z
+      }
     }
     const mx = (self.x - self.px) / STEP_S
     const mz = (self.z - self.pz) / STEP_S
-    const moved = Math.hypot(mx, mz)
+    const moved = lengthOf(mx, mz)
     // Held up by something: no speed is saved up behind it.
-    if (moved < Math.hypot(self.vx, self.vz) - 0.05) {
+    if (moved < lengthOf(self.vx, self.vz) - 0.05) {
       self.vx = mx
       self.vz = mz
     }
-    const speed = Math.hypot(self.vx, self.vz)
+    const speed = lengthOf(self.vx, self.vz)
     const stays = !party.path || party.halted
-    const near = Math.hypot(self.x - self.homeX, self.z - self.homeZ) < 0.3
+    const near = lengthOf(self.x - self.homeX, self.z - self.homeZ) < 0.3
     const wanted = speed > 0.35 || (speed > 0.2 && !near) ? Math.atan2(self.vx, -self.vz) : stays ? self.homeTurn : self.heading
-    const turn = turnTo(self.heading, wanted)
+    const turn = wanted === self.heading ? 0 : turnTo(self.heading, wanted)
     self.heading += clamp(turn * 5, -2.8, 2.8) * STEP_S
     body.speed = speed
     body.pose = speed > 0.22 ? 'walk' : self.seat !== null && stays && near ? 'sit' : 'stand'
@@ -761,6 +848,7 @@ export function createCrowd(
     people: agents.map((item) => item.body),
     step(dt, actors = {}) {
       const passed = Math.max(0, Math.min(0.25, dt))
+      lookOut(actors.vehicles)
       while (early < passed - 1e-9) {
         tick(actors)
         early += STEP_S
