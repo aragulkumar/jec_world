@@ -9,12 +9,14 @@ import * as THREE from 'three'
 import type { Quality } from '../../contracts'
 import type { CampusData, Structure } from '../../data/campus'
 import { pastMap } from '../ground/country'
+import { lend } from '../lend'
 import { shadeState } from '../light/shade'
+import { contactShade } from '../textures'
 import { usePainted } from '../usePainted'
 import { breeze } from '../wind'
 import { FarPictures, farGeometry } from './distant'
 import { floraMaterials, floraUniforms, packLook } from './floraShader'
-import { footShade } from './footShade'
+import { footGeometry, footMaterial } from './footShade'
 import { grow } from './grow'
 import { leafTexture } from './leafPictures'
 import { plantsOf, type Plant } from './plants'
@@ -43,11 +45,19 @@ class Grove {
   private readonly seats = new Map<Plant, number>()
   private readonly free: number[] = []
 
-  constructor(geometries: THREE.BufferGeometry[], material: THREE.Material, shade: THREE.Material, size: number) {
-    const sum = (read: (geometry: THREE.BufferGeometry) => number) => geometries.reduce((total, geometry) => total + read(geometry), 0)
-    this.mesh = new THREE.BatchedMesh(size, sum((g) => g.getAttribute('position').count), sum((g) => g.index?.count ?? 0), material)
+  constructor(grown: () => THREE.BufferGeometry[], material: THREE.Material, shade: THREE.Material, size: number) {
+    const pack = () => {
+      const geometries = grown()
+      const sum = (read: (geometry: THREE.BufferGeometry) => number) => geometries.reduce((total, geometry) => total + read(geometry), 0)
+      const mesh = new THREE.BatchedMesh(size, sum((g) => g.getAttribute('position').count), sum((g) => g.index?.count ?? 0), material)
+      return { mesh, shapes: geometries.map((geometry) => mesh.addGeometry(geometry)) }
+    }
+    const { mesh, shapes } = pack()
+    // A batch looks at its index in every picture, for the size of one number.
+    lend(() => ({ plants: pack().mesh.geometry }), ['index'], { plants: mesh.geometry })
+    this.mesh = mesh
+    this.shapes = shapes
     this.mesh.name = 'plants-near'
-    this.shapes = geometries.map((geometry) => this.mesh.addGeometry(geometry))
     for (let seat = 0; seat < size; seat += 1) {
       this.free.push(this.mesh.addInstance(this.shapes[0]))
       this.mesh.setVisibleAt(seat, false)
@@ -100,8 +110,9 @@ function build(gl: THREE.WebGLRenderer, plants: Plant[], quality: Quality) {
   const { view, leaves, plants: most } = DETAIL[quality]
   const leafMap = leafTexture(gl, leaves, fine ? 8 : 4)
   floraUniforms.leaves.value = leafMap
-  const shapes = growAll(true)
-  shapes.forEach((geometry, index) => {
+  // Grown once at the start, for the pictures and, on computers, for the grove.
+  let ready: THREE.BufferGeometry[] | null = growAll(true)
+  ready.forEach((geometry, index) => {
     const at = geometry.getAttribute('position')
     let wide = 0
     for (let point = 0; point < at.count; point += 1) wide = Math.max(wide, Math.hypot(at.getX(point), at.getZ(point)))
@@ -113,19 +124,22 @@ function build(gl: THREE.WebGLRenderer, plants: Plant[], quality: Quality) {
   })
   const pictures = new FarPictures(view)
   const materials = floraMaterials(fine)
-  const grove = new Grove(fine ? shapes : growAll(false), materials.near, materials.nearShade, most)
-  // Phones do without the trees at the edge of the map.
-  const seen = plants.filter(({ small, x, z }) => !small && (fine || pastMap(x, z) < -190))
-  const far = new THREE.Mesh(farGeometry(seen), materials.far)
+  const grove = new Grove(() => (fine && ready) || growAll(fine), materials.near, materials.nearShade, most)
+  const flat = lend(() => {
+    // Phones do without the trees at the edge of the map.
+    const seen = plants.filter(({ small, x, z }) => !small && (fine || pastMap(x, z) < -190))
+    return { far: farGeometry(seen), foot: footGeometry(seen) }
+  })
+  const far = new THREE.Mesh(flat.far, materials.far)
   far.name = 'plants-far'
   far.castShadow = true
   far.receiveShadow = true
   far.frustumCulled = false
   far.customDepthMaterial = materials.farShade
-  const foot = footShade(seen)
-  const soft = foot.material as THREE.MeshBasicMaterial
-  // The grove has copies of its own, so the shapes go once their pictures are painted.
-  let ready: THREE.BufferGeometry[] | null = shapes
+  const soft = footMaterial(contactShade())
+  const foot = new THREE.Mesh(flat.foot, soft)
+  foot.name = 'plants-foot'
+  foot.frustumCulled = false
   return {
     grove,
     far,

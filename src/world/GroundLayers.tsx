@@ -9,6 +9,7 @@ import { groundMaterial } from './ground/groundShader'
 import { groundOf } from './ground/pads'
 import { bed, buildShore } from './ground/shore'
 import { Mesher } from './landmarks/mesher'
+import { lend } from './lend'
 import type { Finish } from './materials/kinds'
 import { useDisposable } from './resources'
 import { usePainted } from './usePainted'
@@ -30,7 +31,9 @@ function groundGeometry(campus: CampusData, buildings: Structure[]) {
 }
 
 export function GroundLayers({ campus, buildings, quality }: { campus: CampusData; buildings: Structure[]; quality: Quality }) {
-  const [geometry, material] = useDisposable(useMemo(() => [groundGeometry(campus, buildings), groundMaterial()] as const, [campus, buildings]) as [ReturnType<typeof groundGeometry>, ReturnType<typeof groundMaterial>])
+  const { ground, material } = useDisposable(
+    useMemo(() => ({ ...lend(() => ({ ground: groundGeometry(campus, buildings) })), material: groundMaterial() }), [campus, buildings]),
+  )
 
   const map = useMemo(() => groundMap(campus, buildings, quality), [buildings, campus, quality])
   useLayoutEffect(() => {
@@ -39,5 +42,5 @@ export function GroundLayers({ campus, buildings, quality }: { campus: CampusDat
   }, [map])
   usePainted(map.paint)
 
-  return <mesh name="campus-ground" geometry={geometry} material={material} receiveShadow renderOrder={GROUND_ORDER} dispose={null} />
+  return <mesh name="campus-ground" geometry={ground} material={material} receiveShadow renderOrder={GROUND_ORDER} dispose={null} />
 }

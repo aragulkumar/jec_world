@@ -11,6 +11,7 @@ import { signMaterial } from '../BuildingMassing'
 import { groundMaterial } from '../ground/groundShader'
 import { GROUND_ORDER } from '../GroundLayers'
 import { Instances } from '../Instances'
+import { lend } from '../lend'
 import { patchMaterial } from '../materials/patch'
 import { surfaceMaterial } from '../materials/surfaceShader'
 import { useDisposable } from '../resources'
@@ -45,7 +46,7 @@ const MOVES = { moves: true }
 export function Landmarks({ campus, quality }: { campus: CampusData; quality: Quality }) {
   const gl = useThree((state) => state.gl)
   const detail = quality === 'high'
-  const geometry = useDisposable(useMemo(() => buildLandmarks(campus, detail), [campus, detail]))
+  const geometry = useDisposable(useMemo(() => lend(() => buildLandmarks(campus, detail)), [campus, detail]))
   const [mesh] = useDisposable(useMemo(() => [netTexture()], []))
   const boards = useDisposable(
     useMemo(() => {

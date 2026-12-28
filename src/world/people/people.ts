@@ -1,5 +1,6 @@
 /** Draws any number of people in one draw call, each posed by its own figure and dressed by its look. */
 import * as THREE from 'three'
+import { lend } from '../lend'
 import { patchMaterial } from '../materials/patch'
 import { body, CUTS, DETAILS, hair, HAIR_STYLES, idCard, notebook, phone, rucksack, satchel, scarf, SLOT, type Detail } from './body'
 import { posed, type Figure } from './figure'
@@ -75,7 +76,7 @@ export class People {
   private readonly data: Float32Array
   private readonly pose: THREE.DataTexture
   private readonly capacity: number
-  private readonly sizes: number[] = []
+  private readonly sizes: number[]
   private readonly material: THREE.MeshStandardMaterial
   private readonly shade: THREE.MeshDepthMaterial
   private count = 0
@@ -90,15 +91,11 @@ export class People {
     const { seen, shade } = peopleMaterials({ value: this.pose })
     this.material = seen
     this.shade = shade
-    const all: THREE.BufferGeometry[] = []
-    this.shapes = shapes((geometry) => all.push(geometry) - 1)
-    const sum = (read: (geometry: THREE.BufferGeometry) => number) => all.reduce((total, geometry) => total + read(geometry), 0)
-    const mesh = new THREE.BatchedMesh(capacity * PARTS, sum((g) => g.getAttribute('position').count), sum((g) => g.index?.count ?? 0), this.material)
-    for (const geometry of all) {
-      mesh.addGeometry(geometry)
-      this.sizes.push((geometry.index?.count ?? 0) / 3)
-      geometry.dispose()
-    }
+    const { mesh, shapes, sizes } = this.pack()
+    this.shapes = shapes
+    this.sizes = sizes
+    // A batch looks at its index in every picture, for the size of one number.
+    lend(() => ({ people: this.pack().mesh.geometry }), ['index'], { people: mesh.geometry })
     for (let id = 0; id < capacity * PARTS; id += 1) {
       mesh.addInstance(0)
       mesh.setVisibleAt(id, false)
@@ -112,6 +109,16 @@ export class People {
     mesh.frustumCulled = false
     mesh.visible = false
     this.mesh = mesh
+  }
+
+  /** All shapes in one mesh, with the number of triangles in each. */
+  private pack() {
+    const all: THREE.BufferGeometry[] = []
+    const numbers = shapes((geometry) => all.push(geometry) - 1)
+    const sum = (read: (geometry: THREE.BufferGeometry) => number) => all.reduce((total, geometry) => total + read(geometry), 0)
+    const mesh = new THREE.BatchedMesh(this.capacity * PARTS, sum((g) => g.getAttribute('position').count), sum((g) => g.index?.count ?? 0), this.material)
+    for (const geometry of all) mesh.addGeometry(geometry)
+    return { mesh, shapes: numbers, sizes: all.map((geometry) => (geometry.index?.count ?? 0) / 3) }
   }
 
   /** Forgets everyone before this picture's people are added. */

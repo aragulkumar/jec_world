@@ -22,6 +22,7 @@ import { GROUND_ORDER } from './GroundLayers'
 import { Highway } from './Highway'
 import { Instances } from './Instances'
 import { Mesher, type Flat } from './landmarks/mesher'
+import { lend } from './lend'
 import type { Finish } from './materials/kinds'
 import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
@@ -179,11 +180,8 @@ export function Surroundings({ boundary, quality }: { boundary: Vec2[]; quality:
   const resources = useDisposable(
     useMemo(
       () => ({
-        ground: outsideGround(boundary),
+        ...lend(() => ({ ground: outsideGround(boundary), massing: massing(fine), house: houseShape(0.34, fine), block: houseShape(0.12, fine) })),
         groundMaterial: groundMaterial(),
-        massing: massing(fine),
-        house: houseShape(0.34, fine),
-        block: houseShape(0.12, fine),
         massingMaterial: surfaceMaterial(),
       }),
       [boundary, fine],

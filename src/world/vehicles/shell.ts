@@ -265,6 +265,11 @@ export class Shell {
     return this.faces.reduce((sum, { points }) => sum + points.length - 2, 0)
   }
 
+  /** Lets go of the faces, once there is a shape of them: a car has thousands, each a handful of small lists. */
+  clear() {
+    this.faces.length = 0
+  }
+
   geometry(): THREE.BufferGeometry {
     // A corner of a smooth skin takes the normals of all its faces there, the larger ones more.
     const sums = Array.from({ length: this.skins + 1 }, () => new Map<number, [number, number, number]>())

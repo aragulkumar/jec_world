@@ -117,6 +117,7 @@ class Batch {
 
   load(shells: readonly Shell[]): Shape[] {
     const geometries = shells.map((shell) => shell.geometry())
+    for (const shell of shells) shell.clear()
     const first = this.vertices === 0
     for (const geometry of geometries) {
       this.vertices += geometry.getAttribute('position').count

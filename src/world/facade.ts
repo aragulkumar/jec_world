@@ -3,7 +3,7 @@
  * made from the mapped footprint and data/appearance.json; nothing is surveyed.
  */
 import type * as THREE from 'three'
-import type { BuildingAppearance, FacadeStyle } from '../contracts'
+import type { BuildingAppearance, FacadeStyle, Quality } from '../contracts'
 import { appearance } from '../data/appearance'
 import type { Structure } from '../data/campus'
 import { buildArcade } from './buildings/arcade'
@@ -14,6 +14,7 @@ import type { FinialPlacement, Obstacle, Parts, SignPlacement } from './building
 import { buildPlain } from './buildings/plain'
 import { Solid } from './buildings/solid'
 import { buildUniversity } from './buildings/university'
+import { lend } from './lend'
 
 export { ringEdges, wallPoint, type Edge } from './buildings/frames'
 export type { FinialPlacement, SignPlacement } from './buildings/parts'
@@ -56,12 +57,16 @@ export function entranceFrame(building: Structure): EntranceFrame | null {
 
 /** `near` adds what only shows from the path in front of a building. */
 export type FacadeDetail = 'coarse' | 'fine' | 'near'
+/** The one that is drawn from anywhere else. */
+export const FACADE_DETAIL: Record<Quality, FacadeDetail> = { high: 'fine', low: 'coarse' }
+/** What a tap on a building is measured by. */
+const TAPPED = ['position', 'index']
 
 const cache = new WeakMap<Structure, Map<FacadeDetail, FacadeModel>>()
 
 /**
  * Facades are built once per building and level of detail, and shared by the renderer and walk-mode
- * collision; the obstacles are the same in both.
+ * collision; the obstacles are the same at every detail.
  */
 export function facadeFor(building: Structure, detail: FacadeDetail = 'coarse'): FacadeModel {
   let models = cache.get(building)
@@ -71,7 +76,20 @@ export function facadeFor(building: Structure, detail: FacadeDetail = 'coarse'):
   return model
 }
 
+/** Lets go of a model that is no longer drawn; it is built again when somebody comes back to it. */
+export function dropFacade(building: Structure, detail: FacadeDetail) {
+  const models = cache.get(building)
+  models?.get(detail)?.geometry.dispose()
+  models?.delete(detail)
+}
+
 function build(building: Structure, detail: FacadeDetail): FacadeModel {
+  const { solid, ...placements } = partsOf(building, detail)
+  const { facade: geometry } = lend(() => ({ facade: partsOf(building, detail).solid.build() }), TAPPED, { facade: solid.build() })
+  return { geometry, ...placements }
+}
+
+function partsOf(building: Structure, detail: FacadeDetail): Parts {
   const fine = detail !== 'coarse'
   const entry: BuildingAppearance | undefined = appearance.buildings[building.id]
   const parts: Parts = { solid: new Solid(), finials: [], signs: [], obstacles: [] }
@@ -84,6 +102,5 @@ function build(building: Structure, detail: FacadeDetail): FacadeModel {
     const { arcade: look, levels, levelM } = entry
     buildArcade({ id: building.id, number: building.number ?? 0, polygons, levels, levelM, style, look, fine, near: detail === 'near' }, parts)
   } else buildPlain(entry?.model ?? building.heightM, polygons, style, parts, fine)
-  const { solid, ...placements } = parts
-  return { geometry: solid.build(), ...placements }
+  return parts
 }

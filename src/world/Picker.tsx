@@ -4,6 +4,13 @@ import * as THREE from 'three'
 
 const TAP_SLOP_PX = 7
 
+/** A building as far as a ray needs it. The rest of its numbers has gone to the graphics card, and three would ask for them. */
+function bare({ geometry, material, matrixWorld, userData }: THREE.Mesh) {
+  const shape = new THREE.BufferGeometry().setAttribute('position', geometry.getAttribute('position')).setIndex(geometry.index)
+  shape.boundingSphere = geometry.boundingSphere
+  return Object.assign(new THREE.Mesh(shape, material), { matrixWorld, userData })
+}
+
 /**
  * Selects the building under a click or tap; a tap on anything else clears the selection.
  * Drags (orbit, pan, look) and multi-finger gestures are ignored.
@@ -41,7 +48,7 @@ export function Picker({ onSelect }: { onSelect: (id: string | null) => void }) 
       const buildings = scene.getObjectByName('buildings')
       if (!buildings) return
       raycaster.setFromCamera(pointer, camera)
-      const hit = raycaster.intersectObjects(buildings.children, false)[0]
+      const hit = raycaster.intersectObjects((buildings.children as THREE.Mesh[]).map(bare), false)[0]
       onSelect((hit?.object.userData.osmId as string | undefined) ?? null)
     }
     const cancel = (event: PointerEvent) => {

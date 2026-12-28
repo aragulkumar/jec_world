@@ -8,6 +8,7 @@ import { CameraRig } from './CameraRig'
 import { DebugBridge } from './DebugBridge'
 import { Flora } from './flora/Flora'
 import { Grass } from './flora/Grass'
+import { FACADE_DETAIL } from './facade'
 import { GroundLayers } from './GroundLayers'
 import { LabelProjector } from './LabelProjector'
 import { GateLeaves } from './landmarks/GateLeaves'
@@ -31,7 +32,8 @@ export function CampusScene({ campus, buildings, labelElements, resetToken, sele
   const driving = mode === 'drive' && drive !== undefined
   /** Everything that stands in the way, the glass building without a number included. */
   const structures = useMemo(() => [...buildings, ...unnumberedStructures], [buildings])
-  const life = useMemo(() => createLifeStore(campus, structures), [campus, structures])
+  // Not made anew for another quality, or everybody would be somewhere else.
+  const life = useMemo(() => createLifeStore(campus, structures, FACADE_DETAIL[quality]), [campus, structures])
   useEffect(() => {
     if (mode === 'orbit') life.exit = null
   }, [life, mode])

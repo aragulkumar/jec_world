@@ -37,8 +37,8 @@ vec3 lampsAt(vec3 at, vec3 n) {
   return vec3(1.0, 0.72, 0.42) * (sum * lampLevel * 110.0);
 }`
 
-/** Tells every material where the lamps stand. Returns what frees the two pictures. */
-export function placeLamps(): () => void {
+/** Which lamps reach each cell of the ground, and where they stand, as the numbers of two pictures. */
+function lampPictures() {
   const lamps = [
     ...siteDetails.lamps.map(({ x, z }) => ({ x, y: LAMP_HEIGHT_M - 0.1, z })),
     ...landmarks.structures.filter(({ kind }) => kind === 'gate').map((gate) => {
@@ -70,8 +70,14 @@ export function placeLamps(): () => void {
     near.sort((a, b) => a.d - b.d)
     for (let k = 0; k < Math.min(4, near.length); k += 1) grid[cell * 4 + k] = near[k].index + 1
   }
+  return { grid, list }
+}
+
+/** Tells every material where the lamps stand. Returns what frees the two pictures. */
+export function placeLamps(): () => void {
+  const { grid, list } = lampPictures()
   const gridMap = new THREE.DataTexture(grid, CELLS, CELLS)
-  const listMap = new THREE.DataTexture(list, Math.max(1, lamps.length), 1, THREE.RGBAFormat, THREE.FloatType)
+  const listMap = new THREE.DataTexture(list, list.length / 4, 1, THREE.RGBAFormat, THREE.FloatType)
   gridMap.needsUpdate = listMap.needsUpdate = true
   lightUniforms.lampGrid.value = gridMap
   lightUniforms.lampList.value = listMap

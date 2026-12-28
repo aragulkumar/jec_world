@@ -3,7 +3,6 @@
  * the shadow of the sun does not show. One flat patch for each plant, all in one draw call.
  */
 import * as THREE from 'three'
-import { contactShade } from '../textures'
 import type { Plant } from './plants'
 import { SHAPES } from './species'
 
@@ -15,7 +14,7 @@ const LIFT_M = 0.03
 export const footMaterial = (map: THREE.Texture) =>
   new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetUnits: -4 })
 
-export function footShade(all: Plant[]): THREE.Mesh {
+export function footGeometry(all: Plant[]): THREE.BufferGeometry {
   const plants = all.filter(SHADED)
   const position = new Float32Array(plants.length * 12)
   const uv = new Uint8Array(plants.length * 8)
@@ -33,8 +32,5 @@ export function footShade(all: Plant[]): THREE.Mesh {
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true))
   geometry.setIndex(new THREE.BufferAttribute(index, 1))
-  const mesh = new THREE.Mesh(geometry, footMaterial(contactShade()))
-  mesh.name = 'plants-foot'
-  mesh.frustumCulled = false
-  return mesh
+  return geometry
 }

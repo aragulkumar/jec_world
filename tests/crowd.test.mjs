@@ -48,6 +48,35 @@ test('the obstacle grid finds the same free places as looking at every trunk and
   assert.ok(free > 2000 && free < 19800, `${free} places are free`)
 })
 
+test('the obstacle grid pushes people off walls just as going through every single wall does', () => {
+  const walls = [world.boundary, ...world.polygons.flat()].flatMap((ring) => ring.map((a, i) => [a, ring[(i + 1) % ring.length]]))
+  const grid = createObstacles({ ...world, circles: [] })
+  let seed = 7
+  const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  let pushed = 0
+  for (let i = 0; i < 30000; i += 1) {
+    const [from, to] = walls[Math.floor(chance() * walls.length)]
+    const along = chance()
+    const start = { x: from[0] + (to[0] - from[0]) * along + (chance() - 0.5) * 1.6, z: from[1] + (to[1] - from[1]) * along + (chance() - 0.5) * 1.6 }
+    const radius = 0.15 + chance() * 0.45
+    const expected = { ...start }
+    for (const [a, b] of walls) {
+      const [dx, dz] = [b[0] - a[0], b[1] - a[1]]
+      const t = Math.max(0, Math.min(1, ((expected.x - a[0]) * dx + (expected.z - a[1]) * dz) / (dx * dx + dz * dz)))
+      const [ox, oz] = [expected.x - a[0] - t * dx, expected.z - a[1] - t * dz]
+      const distance = Math.sqrt(ox * ox + oz * oz)
+      if (distance >= radius || distance < 1e-9) continue
+      expected.x += (ox * (radius - distance)) / distance
+      expected.z += (oz * (radius - distance)) / distance
+    }
+    const point = { ...start }
+    grid.resolve(point, radius)
+    assert.ok(Math.hypot(point.x - expected.x, point.z - expected.z) < 1e-9, `${start.x}, ${start.z} with ${radius}`)
+    if (point.x !== start.x) pushed += 1
+  }
+  assert.ok(pushed > 10000, `${pushed} were pushed`)
+})
+
 test('ten simulated minutes with traffic: nobody in a building, in a vehicle or on top of another', () => {
   const crowd = createCrowd(life, obstacles, { seed: 2 })
   const traffic = createTraffic(life, { seed: 2 })

@@ -1,4 +1,4 @@
-type Numbers = Float32Array | Uint32Array | Uint16Array | Int8Array
+type Numbers = Float32Array | Float64Array | Uint32Array | Uint16Array | Int8Array
 
 /**
  * Numbers of one kind in a row that makes room for itself. For vertices, of which there are hundreds

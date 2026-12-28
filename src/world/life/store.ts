@@ -13,7 +13,7 @@ import { createNearby, REACH_M } from '../../sim/nearby'
 import { createObstacles } from '../../sim/obstacles'
 import { createTraffic, type TrafficVehicle } from '../../sim/traffic'
 import { nearestRoadPose, vehicleCircles, vehicleFits, VEHICLE_SPECS, type VehicleBody, type VehiclePose } from '../../sim/vehicle'
-import { facadeFor } from '../facade'
+import { facadeFor, type FacadeDetail } from '../facade'
 import type { Wall } from '../walkCamera'
 import { campusTrees } from '../foliage'
 import { furnitureObstacles, roadFurniture } from '../furniture'
@@ -75,7 +75,7 @@ function follow(shown: FleetVehicle, body: TrafficVehicle, share: number) {
 }
 
 /** Static obstacles: walls, landmarks, trunks, posts, furniture. */
-function staticWorld(campus: CampusData, buildings: Structure[]): CollisionWorld {
+function staticWorld(campus: CampusData, buildings: Structure[], drawn: FacadeDetail): CollisionWorld {
   const solids = landmarkSolids()
   return {
     boundary: campus.boundary,
@@ -86,7 +86,7 @@ function staticWorld(campus: CampusData, buildings: Structure[]): CollisionWorld
       ...campusTrees(campus, buildings).map((tree) => ({ x: tree.x, z: tree.z, r: 0.28 * tree.scale })),
       ...siteDetails.lamps.map((lamp) => ({ x: lamp.x, z: lamp.z, r: 0.15 })),
       ...furnitureObstacles(campus, buildings),
-      ...buildings.flatMap((building) => facadeFor(building).obstacles),
+      ...buildings.flatMap((building) => facadeFor(building, drawn).obstacles),
     ],
   }
 }
@@ -148,8 +148,9 @@ export interface LifeStore {
   quiet: boolean
 }
 
-export function createLifeStore(campus: CampusData, buildings: Structure[]): LifeStore {
-  const base = staticWorld(campus, buildings)
+/** `drawn`: the detail in which the buildings are drawn anyway, so that none is built twice; it makes no other difference. */
+export function createLifeStore(campus: CampusData, buildings: Structure[], drawn: FacadeDetail = 'coarse'): LifeStore {
+  const base = staticWorld(campus, buildings, drawn)
   // The parking spots are invented (estimated); every vehicle on one can be driven.
   const fleet: FleetVehicle[] = life.parking.map((spot, index) => ({
     id: spot.id,

@@ -19,6 +19,14 @@ A visitor could not drive on the phone and went to a computer. Tried out on the 
 
 On 320 px phones "Night" was cut off as well; all five times of day fit now. The logic is in `src/sim/pilot.ts`, apart from the picture, and tested by drivers at random in `tests/pilot.test.mjs`. Not tried: a phone one can hold.
 
+## Less memory and less work, second round (local on `main`, not pushed)
+
+Every step is found with a flame graph or a heap snapshot, measured against the live build in the same run, and compared with it in 23 pictures on an Intel Iris Xe and an RTX 4060.
+
+| Step | What changed | Measured |
+| --- | --- | --- |
+| 1 The page | Shapes that never change stay on the card only; plants are one table instead of 7,000 objects; walls are filed only where they come near; shader texts go once linked; the scripts are stored with one byte a character instead of two | Desktop, page: 86 to 70 MB (an empty page needs 37); script heap 22.6 to 17.2, arrays 12.8 to 5.9. Phone: 78 to 67. Pictures: 0 to 0.02 % of pixels differ |
+
 ## Realism programme (merged into `main` and live since 2026-12-26)
 
 The owner's directive of 2026-12-26: make the campus as close to a real place as a browser allows, in phases without a stop between them. What each phase changed, measured and left open is in [`REALISM.md`](REALISM.md). Each finished phase was a pull request of its own, #2 to #13, collected by #1. kushvinth approved and merged them into `main` on 2026-12-26 at 23:10 IST, and Vercel put that build (`69a0cad`) on the live site at once: a merge into `main` is a deployment.

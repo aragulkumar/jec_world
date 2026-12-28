@@ -184,6 +184,9 @@ export class Shaders {
     if (!programs.every((program) => program.isReady())) return false
     const context = this.gl.getContext() as WebGL2RenderingContext
     if (this.fresh.length) {
+      const shaders = programs.map(({ program }) => context.getAttachedShaders(program) ?? [])
+      // three holds on to its shaders for good, and each of them to its text, 2 MB in all. Only a report of errors reads it.
+      if (!this.gl.debug.checkShaderErrors) for (const shader of shaders.flat()) context.shaderSource(shader, '')
       // All questions first: each is answered only after everything before it is done.
       for (const program of programs) {
         program.getUniforms()
@@ -191,9 +194,9 @@ export class Shaders {
       }
       // three deletes its compiled shaders but leaves them attached, and then the driver keeps them as long as
       // the program lives. Mesa keeps over a megabyte for each program that way, a third of the graphics process.
-      for (const { program } of programs) {
-        for (const shader of context.getAttachedShaders(program) ?? []) context.detachShader(program, shader)
-      }
+      programs.forEach(({ program }, i) => {
+        for (const shader of shaders[i]) context.detachShader(program, shader)
+      })
       for (const { quality, kit } of this.fresh.splice(0)) this.rehearse(quality, kit)
       this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
       context.flush()

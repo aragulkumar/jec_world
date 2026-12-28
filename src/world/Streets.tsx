@@ -4,6 +4,7 @@ import type { Quality } from '../contracts'
 import type { Structure, CampusData } from '../data/campus'
 import { roadFurniture, type Placement } from './furniture'
 import { Instances } from './Instances'
+import { lend } from './lend'
 import { surfaceMaterial } from './materials/surfaceShader'
 import { useDisposable, type InstanceSetup } from './resources'
 import { benchGeometry, binGeometry, wallGeometry } from './streetGeometry'
@@ -12,15 +13,11 @@ const setup = ({ x, z, yaw }: Placement): InstanceSetup => ({ position: [x, 0, z
 
 export function Streets({ campus, buildings, quality }: { campus: CampusData; buildings: Structure[]; quality: Quality }) {
   const resources = useDisposable(
-    useMemo(
-      () => ({
-        wall: wallGeometry(campus, quality === 'high'),
-        bench: benchGeometry(quality === 'high'),
-        bin: binGeometry(quality === 'high'),
-        painted: surfaceMaterial(),
-      }),
-      [campus, quality],
-    ),
+    useMemo(() => {
+      const fine = quality === 'high'
+      const shapes = lend(() => ({ wall: wallGeometry(campus, fine), bench: benchGeometry(fine), bin: binGeometry(fine) }))
+      return { ...shapes, painted: surfaceMaterial() }
+    }, [campus, quality]),
   )
   const items = useMemo(() => {
     const { benches, bins } = roadFurniture(campus, buildings)

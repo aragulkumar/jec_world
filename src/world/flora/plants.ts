@@ -14,32 +14,77 @@ import { roadFurniture } from '../furniture'
 import { vergeBushes } from '../landmarks/avenue'
 import { channelBushes } from '../landmarks/channel'
 import { gateBushes } from '../landmarks/gate'
-import { crownOf, shapeOf, SPECIES, type SpeciesName } from './species'
+import { Stack } from '../stack'
+import { crownOf, shapeOf, SHAPES, SPECIES, type SpeciesName } from './species'
 import { reeds, wildGrass } from './wild'
 
-export interface Plant {
-  x: number
+/** What is kept of each plant: x, base, z, yaw, shape, sx, sy, red, green, blue, bloom. */
+const WIDE = 11
+const table = new Stack(Float64Array, WIDE * 8192)
+
+/** One of thousands, so it is no more than its row in the table; what follows from its kind is worked out when asked for. */
+export class Plant {
+  private readonly row: number
+
+  constructor(row: number) {
+    this.row = row
+  }
+  get x() {
+    return table.data[this.row]
+  }
   /** height of the ground it stands on */
-  base: number
-  z: number
-  yaw: number
+  get base() {
+    return table.data[this.row + 1]
+  }
+  get z() {
+    return table.data[this.row + 2]
+  }
+  get yaw() {
+    return table.data[this.row + 3]
+  }
   /** which of the grown shapes, and its sideways and upright size against that */
-  shape: number
-  sx: number
-  sy: number
-  color: THREE.Color
+  get shape() {
+    return table.data[this.row + 4]
+  }
+  get sx() {
+    return table.data[this.row + 5]
+  }
+  get sy() {
+    return table.data[this.row + 6]
+  }
+  /** a new one each time */
+  get color() {
+    return new THREE.Color().fromArray(table.data, this.row + 7)
+  }
   /** number of its blossom's colour, or how many there are when it is not in flower */
-  bloom: number
+  get bloom() {
+    return table.data[this.row + 10]
+  }
+  private get kind() {
+    return SPECIES[SHAPES[this.shape].name]
+  }
   /** middle of its crown above the ground, and the crown's radii */
-  y: number
-  rx: number
-  ry: number
+  get y() {
+    return this.base + crownOf(this.kind).y * this.sy
+  }
+  get rx() {
+    return crownOf(this.kind).rx * this.sx
+  }
+  get ry() {
+    return crownOf(this.kind).ry * this.sy
+  }
   /** share of the sky its crown hides from someone below it; bushes hide nothing */
-  cover: number
+  get cover() {
+    const { form } = this.kind
+    return form === 'tree' ? 0.9 : form === 'palm' ? 0.4 : 0
+  }
   /** too small to be seen from afar, so there is no picture of it */
-  small: boolean
+  get small() {
+    return SHAPES[this.shape].name === 'tuft'
+  }
 }
 
+const color = new THREE.Color()
 const grey = new THREE.Color()
 
 function plant(name: SpeciesName, x: number, z: number, scale: number, base = 0): Plant {
@@ -47,29 +92,15 @@ function plant(name: SpeciesName, x: number, z: number, scale: number, base = 0)
   const pick = (salt: number) => noise(x, z, salt)
   // Plants of one kind differ in habit as well as in size.
   const slim = 0.9 + pick(81) * 0.2
-  const [sx, sy] = [scale * slim, scale / Math.sqrt(slim)]
-  const color = new THREE.Color(kind.greens[Math.floor(pick(82) * kind.greens.length)])
+  color.set(kind.greens[Math.floor(pick(82) * kind.greens.length)])
   const light = 0.84 + pick(83) * 0.34
   grey.setScalar((color.r + color.g + color.b) / 3)
   color.lerp(grey, pick(84) * 0.16).multiplyScalar(light)
-  const crown = crownOf(kind)
-  return {
-    x,
-    base,
-    z,
-    yaw: pick(85) * Math.PI * 2,
-    shape: shapeOf(name, pick(86)),
-    sx,
-    sy,
-    color,
-    // Of the trees that flower, one in four does so now, most of them yellow as those near the gate.
-    bloom: name === 'bougainvillea' ? Math.floor(pick(87) * 6) : pick(87) < 0.06 ? 6 : pick(87) < 0.25 ? 7 : 8,
-    y: base + crown.y * sy,
-    rx: crown.rx * sx,
-    ry: crown.ry * sy,
-    cover: kind.form === 'tree' ? 0.9 : kind.form === 'palm' ? 0.4 : 0,
-    small: name === 'tuft',
-  }
+  // Of the trees that flower, one in four does so now, most of them yellow as those near the gate.
+  const bloom = name === 'bougainvillea' ? Math.floor(pick(87) * 6) : pick(87) < 0.06 ? 6 : pick(87) < 0.25 ? 7 : 8
+  const row = table.add(WIDE)
+  table.data.set([x, base, z, pick(85) * Math.PI * 2, shapeOf(name, pick(86)), scale * slim, scale / Math.sqrt(slim), color.r, color.g, color.b, bloom], row)
+  return new Plant(row)
 }
 
 /** Kinds in the shares given, picked by a number from 0 to 1. */
@@ -113,5 +144,9 @@ let known: Plant[] | undefined
 
 /** The planting of the campus and its surroundings. */
 export function plantsOf(campus: CampusData, buildings: Structure[]): Plant[] {
-  return (known ??= plantAll(campus, buildings))
+  if (!known) {
+    known = plantAll(campus, buildings)
+    table.data = table.cut()
+  }
+  return known
 }

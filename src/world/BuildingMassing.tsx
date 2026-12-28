@@ -7,7 +7,7 @@ import type { Structure } from '../data/campus'
 import { facadeMaterials } from './buildings/facadeMaterial'
 import { finialGeometry } from './buildings/finial'
 import { HIGHLIGHT } from './config'
-import { facadeFor, type FinialPlacement, type SignPlacement } from './facade'
+import { dropFacade, FACADE_DETAIL, facadeFor, type FinialPlacement, type SignPlacement } from './facade'
 import { ribbonGeometry } from './geometry'
 import { Instances } from './Instances'
 import { shadeState } from './light/shade'
@@ -107,21 +107,30 @@ const finialSetup = ({ x, y, z, yaw, color }: FinialPlacement): InstanceSetup =>
 
 export function BuildingMassing({ buildings, selectedId, quality }: BuildingMassingProps) {
   const invalidate = useThree((state) => state.invalidate)
-  const base = quality === 'high' ? 'fine' : 'coarse'
+  const base = FACADE_DETAIL[quality]
   const models = useMemo(() => buildings.map((building) => ({ building, facade: facadeFor(building, base) })), [buildings, base])
   useEffect(
     () => () => {
-      for (const { facade } of models) facade.geometry.dispose()
+      for (const { building, facade } of models) {
+        facade.geometry.dispose()
+        dropFacade(building, base)
+      }
     },
-    [models],
+    [base, models],
   )
 
   /** Buildings now shown with their near model. */
   const [close, setClose] = useState<ReadonlySet<Structure>>(new Set())
   const shown = useRef(close)
+  // Only once the coarser model is in place: a shape that is drawn once more after it has gone would go up to the card again.
+  const kept = useRef(close)
+  useEffect(() => {
+    for (const building of kept.current) if (!close.has(building)) dropFacade(building, 'near')
+    kept.current = close
+  }, [close])
   useEffect(
     () => () => {
-      for (const building of shown.current) facadeFor(building, 'near').geometry.dispose()
+      for (const building of kept.current) dropFacade(building, 'near')
     },
     [],
   )
@@ -135,7 +144,6 @@ export function BuildingMassing({ buildings, selectedId, quality }: BuildingMass
     if (now.length === before.size && now.every(({ building }) => before.has(building))) return
     shown.current = new Set(now.map(({ building }) => building))
     setClose(shown.current)
-    for (const building of before) if (!shown.current.has(building)) facadeFor(building, 'near').geometry.dispose()
   })
 
   const finials = useMemo(() => {

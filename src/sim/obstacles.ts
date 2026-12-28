@@ -7,8 +7,9 @@ const CELL_M = 4
 /** Largest agent radius the grid is built for. */
 const MARGIN_M = 0.6
 
+type Wall = readonly [Vec2, Vec2]
 interface Cell {
-  walls: [Vec2, Vec2][]
+  walls: Wall[]
   circles: { x: number; z: number; r: number }[]
 }
 
@@ -24,9 +25,11 @@ export interface Obstacles {
 export function createObstacles(world: CollisionWorld): Obstacles {
   const cells = new Map<number, Cell>()
   const key = (cx: number, cz: number) => cx * 100000 + cz
-  const each = (minX: number, maxX: number, minZ: number, maxZ: number, add: (cell: Cell) => void) => {
+  /** Every cell of a box and `MARGIN_M` round it that `takes`, asked with its middle, does not turn down. */
+  const each = (minX: number, maxX: number, minZ: number, maxZ: number, add: (cell: Cell) => void, takes?: (x: number, z: number) => boolean) => {
     for (let cx = Math.floor((minX - MARGIN_M) / CELL_M); cx <= Math.floor((maxX + MARGIN_M) / CELL_M); cx += 1) {
       for (let cz = Math.floor((minZ - MARGIN_M) / CELL_M); cz <= Math.floor((maxZ + MARGIN_M) / CELL_M); cz += 1) {
+        if (takes && !takes((cx + 0.5) * CELL_M, (cz + 0.5) * CELL_M)) continue
         let cell = cells.get(key(cx, cz))
         if (!cell) cells.set(key(cx, cz), (cell = { walls: [], circles: [] }))
         add(cell)
@@ -37,11 +40,25 @@ export function createObstacles(world: CollisionWorld): Obstacles {
     for (let i = 0; i < ring.length; i += 1) {
       const a = ring[i]
       const b = ring[(i + 1) % ring.length]
-      each(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), (cell) => cell.walls.push([a, b]))
+      const wall: Wall = [a, b]
+      const [dx, dz] = [b[0] - a[0], b[1] - a[1]]
+      // Only cells the wall itself comes near to: the box round a long slanted one holds thousands. Twice the margin, as
+      // whoever is pushed out by one wall may come up against another.
+      const reach = (CELL_M / 2 + 2 * MARGIN_M) * (Math.abs(dx) + Math.abs(dz))
+      each(
+        Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]),
+        (cell) => cell.walls.push(wall),
+        (x, z) => Math.abs((x - a[0]) * dz - (z - a[1]) * dx) <= reach,
+      )
     }
   }
   for (const item of world.circles) {
     each(item.x - item.r, item.x + item.r, item.z - item.r, item.z + item.r, (cell) => cell.circles.push(item))
+  }
+  // A list that has been pushed to keeps room for sixteen more, and there are thousands of them.
+  for (const cell of cells.values()) {
+    cell.walls = cell.walls.slice()
+    cell.circles = cell.circles.slice()
   }
   /** Low and high x and z of each footprint, in one row: everybody who walks asks for all of them at every step. */
   const bounds = Float64Array.from(
