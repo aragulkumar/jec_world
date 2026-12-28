@@ -152,8 +152,12 @@ export class Surround {
   }
 
   dispose() {
-    lightUniforms.surroundOn.value = 0
-    lightUniforms.rimMap.value = lightUniforms.floorMap.value = null
+    // When the detail level changes, the next one may be in use by now.
+    if (lightUniforms.rimMap.value === this.rim.texture) lightUniforms.rimMap.value = null
+    if (lightUniforms.floorMap.value === this.floor.texture) {
+      lightUniforms.floorMap.value = null
+      lightUniforms.surroundOn.value = 0
+    }
     for (const part of [this.heights, this.ground, this.rim, this.floor, this.rimPainter, this.floorPainter, this.sheet]) part.dispose()
   }
 }

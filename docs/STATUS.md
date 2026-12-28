@@ -23,6 +23,8 @@ On 320 px phones "Night" was cut off as well; all five times of day fit now. The
 
 Every step is found with a flame graph or a heap snapshot, measured against the live build in the same run, and compared with it in 23 pictures on an Intel Iris Xe and an RTX 4060.
 
+Found on the way, on the live site as well: **pressing HD took all sun shadows, the grass and the skyline in the windows away until the page was loaded again.** The new detail level was in use before the old one cleaned up, and the old one cleared what both share. `tests/e2e/same.spec.ts` compares the picture before and after, and does the same for a lost graphics context.
+
 | Step | What changed | Measured |
 | --- | --- | --- |
 | 1 The page | Shapes that never change stay on the card only; plants are one table instead of 7,000 objects; walls are filed only where they come near; shader texts go once linked; the scripts are stored with one byte a character instead of two | Desktop, page: 86 to 70 MB (an empty page needs 37); script heap 22.6 to 17.2, arrays 12.8 to 5.9. Phone: 78 to 67. Pictures: 0 to 0.02 % of pixels differ |

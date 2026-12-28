@@ -89,6 +89,7 @@ export class Overhead {
   dispose() {
     this.target.depthTexture?.dispose()
     this.target.dispose()
-    overheadUniforms.groundSeen.value = overheadUniforms.groundHeight.value = null
+    // When the detail level changes, the next picture is in use by now.
+    if (overheadUniforms.groundSeen.value === this.target.texture) overheadUniforms.groundSeen.value = overheadUniforms.groundHeight.value = null
   }
 }

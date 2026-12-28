@@ -272,9 +272,12 @@ export class Clouds {
   }
 
   dispose() {
-    lightUniforms.cloudShade.value = lightUniforms.cloudMirror.value = null
-    lightUniforms.cloudShadeAt.value.w = 0
-    shownUniforms.cloudsWas.value = shownUniforms.cloudsNext.value = shownUniforms.cloudNoise.value = null
+    // When the detail level changes, the next clouds may be shown by now.
+    if (lightUniforms.cloudShade.value === this.shade.texture) {
+      lightUniforms.cloudShade.value = lightUniforms.cloudMirror.value = null
+      lightUniforms.cloudShadeAt.value.w = 0
+      shownUniforms.cloudsWas.value = shownUniforms.cloudsNext.value = shownUniforms.cloudNoise.value = null
+    }
     for (const { target } of [...this.fine, ...this.coarse]) target.dispose()
     for (const part of [this.noise, this.shade, this.mirror, this.march, this.shadow, this.reflect, this.sheet]) part?.dispose()
   }

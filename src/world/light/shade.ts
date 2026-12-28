@@ -72,7 +72,8 @@ class ShadeMap {
   readonly light = new THREE.DirectionalLight()
   private readonly view = new THREE.Matrix4()
   private readonly corner = new THREE.Vector3()
-  half = 0
+  /** Metres from its middle to its sides; 0 while it is out of use. */
+  half = NaN
 
   constructor(
     private readonly index: number,
@@ -86,6 +87,7 @@ class ShadeMap {
     shadow.camera.layers.set(layer)
     this.light.castShadow = true
     this.light.name = ['shade-near', 'shade-campus', 'shade-moving'][index]
+    this.rest()
   }
 
   get depth() {
@@ -233,7 +235,9 @@ export class Shade {
   }
 
   dispose() {
+    // When the detail level changes, the maps of the next one are in use by now.
+    const { shadeNear, shadeFar, shadeLife } = lightUniforms
+    if (shadeNear.value === this.near.depth) for (const map of [shadeNear, shadeFar, shadeLife]) map.value = null
     for (const map of [this.near, this.campus, this.moving]) map?.dispose()
-    for (const map of [lightUniforms.shadeNear, lightUniforms.shadeFar, lightUniforms.shadeLife]) map.value = null
   }
 }
