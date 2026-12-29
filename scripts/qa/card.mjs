@@ -144,7 +144,8 @@ try {
         }
       }
       report[profile][place.name] = times.map((turns) => {
-        const ratios = turns.map((turnMs, index) => at(turnMs, 0.5) / at(times[0][index], 0.5))
+        // Where pictures take long, a turn can end before the card has told a single time.
+        const ratios = turns.map((turnMs, index) => at(turnMs, 0.5) / at(times[0][index], 0.5)).filter(Number.isFinite)
         return { ms: round(at(turns.flat(), 0.5), 2), ratio: round(at(ratios, 0.5), 3), from: round(at(ratios, 0.25), 3), to: round(at(ratios, 0.75), 3) }
       })
       console.log(`${profile}, ${place.name}`)
