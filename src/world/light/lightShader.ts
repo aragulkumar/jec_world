@@ -209,6 +209,10 @@ export const sunFirst = ({ facing, edges }: { facing: string; edges?: string }) 
  * follows quickly from the colour of the surface comes last: with a few more values waiting, Intel's compiler
  * shades 8 pixels at a time instead of 16. And pictures are read in groups before any of them is used, so that
  * the card waits for them once and not one after the other.
+ *
+ * Leaves, which let the sun through (`SUN_FROM_BEHIND`), are the exception. Of 16 pixels side by side one nearly
+ * always lies on a leaf, so hardly ever is a whole group done early; with 8 it often is. With high detail their
+ * shadows are read last: all the rest waits meanwhile, and the compiler leaves it at 8.
  */
 export const LIGHT_MAIN = /* glsl */ `
 #ifndef DULL
@@ -218,7 +222,11 @@ export const LIGHT_MAIN = /* glsl */ `
   #define SHADE_AT vPlace
 #endif
 #if defined( SUN_FROM_BEHIND )
-  sunOpen = sunShade(SHADE_AT, bodyNormal);
+  #ifdef FINE_LIGHT
+    #define SUN_LAST
+  #else
+    sunOpen = sunShade(SHADE_AT, bodyNormal);
+  #endif
 #elif ! defined( SUN_KNOWN )
   sunOpen = dot(normal, sunWay) > -0.25 ? sunShade(SHADE_AT, bodyNormal) : 0.0;
 #endif
@@ -234,6 +242,9 @@ vec3 softOn = softLight(normal, around);
 vec3 air = airTo(vAway);
 vec3 mirrors = DULL ? vec3(0.0) : mirrored(reflect(-toEye, normal), roughnessFactor, around);
 softOn += lampsAt(vPlace, normal) + beamsAt(vPlace, normal);
+#ifdef SUN_LAST
+  sunOpen = sunShade(SHADE_AT, bodyNormal);
+#endif
 ReflectedLight reflectedLight;
 {
   float nv = saturate(dot(normal, toEye));
