@@ -54,7 +54,8 @@ uniform sampler2D picture;
 varying vec2 vPicture;
 varying vec3 vTint;
 ${together('fragmentPars')}`,
-  color: either('color'),
+  // Between the threads of a net there is nothing to light. Without this, nets seen close by cost half as much again.
+  color: `${either('color')}\nif (!SOLID && diffuseColor.a < 0.002) discard;`,
   rough: either('rough'),
   metal: either('metal'),
   normal: either('normal'),
