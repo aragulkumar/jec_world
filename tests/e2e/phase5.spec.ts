@@ -3,6 +3,7 @@ import {
   DESKTOP, HUD, LANDSCAPE, NAMED, PHONE, badge, collectProblems, distance, offscreen, openCampus, overlaps, reportDir, setDetail, snapshot, texels,
   waitForStill, withContext,
 } from './helpers'
+import { patience } from './renderer'
 
 const REPORT_DIR = reportDir(5)
 const VIEWS = [
@@ -101,6 +102,7 @@ for (const [name, options] of VIEWS) {
 }
 
 test('detail toggle changes pixel ratio, shadows and workload, and survives lighting changes', async ({ browser }) => {
+  test.setTimeout(patience(150_000))
   await withContext(browser, { viewport: DESKTOP, deviceScaleFactor: 2 }, async (page) => {
     const problems = collectProblems(page)
     await openCampus(page, '?debug')
@@ -114,7 +116,7 @@ test('detail toggle changes pixel ratio, shadows and workload, and survives ligh
     await expect(quality(page)).toHaveText('SD')
     await expect(quality(page)).toHaveAccessibleName('Detail: Low')
     // Low detail caps the pixel ratio at 1.25 (src/ui/SceneView.tsx), within the 1.75 budget. Its shaders are compiled first.
-    await expect.poll(async () => (await snapshot(page)).dpr, { timeout: 60_000 }).toBe(1.25)
+    await expect.poll(async () => (await snapshot(page)).dpr, { timeout: patience(60_000) }).toBe(1.25)
     // Phones have shadows too, from smaller maps.
     await expect.poll(async () => texels(await snapshot(page))).toBeLessThan(texels(high) / 3)
     expect(texels(await snapshot(page))).toBeGreaterThan(0)
@@ -130,7 +132,7 @@ test('detail toggle changes pixel ratio, shadows and workload, and survives ligh
 
     await quality(page).click()
     await page.getByTestId('lighting-day').click()
-    await expect.poll(async () => (await snapshot(page)).dpr, { timeout: 60_000 }).toBeCloseTo(1.75)
+    await expect.poll(async () => (await snapshot(page)).dpr, { timeout: patience(60_000) }).toBeCloseTo(1.75)
     await page.screenshot({ path: `${REPORT_DIR}/quality-high.png` })
     expect(problems).toEqual([])
   })
@@ -153,7 +155,7 @@ test('without a graphics card the app starts with low detail and fewer pixels', 
     const { triangles } = (await snapshot(page)).render
     await quality(page).click()
     await expect(quality(page)).toHaveAttribute('data-quality', 'high')
-    await expect.poll(async () => (await snapshot(page)).render.triangles, { timeout: 30_000 }).toBeGreaterThan(triangles * 1.5)
+    await expect.poll(async () => (await snapshot(page)).render.triangles, { timeout: patience(30_000) }).toBeGreaterThan(triangles * 1.5)
     expect(problems).toEqual([])
   })
 })

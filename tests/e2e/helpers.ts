@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import type { WorldSnapshot } from '../../src/world/DebugBridge'
-import { BY_PROCESSOR } from './renderer'
+import { BY_PROCESSOR, patience } from './renderer'
 
 export const BASE_URL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4173}`
 export const NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '12', '13', '14', '15', '16', '18', '19', '20', '21']
@@ -62,9 +62,21 @@ export async function snapshot(page: Page): Promise<WorldSnapshot> {
 
 export const distance = (a: number[], b: number[]) => Math.hypot(...a.map((value, index) => value - b[index]))
 
+/** Resolves after the page has drawn this many animation frames. */
+export const frames = (page: Page, count: number) =>
+  page.evaluate(
+    (total) =>
+      new Promise<void>((resolve) => {
+        let left = total
+        const tick = () => (--left <= 0 ? resolve() : requestAnimationFrame(tick))
+        requestAnimationFrame(tick)
+      }),
+    count,
+  )
+
 /**
- * Waits until a fly-to and its damping have finished. SwiftShader frames can take longer than one
- * sample, so wait past the flight time and require two still samples in a row.
+ * Waits until a fly-to and its damping have finished: past the flight time, and then until two looks in a row
+ * are the same. Every look follows new pictures, which can take seconds in software.
  */
 export async function waitForStill(page: Page) {
   await page.waitForTimeout(1500)
@@ -81,7 +93,7 @@ export async function waitForStill(page: Page) {
   await expect
     .poll(
       async () => {
-        await page.waitForTimeout(500)
+        await Promise.all([page.waitForTimeout(500), frames(page, 2)])
         const next = await snapshot(page)
         const nowPlaced = await badges()
         still = distance(next.camera.position, last.camera.position) < 0.3 && same(nowPlaced, placed) ? still + 1 : 0
@@ -89,7 +101,7 @@ export async function waitForStill(page: Page) {
         placed = nowPlaced
         return still
       },
-      { timeout: 30_000, intervals: [100] },
+      { timeout: patience(30_000), intervals: [100] },
     )
     .toBeGreaterThanOrEqual(2)
 }
@@ -102,7 +114,7 @@ export async function openCampus(page: Page, query = BY_PROCESSOR ? '?debug&adap
   await page.goto(`/${query}`, { waitUntil: 'networkidle' })
   await expect(page.locator('[data-testid="building-label"]')).toHaveCount(NAMED.length)
   // With the first picture; a browser that has to compile every shader takes its time.
-  await expect(badge(page, 2)).toBeVisible({ timeout: 45_000 })
+  await expect(badge(page, 2)).toBeVisible({ timeout: patience(45_000) })
   await page.waitForFunction(() => Boolean(window.__JEC_WORLD__))
   await page.evaluate(() => document.fonts.ready.then(() => true))
   await page.waitForTimeout(600)
@@ -118,9 +130,9 @@ export async function setDetail(page: Page, detail: 'high' | 'low') {
   const before = texels(await snapshot(page))
   await button.click()
   await expect(button).toHaveAttribute('data-quality', detail)
-  await expect.poll(async () => texels(await snapshot(page)), { timeout: 60_000 }).not.toBe(before)
+  await expect.poll(async () => texels(await snapshot(page)), { timeout: patience(60_000) }).not.toBe(before)
   // The new shadow maps are there a moment before the first whole picture.
-  await expect.poll(async () => (await snapshot(page)).render.triangles, { timeout: 60_000 }).toBeGreaterThan(1000)
+  await expect.poll(async () => (await snapshot(page)).render.triangles, { timeout: patience(60_000) }).toBeGreaterThan(1000)
 }
 
 export async function withContext(browser: Browser, options: BrowserContextOptions, run: (page: Page) => Promise<void>) {

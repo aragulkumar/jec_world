@@ -2,12 +2,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { collectProblems, LANDSCAPE, offscreen, openCampus, PHONE, reportDir, withContext } from './helpers'
 import type { HeldView } from '../../src/world/DebugBridge'
+import { BY_PROCESSOR, patience } from './renderer'
 
 const REPORT_DIR = reportDir('budget')
+/** The limits are for phones, which have a graphics card. Without one level ground is cut into more triangles (`Mesher`). */
+const CUT_GROUND = BY_PROCESSOR ? 6_100 : 0
 /** What is drawn picture after picture. */
-const MAX = { triangles: 150_000, calls: 110 }
+const MAX = { triangles: 150_000 + CUT_GROUND, calls: 110 }
 /** Now and then one picture also draws the shadows anew that are otherwise kept. */
-const MAX_ONCE = { triangles: 170_000, calls: 130 }
+const MAX_ONCE = { triangles: 170_000 + CUT_GROUND, calls: 130 }
 
 const at = (position: HeldView['position'], target: HeldView['target']): HeldView => ({ position, target })
 /** A low and a raised view of each place, high enough to see past the planting and aimed to take in as much as possible. */
@@ -68,7 +71,7 @@ async function measure(page: Page, label: string, view: HeldView | null, results
 
 for (const [name, options] of [['portrait', PHONE], ['landscape', LANDSCAPE]] as const) {
   test(`phone ${name}: within budget at the overview, plaza, avenue, sports ground and gate`, async ({ browser }) => {
-    test.setTimeout(300_000)
+    test.setTimeout(patience(300_000))
     await withContext(browser, options, async (page) => {
       const problems = collectProblems(page)
       const results: string[] = []

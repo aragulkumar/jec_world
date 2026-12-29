@@ -1,8 +1,8 @@
 /** The driving HUD must fit every shape of screen without anything covering anything else. */
 import { expect, test, type Page } from '@playwright/test'
-import { collectProblems, DESKTOP, HUD, LANDSCAPE, offscreen, openCampus, overlaps, PHONE, reportDir, withContext } from './helpers'
+import { collectProblems, DESKTOP, frames, HUD, LANDSCAPE, offscreen, openCampus, overlaps, PHONE, reportDir, withContext } from './helpers'
 import { expectDriving } from './drive'
-import { frames } from './walk'
+import { patience } from './renderer'
 
 const REPORT_DIR = reportDir('drive')
 const VIEWS = [
@@ -39,7 +39,7 @@ const unreachable = (page: Page) =>
 
 for (const [name, options, touch] of VIEWS) {
   test(`${name}: the driving HUD fits, with a destination, its details and the picker`, async ({ browser }) => {
-    test.setTimeout(150_000)
+    test.setTimeout(patience(150_000))
     await withContext(browser, options, async (page) => {
       const problems = collectProblems(page)
       await openCampus(page)
@@ -109,7 +109,7 @@ for (const [name, options, touch] of VIEWS) {
 }
 
 test('the pads fit phones, tablets and windows of any shape, driving and walking', async ({ browser }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(patience(150_000))
   await withContext(browser, PHONE, async (page) => {
     const problems = collectProblems(page)
     await openCampus(page)

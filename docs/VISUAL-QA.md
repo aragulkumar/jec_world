@@ -14,7 +14,7 @@ pnpm exec playwright test tests/e2e/phase1.spec.ts
 
 The suite always starts its own preview server and fails if the port is taken. Set `E2E_PORT` (default 4173) to run beside another worktree's server.
 
-The tests draw with the machine's graphics card, or in software where there is none (`tests/e2e/renderer.ts`). `E2E_GPU=gl`, `vulkan`, `metal`, `d3d11` or `swiftshader` (software) chooses. In software the app draws as it does for a visitor without a card, and the whole suite takes about an hour instead of a quarter of one, less in several lanes with a port each.
+The tests draw with the machine's graphics card, or in software where there is none (`tests/e2e/renderer.ts`). `E2E_GPU=gl`, `vulkan`, `metal`, `d3d11` or `swiftshader` (software) chooses. In software the app draws as it does for a visitor without a card, and the whole suite takes about an hour instead of a quarter of one, less in several lanes with a port each. Time limits in the tests are written as a card needs them; `patience` gives a software run four times as long.
 
 `pnpm test` runs the data check, data tests, build and Playwright suite together.
 

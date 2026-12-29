@@ -1,7 +1,7 @@
 /** The opening and the "Fly over" tour in the app. The camera paths themselves are tested in tests/flight. */
 import { expect, test, type Page } from '@playwright/test'
-import { collectProblems, distance, offscreen, openCampus, overlaps, PHONE, reportDir, setDetail, snapshot, withContext } from './helpers'
-import { frames } from './walk'
+import { collectProblems, distance, frames, offscreen, openCampus, overlaps, PHONE, reportDir, setDetail, snapshot, withContext } from './helpers'
+import { patience } from './renderer'
 
 const REPORT_DIR = reportDir('flight')
 /** Everything the tour takes off the screen. */
@@ -42,7 +42,7 @@ async function takeOff(page: Page) {
   const from = await camera(page)
   await flyButton(page).click()
   await expectTouring(page)
-  await expect.poll(async () => distance(await camera(page), from), { timeout: 60_000 }).toBeGreaterThan(20)
+  await expect.poll(async () => distance(await camera(page), from), { timeout: patience(60_000) }).toBeGreaterThan(20)
   return from
 }
 
@@ -60,7 +60,7 @@ async function expectRest(page: Page) {
         last = now
         return moved
       },
-      { message: 'the camera still flies', timeout: 60_000, intervals: [100] },
+      { message: 'the camera still flies', timeout: patience(60_000), intervals: [100] },
     )
     .toBeLessThan(1)
   expect(distance((await snapshot(page)).camera.target, released), 'the flight still steers the view').toBeLessThan(0.01)
@@ -83,7 +83,7 @@ const STOPS: Record<string, (page: Page) => Promise<void>> = {
 
 for (const [what, stop] of Object.entries(STOPS)) {
   test(`the tour hides the interface, and ${what} stops it and brings the interface back`, async ({ page }) => {
-    test.setTimeout(180_000)
+    test.setTimeout(patience(180_000))
     const problems = collectProblems(page)
     await openLow(page)
     const from = await takeOff(page)
@@ -98,7 +98,7 @@ for (const [what, stop] of Object.entries(STOPS)) {
 }
 
 test('the tour names places, ends by itself at the overview and brings the interface back', async ({ page }) => {
-  test.setTimeout(600_000)
+  test.setTimeout(patience(600_000))
   const problems = collectProblems(page)
   await openLow(page)
   const home = await camera(page)
@@ -111,7 +111,7 @@ test('the tour names places, ends by itself at the overview and brings the inter
         for (const caption of await page.locator('[data-testid="tour-caption"][data-on="true"]').allTextContents()) captions.add(caption)
         return app(page).getAttribute('data-flight')
       },
-      { timeout: 540_000, intervals: [250] },
+      { timeout: patience(540_000), intervals: [250] },
     )
     .toBeNull()
   await expectInterface(page)
@@ -122,17 +122,17 @@ test('the tour names places, ends by itself at the overview and brings the inter
 })
 
 test('the opening raises the campus and then gives the interface and the usual view', async ({ page }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(patience(240_000))
   const problems = collectProblems(page)
   await openCampus(page)
   const home = await camera(page)
   await page.goto('/?debug&opening', { waitUntil: 'commit' })
-  await expect(app(page)).toHaveAttribute('data-flight', 'opening', { timeout: 60_000 })
+  await expect(app(page)).toHaveAttribute('data-flight', 'opening', { timeout: patience(60_000) })
   // Name badges would float over the flat plan.
   await expect(page.locator('.label-layer')).toHaveCSS('opacity', '0')
   await expect(page.locator('.attribution')).toBeVisible()
   await page.screenshot({ path: `${REPORT_DIR}/opening.jpg`, quality: 80 })
-  await expect(app(page)).not.toHaveAttribute('data-flight', { timeout: 180_000 })
+  await expect(app(page)).not.toHaveAttribute('data-flight', { timeout: patience(180_000) })
   await expect(page.locator('.label-layer')).toHaveCSS('opacity', '1')
   await expectRest(page)
   expect(distance(await camera(page), home)).toBeLessThan(2)
@@ -140,10 +140,10 @@ test('the opening raises the campus and then gives the interface and the usual v
 })
 
 test('a drag ends the opening at once', async ({ page }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(patience(180_000))
   const problems = collectProblems(page)
   await page.goto('/?debug&opening', { waitUntil: 'commit' })
-  await expect(app(page)).toHaveAttribute('data-flight', 'opening', { timeout: 60_000 })
+  await expect(app(page)).toHaveAttribute('data-flight', 'opening', { timeout: patience(60_000) })
   await page.waitForFunction(() => Boolean(window.__JEC_WORLD__))
   await STOPS['a drag'](page)
   await expect(app(page)).not.toHaveAttribute('data-flight')
@@ -155,7 +155,7 @@ test.describe('reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
   test('there is no opening, and the tour shows still views', async ({ page }) => {
-    test.setTimeout(300_000)
+    test.setTimeout(patience(300_000))
     const problems = collectProblems(page)
     await page.goto('/?debug&opening', { waitUntil: 'networkidle' })
     await page.waitForFunction(() => Boolean(window.__JEC_WORLD__))
@@ -176,7 +176,7 @@ test.describe('reduced motion', () => {
           else views.push(now)
           return views.length
         },
-        { timeout: 180_000, intervals: [100] },
+        { timeout: patience(180_000), intervals: [100] },
       )
       .toBeGreaterThanOrEqual(4)
     const jumps = views.slice(1).map((view, index) => distance(view, views[index]))
@@ -189,14 +189,14 @@ test.describe('reduced motion', () => {
 })
 
 test('on a phone the tour leaves the logo, Stop flight and the map credit, clear of each other', async ({ browser }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(patience(240_000))
   await withContext(browser, PHONE, async (page) => {
     const problems = collectProblems(page)
     await openCampus(page)
     await flyButton(page).tap()
     await expectTouring(page)
     // Wait for a place to be named, so that the caption is on screen too.
-    await expect(page.locator('[data-testid="tour-caption"][data-on="true"]')).toBeVisible({ timeout: 180_000 })
+    await expect(page.locator('[data-testid="tour-caption"][data-on="true"]')).toBeVisible({ timeout: patience(180_000) })
     const shown = [...KEPT, '.tour-caption']
     expect(await overlaps(page, shown)).toEqual([])
     expect(await offscreen(page, shown)).toEqual([])

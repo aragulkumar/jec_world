@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { collectProblems, DESKTOP, openCampus, PHONE, reportDir, snapshot, withContext } from './helpers'
 import { expectDriving } from './drive'
+import { patience } from './renderer'
 
 const REPORT_DIR = reportDir('rules')
 const OFFERED = ['vehicle-car', 'vehicle-bicycle', 'vehicle-motorbike', 'vehicle-rickshaw', 'vehicle-bus']
@@ -27,7 +28,7 @@ for (const [name, options] of [
   ['phone', PHONE],
 ] as const) {
   test(`${name}: only cars and college buses inside, student bikes outside, and five vehicles to drive`, async ({ browser }) => {
-    test.setTimeout(150_000)
+    test.setTimeout(patience(150_000))
     await withContext(browser, options, async (page) => {
       const problems = collectProblems(page)
       await openCampus(page)

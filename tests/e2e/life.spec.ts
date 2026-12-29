@@ -1,9 +1,10 @@
 /** Traffic and people as wired into the app. The simulations' own rules are tested in tests/traffic and tests/crowd. */
 import { expect, test, type Page } from '@playwright/test'
-import { collectProblems, distance, openCampus, reportDir, setDetail, snapshot } from './helpers'
+import { collectProblems, distance, frames, openCampus, reportDir, setDetail, snapshot } from './helpers'
 import { campus, inBuilding, inRing, type Point } from './geo'
 import { bodyPoints, expectDriving } from './drive'
-import { frames, walker } from './walk'
+import { walker } from './walk'
+import { patience } from './renderer'
 
 const REPORT_DIR = reportDir('life')
 /** Length and width of what drives round by itself, and of the player's car. */
@@ -111,7 +112,7 @@ async function waitForStop(page: Page, points: () => Promise<Point[]>, seconds =
 }
 
 test('traffic and people move, and stay out of buildings and on the campus', async ({ page }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(patience(240_000))
   const problems = collectProblems(page)
   await openLow(page)
   await page.getByTestId('mode-walk').click()
@@ -145,7 +146,7 @@ test('traffic and people move, and stay out of buildings and on the campus', asy
 })
 
 test('traffic stops for the player on foot', async ({ page }) => {
-  test.setTimeout(300_000)
+  test.setTimeout(patience(300_000))
   const problems = collectProblems(page)
   await openLow(page)
   // Traffic only runs once someone walks or drives, or looks closely.
@@ -167,7 +168,7 @@ test('traffic stops for the player on foot', async ({ page }) => {
 })
 
 test("traffic stops for the player's vehicle", async ({ page }) => {
-  test.setTimeout(300_000)
+  test.setTimeout(patience(300_000))
   const problems = collectProblems(page)
   const tried: string[] = []
   let stopped = false
@@ -193,7 +194,7 @@ test.describe('reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
   test('traffic and people stand still', async ({ page }) => {
-    test.setTimeout(150_000)
+    test.setTimeout(patience(150_000))
     const problems = collectProblems(page)
     await openLow(page)
     await page.getByTestId('mode-walk').click()

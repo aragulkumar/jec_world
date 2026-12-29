@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  DIRECTORY, HUD, LANDSCAPE, PHONE, badge, collectProblems, distance, offscreen, openCampus, overlaps, reportDir, snapshot, waitForStill,
+  DIRECTORY, HUD, LANDSCAPE, PHONE, badge, collectProblems, distance, frames, offscreen, openCampus, overlaps, reportDir, snapshot, waitForStill,
   withContext,
 } from './helpers'
 import {
   campus, distanceToBoundary, distanceToBuildings, inBuilding, inRing, loadBlockers, openWallRings, straightTarget, type Point,
 } from './geo'
-import { enterWalk, frames, waitForRest, walker } from './walk'
+import { enterWalk, waitForRest, walker } from './walk'
+import { patience } from './renderer'
 
 const REPORT_DIR = reportDir(4)
 const items = (page: Page) => page.getByTestId('directory-item')
@@ -60,7 +61,7 @@ test('search matches numbers and supplied names only, and works from the keyboar
 })
 
 test('walk mode moves with the keys, runs with Shift, and exit restores the orbit view', async ({ page }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(patience(180_000))
   const problems = collectProblems(page)
   await openCampus(page)
   const orbit = await snapshot(page)
@@ -83,7 +84,7 @@ test('walk mode moves with the keys, runs with Shift, and exit restores the orbi
     const before = await walker(page)
     for (const key of keys) await page.keyboard.down(key)
     await expect
-      .poll(async () => distance((await walker(page)).position, before.position), { message: keys.join('+'), timeout: 20_000 })
+      .poll(async () => distance((await walker(page)).position, before.position), { message: keys.join('+'), timeout: patience(20_000) })
       .toBeGreaterThan(metres)
     for (const key of [...keys].reverse()) await page.keyboard.up(key)
     const after = await waitForRest(page)
@@ -163,9 +164,9 @@ async function runAt(page: Page, rings: Parameters<typeof straightTarget>[0]) {
   await page.keyboard.down('w')
   const origin = start.position
   let still = 0
-  const deadline = Date.now() + 120_000
+  const deadline = Date.now() + patience(120_000)
   while (still < 6 && Date.now() < deadline) {
-    await page.waitForTimeout(350)
+    await Promise.all([page.waitForTimeout(350), frames(page, 2)])
     const now = await walker(page)
     const previous = samples.at(-1)
     // Only count standing still once the walker has actually set off.
@@ -191,7 +192,7 @@ function expectLegal(samples: { position: Point; camera: [number, number, number
 }
 
 test('the walker cannot enter a building', async ({ page }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(patience(240_000))
   const problems = collectProblems(page)
   await openCampus(page)
   await enterWalk(page)
@@ -230,7 +231,7 @@ async function besideBoundary(): Promise<Point> {
 }
 
 test('the walker cannot leave the campus boundary', async ({ page }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(patience(240_000))
   const problems = collectProblems(page)
   await openCampus(page)
   // Walking starts where the camera looks, so look at a spot with nothing between it and the wall:
@@ -277,21 +278,17 @@ test('walk mode shows the distance to a searched building and keeps Escape layer
   const expected = Math.round(distance(position, cse.anchor))
   await expect(page.getByTestId('walk-distance')).toHaveText(new RegExp(`^${expected} m .+, straight line$`))
   expect.soft(await overlaps(page, [...HUD, '.walk__buttons button', '.readout']), 'desktop walk readout overlap').toEqual([])
-  // CSE can be behind the walker, so turn until it is in view; the label must then show.
-  await expect
-    .poll(
-      async () => {
-        if (await badge(page, 13).isVisible()) return true
-        await page.mouse.move(600, 500)
-        await page.mouse.down()
-        await page.mouse.move(750, 500, { steps: 5 })
-        await page.mouse.up()
-        await frames(page, 4)
-        return badge(page, 13).isVisible()
-      },
-      { message: 'selected label while walking', timeout: 60_000 },
-    )
-    .toBe(true)
+  // CSE can be behind the walker, so turn until it is in view; the label must then show. Eight of these turns make a circle.
+  let shown = await badge(page, 13).isVisible()
+  for (let turn = 0; turn < 9 && !shown; turn += 1) {
+    await page.mouse.move(600, 500)
+    await page.mouse.down()
+    await page.mouse.move(750, 500, { steps: 2 })
+    await page.mouse.up()
+    await frames(page, 4)
+    shown = await badge(page, 13).isVisible()
+  }
+  expect(shown, 'selected label while walking').toBe(true)
   await expect(badge(page, 2)).toBeHidden()
 
   if (await page.getByTestId('building-directory').isVisible()) await page.getByTestId('close-directory').click()
@@ -357,7 +354,7 @@ for (const [name, options, width] of [
       await touch('touchStart', [stick])
       await touch('touchMove', [{ ...stick, y: stick.y - 44 }])
       const travelled = async () => distance((await walker(page)).position, before.position)
-      await expect.poll(travelled, { timeout: 20_000 }).toBeGreaterThan(2)
+      await expect.poll(travelled, { timeout: patience(20_000) }).toBeGreaterThan(2)
       const straight = await walker(page)
       await touch('touchStart', [{ ...stick, y: stick.y - 44 }, view])
       for (let step = 1; step <= 8; step += 1) {
@@ -365,7 +362,7 @@ for (const [name, options, width] of [
       }
       // The look drag turned the walk direction while the stick stayed forward.
       await expect
-        .poll(async () => Math.abs(Math.sin((await walker(page)).heading - straight.heading)), { timeout: 20_000 })
+        .poll(async () => Math.abs(Math.sin((await walker(page)).heading - straight.heading)), { timeout: patience(20_000) })
         .toBeGreaterThan(0.2)
       await touch('touchEnd', [])
       const after = await waitForRest(page)

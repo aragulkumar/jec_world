@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { collectProblems, DESKTOP, distance, LANDSCAPE, NAMED, offscreen, openCampus, overlaps, PHONE, reportDir, snapshot, withContext } from './helpers'
 import { startDrive } from './drive'
 import { enterWalk, waitForRest } from './walk'
+import { patience } from './renderer'
 
 const REPORT_DIR = reportDir('map')
 const read = (path: string) => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'))
@@ -45,7 +46,7 @@ test('the minimap shows only on the ground, follows the walker and opens the ful
   const before = await picture(page)
   const from = (await snapshot(page)).walk!.position
   await page.keyboard.down('w')
-  await expect.poll(async () => distance((await snapshot(page)).walk!.position, from), { timeout: 45_000 }).toBeGreaterThan(6)
+  await expect.poll(async () => distance((await snapshot(page)).walk!.position, from), { timeout: patience(45_000) }).toBeGreaterThan(6)
   await page.keyboard.up('w')
   await waitForRest(page)
   expect(await picture(page), 'the map moves with the walker').not.toBe(before)
@@ -81,7 +82,7 @@ test('the minimap shows only on the ground, follows the walker and opens the ful
   expect(distance((await snapshot(page)).walk!.position, still), 'walked with the map open').toBeLessThan(0.3)
   await page.keyboard.press('Escape')
   await page.keyboard.down('w')
-  await expect.poll(async () => distance((await snapshot(page)).walk!.position, still), { timeout: 45_000 }).toBeGreaterThan(1)
+  await expect.poll(async () => distance((await snapshot(page)).walk!.position, still), { timeout: patience(45_000) }).toBeGreaterThan(1)
   await page.keyboard.up('w')
   expect(problems).toEqual([])
 })

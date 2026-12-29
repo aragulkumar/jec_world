@@ -5,6 +5,7 @@ import { campus, inBuilding, inRing, type Point } from './geo'
 import { driven, expectDriving, startDrive } from './drive'
 import { enterWalk, walker } from './walk'
 import { readFileSync } from 'node:fs'
+import { patience } from './renderer'
 
 const REPORT_DIR = reportDir('modes')
 const records = JSON.parse(readFileSync(new URL('../../data/buildings.json', import.meta.url), 'utf8')).buildings as {
@@ -36,7 +37,7 @@ async function expectStartsFacing(page: Page, number: number) {
 }
 
 test('Walk here starts in front of the chosen building, and leaving brings its details back', async ({ page }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(patience(150_000))
   const problems = collectProblems(page)
   await openCampus(page)
   const orbit = await snapshot(page)
@@ -76,7 +77,7 @@ test('on a phone, Walk here in the building sheet starts in front of that buildi
 })
 
 test('every way in and out of walking and driving leaves a clean view', async ({ page }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(patience(150_000))
   const problems = collectProblems(page)
   await openCampus(page)
   const orbit = await snapshot(page)
@@ -127,13 +128,13 @@ test('every way in and out of walking and driving leaves a clean view', async ({
   await expect(page.getByTestId('get-in')).toBeVisible()
   const beside = (await walker(page)).position
   await page.keyboard.down('s')
-  await expect.poll(async () => distance((await walker(page)).position, beside), { timeout: 45_000 }).toBeGreaterThan(4)
+  await expect.poll(async () => distance((await walker(page)).position, beside), { timeout: patience(45_000) }).toBeGreaterThan(4)
   await page.keyboard.up('s')
   await expect(page.getByTestId('get-in'), 'too far to get in').toHaveCount(0)
   await page.keyboard.press('e')
   await expect(app).toHaveAttribute('data-mode', 'walk')
   await page.keyboard.down('w')
-  await expect(page.getByTestId('get-in')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByTestId('get-in')).toBeVisible({ timeout: patience(45_000) })
   await page.keyboard.up('w')
   await page.getByTestId('get-in').click()
   await expectDriving(page, 'car')
@@ -173,7 +174,7 @@ const audio = (page: Page) => page.evaluate(() => (window as unknown as { __audi
 const open = async (page: Page) => (await audio(page)).filter((state) => state !== 'closed').length
 
 test('sound is off until turned on, lasts through modes and reloads, and closes when off', async ({ page }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(patience(150_000))
   const problems = collectProblems(page)
   await trackAudio(page)
   await openCampus(page)

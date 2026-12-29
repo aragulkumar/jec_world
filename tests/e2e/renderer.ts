@@ -27,3 +27,5 @@ if (!RENDERERS[renderer]) throw new Error(`Unknown E2E_GPU ${renderer}: use ${Ob
 export const RENDERER_FLAGS = [...RENDERERS[renderer], '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 /** Pictures take some hundred milliseconds each, and the app draws with low detail and fewer pixels. */
 export const BY_PROCESSOR = renderer === 'swiftshader'
+/** A time limit as a graphics card needs it, in milliseconds. In software a picture may take two seconds on a slow clock. */
+export const patience = (ms: number) => (BY_PROCESSOR ? Math.min(ms * 4, 900_000) : ms)

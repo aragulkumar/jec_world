@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { defineConfig } from '@playwright/test'
-import { BY_PROCESSOR, RENDERER_FLAGS } from './tests/e2e/renderer'
+import { patience, RENDERER_FLAGS } from './tests/e2e/renderer'
 
 const localChromium = process.env.CHROMIUM_PATH ?? (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
 
@@ -10,9 +10,8 @@ const baseURL = `http://127.0.0.1:${port}`
 
 export default defineConfig({
   testDir: './tests/e2e',
-  // Without a graphics card a picture with all detail takes seconds.
-  timeout: BY_PROCESSOR ? 300_000 : 90_000,
-  expect: { timeout: BY_PROCESSOR ? 30_000 : 10_000 },
+  timeout: patience(90_000),
+  expect: { timeout: patience(10_000) },
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],

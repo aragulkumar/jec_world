@@ -1,9 +1,10 @@
 /** The start: the first picture waits for the shaders, no shader is compiled later, and the resolution follows the device. */
 import { expect, test, type Page } from '@playwright/test'
 import type { HeldView } from '../../src/world/DebugBridge'
-import { collectProblems, DESKTOP, openCampus, PHONE, snapshot, withContext } from './helpers'
+import { collectProblems, DESKTOP, frames, openCampus, PHONE, snapshot, withContext } from './helpers'
 import { startDrive } from './drive'
-import { enterWalk, frames } from './walk'
+import { enterWalk } from './walk'
+import { patience } from './renderer'
 
 declare global {
   interface Window {
@@ -87,13 +88,13 @@ const linked = (page: Page) => page.evaluate(() => window.__LINKED__.splice(0))
 async function compiled(page: Page) {
   // A click takes a picture or two to get to the scene.
   await frames(page, 4)
-  await expect.poll(async () => (await snapshot(page)).shadersSettled, { message: 'shaders keep being compiled', timeout: 90_000 }).toBe(true)
+  await expect.poll(async () => (await snapshot(page)).shadersSettled, { message: 'shaders keep being compiled', timeout: patience(90_000) }).toBe(true)
   await linked(page)
 }
 
 async function light(page: Page, name: 'day' | 'night') {
   await page.getByTestId(`lighting-${name}`).click()
-  await expect.poll(async () => (await snapshot(page)).lightSettled, { timeout: 30_000 }).toBe(true)
+  await expect.poll(async () => (await snapshot(page)).lightSettled, { timeout: patience(30_000) }).toBe(true)
 }
 
 async function look(page: Page, names = Object.keys(VIEWS)) {
@@ -106,7 +107,7 @@ async function look(page: Page, names = Object.keys(VIEWS)) {
 }
 
 test('the loading message goes with the first picture, and no shader is compiled after the start', async ({ browser }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(patience(240_000))
   await withContext(browser, { viewport: DESKTOP }, async (page) => {
     const problems = collectProblems(page)
     await page.addInitScript(watch)
@@ -140,14 +141,14 @@ test('the first picture of the opening waits for the shaders of the plan and no 
     await withContext(browser, device, async (page) => {
       await page.addInitScript(watch)
       await page.goto('/')
-      await expect.poll(() => page.evaluate(() => window.__GOES__), { timeout: 60_000 }).not.toBeNull()
+      await expect.poll(() => page.evaluate(() => window.__GOES__), { timeout: patience(60_000) }).not.toBeNull()
       expect(await page.evaluate(() => window.__GOES__), 'something in the plan has no stand-in, or the campus is compiled too soon').toBe(1)
     })
   }
 })
 
 test('on a phone, too, no shader is compiled after the start', async ({ browser }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(patience(180_000))
   await withContext(browser, PHONE, async (page) => {
     const problems = collectProblems(page)
     await page.addInitScript(watch)
@@ -180,7 +181,7 @@ test('a card that is too slow for all pixels gets fewer', async ({ browser }) =>
     await page.waitForFunction(() => Boolean(window.__JEC_WORLD__))
     await enterWalk(page)
     await page.keyboard.down('ArrowLeft')
-    await expect.poll(async () => (await snapshot(page)).dpr, { timeout: 60_000 }).toBeLessThan(1.5)
+    await expect.poll(async () => (await snapshot(page)).dpr, { timeout: patience(60_000) }).toBeLessThan(1.5)
     await page.keyboard.up('ArrowLeft')
     // The canvas still fills its place.
     const box = await page.locator('canvas').first().boundingBox()

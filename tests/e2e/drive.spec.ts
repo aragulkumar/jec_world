@@ -3,6 +3,7 @@ import { badge, collectProblems, DESKTOP, distance, openCampus, PHONE, reportDir
 import { campus, distanceToBoundary, distanceToBuilding, inBuilding, inRing, type Point } from './geo'
 import { bodyPoints, driven, expectDriving, fresh, offset, speed, standstill, startDrive, turned, type Pose } from './drive'
 import { waitForRest } from './walk'
+import { patience } from './renderer'
 
 const REPORT_DIR = reportDir('drive')
 const KINDS = ['car', 'bicycle', 'motorbike', 'rickshaw', 'bus'] as const
@@ -11,8 +12,8 @@ const KINDS = ['car', 'bicycle', 'motorbike', 'rickshaw', 'bus'] as const
 // vehicle. Parked vehicles are still there. Moving traffic and people have their own tests.
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-const faster = (page: Page, kmh: number) => expect.poll(() => speed(page), { timeout: 45_000, intervals: [100] }).toBeGreaterThan(kmh)
-const reversing = (page: Page, kmh: number) => expect.poll(() => speed(page), { timeout: 45_000, intervals: [100] }).toBeLessThan(-kmh)
+const faster = (page: Page, kmh: number) => expect.poll(() => speed(page), { timeout: patience(45_000), intervals: [100] }).toBeGreaterThan(kmh)
+const reversing = (page: Page, kmh: number) => expect.poll(() => speed(page), { timeout: patience(45_000), intervals: [100] }).toBeLessThan(-kmh)
 
 /** Samples a vehicle that should be standing, and fails if it creeps or starts to reverse. */
 async function staysStopped(page: Page) {
@@ -26,7 +27,7 @@ async function staysStopped(page: Page) {
 }
 
 test('the keys drive and steer, and the brake held on stops the car, then reverses', async ({ page }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(patience(150_000))
   const problems = collectProblems(page)
   await openCampus(page)
   await startDrive(page)
@@ -63,11 +64,11 @@ test('the keys drive and steer, and the brake held on stops the car, then revers
   await faster(page, 8)
   const straight = await fresh(page)
   await page.keyboard.down('d')
-  await expect.poll(async () => turned(straight.heading, (await driven(page)).heading), { timeout: 45_000 }).toBeGreaterThan(0.2)
+  await expect.poll(async () => turned(straight.heading, (await driven(page)).heading), { timeout: patience(45_000) }).toBeGreaterThan(0.2)
   await page.keyboard.up('d')
   const right = await fresh(page)
   await page.keyboard.down('a')
-  await expect.poll(async () => turned(right.heading, (await driven(page)).heading), { timeout: 45_000 }).toBeLessThan(-0.2)
+  await expect.poll(async () => turned(right.heading, (await driven(page)).heading), { timeout: patience(45_000) }).toBeLessThan(-0.2)
   await page.keyboard.up('a')
   await page.keyboard.up('ArrowUp')
 
@@ -89,7 +90,7 @@ for (const wall of [
   { what: 'the compound wall', select: 20, steer: null, gap: distanceToBoundary, rescue: (page: Page) => page.keyboard.press('r') },
 ]) {
   test(`${wall.what} stops the car, and there is a way back to the road`, async ({ page }) => {
-    test.setTimeout(150_000)
+    test.setTimeout(patience(150_000))
     const problems = collectProblems(page)
     await openCampus(page)
     await badge(page, wall.select).click()
@@ -108,14 +109,14 @@ for (const wall of [
           path.push(now)
           return distance(now.position, start.position) > 1 && Math.abs(now.speedKmh) < 0.5
         },
-        { timeout: 90_000, intervals: [200] },
+        { timeout: patience(90_000), intervals: [200] },
       )
       .toBe(true)
     // The pedal is still down: it must stay at the wall, not go through.
     await page.waitForTimeout(2000)
     const end = await fresh(page)
     path.push(end)
-    await expect(page.getByTestId('back-to-road')).toBeVisible({ timeout: 45_000 })
+    await expect(page.getByTestId('back-to-road')).toBeVisible({ timeout: patience(45_000) })
     await page.screenshot({ path: `${REPORT_DIR}/against-${wall.what.split(' ').pop()}.jpg`, quality: 80 })
     await page.keyboard.up('s')
     if (wall.steer) await page.keyboard.up(wall.steer)
@@ -146,7 +147,7 @@ for (const wall of [
 }
 
 test('getting out is refused above 5 km/h, and the same car can be taken again', async ({ page }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(patience(150_000))
   const problems = collectProblems(page)
   await openCampus(page)
   await startDrive(page)
@@ -193,7 +194,7 @@ test('getting out is refused above 5 km/h, and the same car can be taken again',
 })
 
 test('the vehicle picker offers five vehicles, before and during a drive', async ({ page }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(patience(150_000))
   const problems = collectProblems(page)
   await openCampus(page)
   const menu = page.getByTestId('vehicle-menu')
@@ -235,7 +236,7 @@ test('the vehicle picker offers five vehicles, before and during a drive', async
 })
 
 test('leaving drive restores the view and drops held keys', async ({ page }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(patience(150_000))
   const problems = collectProblems(page)
   await openCampus(page)
   const orbit = await snapshot(page)
@@ -280,7 +281,7 @@ test('leaving drive restores the view and drops held keys', async ({ page }) => 
 })
 
 test('on a phone the pedals drive, steer, brake and reverse', async ({ browser }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(patience(150_000))
   await withContext(browser, { ...PHONE, reducedMotion: 'reduce' }, async (page) => {
     const problems = collectProblems(page)
     await openCampus(page)
@@ -309,7 +310,7 @@ test('on a phone the pedals drive, steer, brake and reverse', async ({ browser }
     await expect(page.getByTestId('start-tip')).toHaveText('Hold Go to drive')
     await expect(held('brake')).toHaveText('Reverse')
     await held('accelerate').tap()
-    await expect.poll(async () => offset(start, await driven(page)).ahead, { timeout: 45_000 }).toBeGreaterThan(0.05)
+    await expect.poll(async () => offset(start, await driven(page)).ahead, { timeout: patience(45_000) }).toBeGreaterThan(0.05)
 
     await touch('touchStart', [go])
     await expect(held('accelerate')).toHaveAttribute('data-held', 'true')
@@ -355,14 +356,14 @@ test('on a phone the pedals drive, steer, brake and reverse', async ({ browser }
     await faster(page, 4)
     await touch('touchStart', [go, right])
     await expect(held('right')).toHaveAttribute('data-held', 'true')
-    await expect.poll(async () => turned(straight.heading, (await driven(page)).heading), { timeout: 45_000, intervals: [100] }).toBeGreaterThan(0.15)
+    await expect.poll(async () => turned(straight.heading, (await driven(page)).heading), { timeout: patience(45_000), intervals: [100] }).toBeGreaterThan(0.15)
     await page.screenshot({ path: `${REPORT_DIR}/driving-phone.jpg`, quality: 80 })
     // The thumb on the arrows slides as well, and turns the wheel the other way.
     const bent = await fresh(page)
     await touch('touchMove', [go, { ...left, id: right.id }])
     await expect(held('left')).toHaveAttribute('data-held', 'true')
     await expect(held('right')).not.toHaveAttribute('data-held', 'true')
-    await expect.poll(async () => turned(bent.heading, (await driven(page)).heading), { timeout: 45_000, intervals: [100] }).toBeLessThan(-0.1)
+    await expect.poll(async () => turned(bent.heading, (await driven(page)).heading), { timeout: patience(45_000), intervals: [100] }).toBeLessThan(-0.1)
     // Naming one point in touchEnd lifts only that finger.
     await touch('touchEnd', [{ ...left, id: right.id }])
     await expect(held('left')).not.toHaveAttribute('data-held', 'true')
@@ -402,7 +403,7 @@ test('the first touch brings the pedals, also on what calls itself a computer', 
     await expect(page.getByTestId('drive-hints')).toHaveCount(0)
     const start = await driven(page)
     await page.getByTestId('drive-accelerate').tap()
-    await expect.poll(async () => offset(start, await driven(page)).ahead, { timeout: 45_000 }).toBeGreaterThan(0.05)
+    await expect.poll(async () => offset(start, await driven(page)).ahead, { timeout: patience(45_000) }).toBeGreaterThan(0.05)
     expect(problems).toEqual([])
   })
 })

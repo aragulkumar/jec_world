@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { PHONE, collectProblems, openCampus, reportDir, setDetail, snapshot, waitForStill, withContext } from './helpers'
-import { BY_PROCESSOR } from './renderer'
+import { BY_PROCESSOR, patience } from './renderer'
 
 const REPORT_DIR = reportDir(3)
 const MASSING_TRIANGLES = 1_277 // Phase 1 baseline: plain extruded blocks and flat ground.
@@ -30,7 +30,7 @@ async function light(page: Page, mode: (typeof TIMES)[number]) {
   await expect(page.getByTestId(`lighting-${mode}`)).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.app')).toHaveAttribute('data-lighting', mode)
   // One time of day glides into the next.
-  await expect.poll(async () => (await snapshot(page)).lightSettled, { timeout: 20_000 }).toBe(true)
+  await expect.poll(async () => (await snapshot(page)).lightSettled, { timeout: patience(20_000) }).toBe(true)
 }
 
 async function cycle(page: Page, prefix: string, budget: boolean) {

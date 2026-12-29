@@ -1,8 +1,8 @@
 /** Drive mode helpers. SwiftShader frames are slow, so tests wait on the reported state, not on time. */
 import { expect, type Page } from '@playwright/test'
 import type { VehicleKind } from '../../src/contracts'
-import { snapshot } from './helpers'
-import { frames } from './walk'
+import { frames, snapshot } from './helpers'
+import { patience } from './renderer'
 
 export async function startDrive(page: Page, kind: VehicleKind = 'car') {
   if (kind === 'car') await page.getByTestId('mode-drive').click()
@@ -15,7 +15,7 @@ export async function startDrive(page: Page, kind: VehicleKind = 'car') {
 
 export async function expectDriving(page: Page, kind: VehicleKind) {
   await expect(page.locator('.app')).toHaveAttribute('data-mode', 'drive')
-  await expect.poll(async () => (await snapshot(page)).drive?.kind, { timeout: 30_000 }).toBe(kind)
+  await expect.poll(async () => (await snapshot(page)).drive?.kind, { timeout: patience(30_000) }).toBe(kind)
 }
 
 export async function driven(page: Page) {
@@ -37,7 +37,7 @@ export async function fresh(page: Page) {
  * Waits until the vehicle stands, then returns where. The speed shown is the forward speed only: after
  * a handbrake turn the car still skids sideways for a moment, so its place must have settled as well.
  */
-export async function standstill(page: Page, timeout = 45_000) {
+export async function standstill(page: Page, timeout = patience(45_000)) {
   await expect.poll(async () => Math.abs(await speed(page)), { timeout, intervals: [200] }).toBeLessThan(0.2)
   let last = await fresh(page)
   await expect

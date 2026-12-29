@@ -1,8 +1,8 @@
 /** What is drawn does not depend on what came before: a detail level changed there and back, a graphics card that had lost everything. */
 import { expect, test, type Page } from '@playwright/test'
 import type { HeldView } from '../../src/world/DebugBridge'
-import { collectProblems, openCampus, PHONE, setDetail, snapshot, withContext } from './helpers'
-import { frames } from './walk'
+import { collectProblems, frames, openCampus, PHONE, setDetail, snapshot, withContext } from './helpers'
+import { patience } from './renderer'
 
 /** Shadows on paving, blades of grass, and glass that mirrors the skyline. */
 const GREEN: HeldView = { position: [66, 1.7, 9], target: [-60, 5.5, 26], fov: 60 }
@@ -10,7 +10,7 @@ const GREEN: HeldView = { position: [66, 1.7, 9], target: [-60, 5.5, 26], fov: 6
 async function picture(page: Page): Promise<string> {
   await page.evaluate((view) => window.__JEC_WORLD__!.view(view), GREEN)
   await frames(page, 10)
-  await expect.poll(async () => snapshot(page).then(({ lightSettled, skySettled }) => lightSettled && skySettled), { timeout: 60_000 }).toBe(true)
+  await expect.poll(async () => snapshot(page).then(({ lightSettled, skySettled }) => lightSettled && skySettled), { timeout: patience(60_000) }).toBe(true)
   await frames(page, 5)
   return (await page.screenshot()).toString('base64')
 }
@@ -54,7 +54,7 @@ const CHANGES: Record<string, (page: Page) => Promise<void>> = {
 
 for (const [name, change] of Object.entries(CHANGES)) {
   test(`the picture is the same after ${name}`, async ({ browser }) => {
-    test.setTimeout(240_000)
+    test.setTimeout(patience(240_000))
     await withContext(browser, { ...PHONE, reducedMotion: 'reduce' }, async (page) => {
       const problems = collectProblems(page)
       await openCampus(page, '?debug')
@@ -62,11 +62,11 @@ for (const [name, change] of Object.entries(CHANGES)) {
       await page.evaluate(() => window.__JEC_WORLD__!.quiet(true))
       let first = await picture(page)
       // What is seen from close by joins in a little later.
-      await expect.poll(async () => changed(page, first, (first = await picture(page))), { timeout: 60_000, intervals: [2000] }).toBe(0)
+      await expect.poll(async () => changed(page, first, (first = await picture(page))), { timeout: patience(60_000), intervals: [2000] }).toBe(0)
 
       const { programs } = await snapshot(page)
       await change(page)
-      await expect.poll(async () => changed(page, first, await picture(page)), { timeout: 60_000, intervals: [2000] }).toBeLessThan(0.05)
+      await expect.poll(async () => changed(page, first, await picture(page)), { timeout: patience(60_000), intervals: [2000] }).toBeLessThan(0.05)
       expect((await snapshot(page)).programs, 'shader programs that nobody needs any more').toBeLessThanOrEqual(programs)
       expect(problems).toEqual([])
     })
