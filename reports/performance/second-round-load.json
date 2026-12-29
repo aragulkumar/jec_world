@@ -1,0 +1,84 @@
+{
+  "gpu": "Intel Iris Xe",
+  "runs": 3,
+  "builds": {
+    "live": "e364926",
+    "now": "458f96b"
+  },
+  "with the opening, as a visitor": {
+    "live": {
+      "desktop": {
+        "interfaceMs": 228,
+        "firstPictureMs": 3922,
+        "completeMs": 7712,
+        "scriptMs": 5887
+      },
+      "phone": {
+        "interfaceMs": 580,
+        "firstPictureMs": 7311,
+        "completeMs": 11291,
+        "scriptMs": 10128
+      },
+      "kilobytes": {
+        "plain": 1913,
+        "gzip": 611
+      }
+    },
+    "now": {
+      "desktop": {
+        "interfaceMs": 226,
+        "firstPictureMs": 3524,
+        "completeMs": 5899,
+        "scriptMs": 4430
+      },
+      "phone": {
+        "interfaceMs": 580,
+        "firstPictureMs": 7004,
+        "completeMs": 9579,
+        "scriptMs": 8577
+      },
+      "kilobytes": {
+        "plain": 1931,
+        "gzip": 618
+      }
+    }
+  },
+  "without the opening (?debug)": {
+    "live": {
+      "desktop": {
+        "interfaceMs": 293,
+        "firstPictureMs": 7051,
+        "completeMs": 10277,
+        "scriptMs": 5199
+      },
+      "phone": {
+        "interfaceMs": 587,
+        "firstPictureMs": 9019,
+        "completeMs": 11953,
+        "scriptMs": 9350
+      },
+      "kilobytes": {
+        "plain": 1913,
+        "gzip": 611
+      }
+    },
+    "now": {
+      "desktop": {
+        "interfaceMs": 300,
+        "firstPictureMs": 5271,
+        "completeMs": 8359,
+        "scriptMs": 4859
+      },
+      "phone": {
+        "interfaceMs": 594,
+        "firstPictureMs": 7918,
+        "completeMs": 10699,
+        "scriptMs": 8794
+      },
+      "kilobytes": {
+        "plain": 1931,
+        "gzip": 618
+      }
+    }
+  }
+}

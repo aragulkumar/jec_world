@@ -1,0 +1,145 @@
+{
+  "unit": "MB",
+  "builds": {
+    "live": "e364926",
+    "now": "458f96b"
+  },
+  "Intel Iris Xe, middle of 5 runs": {
+    "desktop": {
+      "live": {
+        "heap": 22.6,
+        "arrays": 12.8,
+        "page": 86.7,
+        "graphics": 137.9,
+        "card": 307.1,
+        "all": 533.7
+      },
+      "now": {
+        "heap": 17.1,
+        "arrays": 5.9,
+        "page": 70.3,
+        "graphics": 119.4,
+        "card": 303.5,
+        "all": 492.3
+      }
+    },
+    "sharp": {
+      "live": {
+        "heap": 22.6,
+        "arrays": 12.8,
+        "page": 85.3,
+        "graphics": 137.3,
+        "card": 440.7,
+        "all": 663.3
+      },
+      "now": {
+        "heap": 17.2,
+        "arrays": 5.9,
+        "page": 69.5,
+        "graphics": 119.5,
+        "card": 424.1,
+        "all": 612.6
+      }
+    },
+    "phone": {
+      "live": {
+        "heap": 21.9,
+        "arrays": 8.8,
+        "page": 77.2,
+        "graphics": 120,
+        "card": 147.9,
+        "all": 345.6
+      },
+      "now": {
+        "heap": 16.6,
+        "arrays": 5.5,
+        "page": 64.7,
+        "graphics": 103.3,
+        "card": 143.6,
+        "all": 311.7
+      }
+    }
+  },
+  "RTX 4060 Laptop, middle of 5 runs": {
+    "desktop": {
+      "live": {
+        "heap": 22.9,
+        "arrays": 12.8,
+        "page": 87.4,
+        "graphics": 93.3,
+        "card": 254,
+        "all": 433
+      },
+      "now": {
+        "heap": 17.3,
+        "arrays": 5.9,
+        "page": 70.6,
+        "graphics": 88.7,
+        "card": 250,
+        "all": 411
+      }
+    },
+    "sharp": {
+      "live": {
+        "heap": 22.9,
+        "arrays": 12.8,
+        "page": 87.4,
+        "graphics": 92.7,
+        "card": 334,
+        "all": 513.2
+      },
+      "now": {
+        "heap": 17.3,
+        "arrays": 5.9,
+        "page": 70.7,
+        "graphics": 88.3,
+        "card": 328,
+        "all": 487.9
+      }
+    },
+    "phone": {
+      "live": {
+        "heap": 21.9,
+        "arrays": 8.8,
+        "page": 77.4,
+        "graphics": 84.2,
+        "card": 122,
+        "all": 283.6
+      },
+      "now": {
+        "heap": 16.6,
+        "arrays": 5.5,
+        "page": 66.2,
+        "graphics": 80.6,
+        "card": 122,
+        "all": 269
+      }
+    }
+  },
+  "the browser alone, with an empty canvas as large (Intel Iris Xe)": {
+    "desktop": {
+      "heap": 1.5,
+      "arrays": 0,
+      "page": 34.1,
+      "graphics": 50.5,
+      "card": 58.6,
+      "all": 144.8
+    },
+    "sharp": {
+      "heap": 1.5,
+      "arrays": 0,
+      "page": 35.9,
+      "graphics": 50.3,
+      "card": 100.3,
+      "all": 188.8
+    },
+    "phone": {
+      "heap": 1.5,
+      "arrays": 0,
+      "page": 34.8,
+      "graphics": 46.4,
+      "card": 46.9,
+      "all": 127.2
+    }
+  }
+}

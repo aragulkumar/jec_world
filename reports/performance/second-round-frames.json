@@ -1,0 +1,204 @@
+{
+  "gpu": "Intel Iris Xe (Mesa 26.3.3)",
+  "unit": "ms of a whole picture, processor and card one after the other; better of two runs",
+  "builds": {
+    "live": "e364926",
+    "now": "458f96b"
+  },
+  "desktop": {
+    "aerial": {
+      "live": {
+        "frameMs": 20.1,
+        "cpuMs": 2.1,
+        "gpuMs": 8.96,
+        "calls": 58,
+        "triangles": 216607
+      },
+      "now": {
+        "frameMs": 17.8,
+        "cpuMs": 2,
+        "gpuMs": 7.91,
+        "calls": 58,
+        "triangles": 210590
+      }
+    },
+    "campus": {
+      "live": {
+        "frameMs": 19.6,
+        "cpuMs": 4.2,
+        "gpuMs": 8.7,
+        "calls": 50,
+        "triangles": 214464
+      },
+      "now": {
+        "frameMs": 18.1,
+        "cpuMs": 3.6,
+        "gpuMs": 7.26,
+        "calls": 50,
+        "triangles": 208447
+      }
+    },
+    "street": {
+      "live": {
+        "frameMs": 18.5,
+        "cpuMs": 4.4,
+        "gpuMs": 6.28,
+        "calls": 54,
+        "triangles": 327705
+      },
+      "now": {
+        "frameMs": 16.2,
+        "cpuMs": 3.7,
+        "gpuMs": 5.8,
+        "calls": 54,
+        "triangles": 319772
+      }
+    },
+    "avenue": {
+      "live": {
+        "frameMs": 20.2,
+        "cpuMs": 3,
+        "gpuMs": 7.92,
+        "calls": 39,
+        "triangles": 226606
+      },
+      "now": {
+        "frameMs": 17,
+        "cpuMs": 3,
+        "gpuMs": 7.26,
+        "calls": 39,
+        "triangles": 220589
+      }
+    },
+    "gate": {
+      "live": {
+        "frameMs": 20.8,
+        "cpuMs": 6.9,
+        "gpuMs": 7.42,
+        "calls": 65,
+        "triangles": 249221
+      },
+      "now": {
+        "frameMs": 18.4,
+        "cpuMs": 5.5,
+        "gpuMs": 6.53,
+        "calls": 65,
+        "triangles": 243204
+      }
+    },
+    "sports": {
+      "live": {
+        "frameMs": 18.8,
+        "cpuMs": 5,
+        "gpuMs": 6.48,
+        "calls": 55,
+        "triangles": 233699
+      },
+      "now": {
+        "frameMs": 17.9,
+        "cpuMs": 4.2,
+        "gpuMs": 5.94,
+        "calls": 55,
+        "triangles": 227678
+      }
+    }
+  },
+  "phone": {
+    "aerial": {
+      "live": {
+        "frameMs": 15.6,
+        "cpuMs": 6.2,
+        "gpuMs": 2.79,
+        "calls": 45,
+        "triangles": 95953
+      },
+      "now": {
+        "frameMs": 13.3,
+        "cpuMs": 4.9,
+        "gpuMs": 2.02,
+        "calls": 45,
+        "triangles": 89936
+      }
+    },
+    "campus": {
+      "live": {
+        "frameMs": 19.1,
+        "cpuMs": 7.8,
+        "gpuMs": 7.63,
+        "calls": 40,
+        "triangles": 92011
+      },
+      "now": {
+        "frameMs": 18.1,
+        "cpuMs": 7.7,
+        "gpuMs": 6.84,
+        "calls": 40,
+        "triangles": 85994
+      }
+    },
+    "street": {
+      "live": {
+        "frameMs": 22.6,
+        "cpuMs": 9.4,
+        "gpuMs": 3.16,
+        "calls": 32,
+        "triangles": 93279
+      },
+      "now": {
+        "frameMs": 17,
+        "cpuMs": 8.8,
+        "gpuMs": 2.94,
+        "calls": 32,
+        "triangles": 87262
+      }
+    },
+    "avenue": {
+      "live": {
+        "frameMs": 22,
+        "cpuMs": 8.3,
+        "gpuMs": 6.49,
+        "calls": 25,
+        "triangles": 82329
+      },
+      "now": {
+        "frameMs": 17.7,
+        "cpuMs": 7.7,
+        "gpuMs": 4.15,
+        "calls": 25,
+        "triangles": 76312
+      }
+    },
+    "gate": {
+      "live": {
+        "frameMs": 21.9,
+        "cpuMs": 9,
+        "gpuMs": 3.72,
+        "calls": 43,
+        "triangles": 93394
+      },
+      "now": {
+        "frameMs": 20.4,
+        "cpuMs": 9.5,
+        "gpuMs": 5.28,
+        "calls": 43,
+        "triangles": 87377
+      }
+    },
+    "sports": {
+      "live": {
+        "frameMs": 21,
+        "cpuMs": 7.2,
+        "gpuMs": 5.83,
+        "calls": 35,
+        "triangles": 81282
+      },
+      "now": {
+        "frameMs": 16.7,
+        "cpuMs": 7.2,
+        "gpuMs": 2.72,
+        "calls": 35,
+        "triangles": 75265
+      }
+    }
+  }
+}

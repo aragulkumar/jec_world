@@ -1,0 +1,87 @@
+{
+  "gpu": "none, drawn by SwiftShader",
+  "builds": {
+    "live": "e364926",
+    "now": "f02dfe3; what changed in the shaders since then is for high detail and for nets, and without a card low detail is drawn"
+  },
+  "results": {
+    "renderer": "SwiftShader",
+    "window": "1440 × 900",
+    "builds": {
+      "live": {
+        "opening": {
+          "firstPictureMs": 5082,
+          "overMs": 27386
+        },
+        "detail": "low",
+        "pixels": [
+          720,
+          450
+        ],
+        "views": {
+          "aerial": {
+            "frameMs": 1193,
+            "fps": 0.8,
+            "calls": 54,
+            "triangles": 103324
+          },
+          "campus": {
+            "frameMs": 1322,
+            "fps": 0.8,
+            "calls": 46,
+            "triangles": 97999
+          },
+          "street": {
+            "frameMs": 1519,
+            "fps": 0.7,
+            "calls": 43,
+            "triangles": 106352
+          },
+          "gate": {
+            "frameMs": 1366,
+            "fps": 0.7,
+            "calls": 49,
+            "triangles": 95494
+          }
+        }
+      },
+      "now": {
+        "opening": {
+          "firstPictureMs": 4861,
+          "overMs": 26387
+        },
+        "detail": "low",
+        "pixels": [
+          720,
+          450
+        ],
+        "views": {
+          "aerial": {
+            "frameMs": 1149,
+            "fps": 0.9,
+            "calls": 54,
+            "triangles": 103324
+          },
+          "campus": {
+            "frameMs": 1271,
+            "fps": 0.8,
+            "calls": 46,
+            "triangles": 97999
+          },
+          "street": {
+            "frameMs": 1261,
+            "fps": 0.8,
+            "calls": 43,
+            "triangles": 106278
+          },
+          "gate": {
+            "frameMs": 1315,
+            "fps": 0.8,
+            "calls": 49,
+            "triangles": 95494
+          }
+        }
+      }
+    }
+  }
+}

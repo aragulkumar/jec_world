@@ -1,96 +1,144 @@
 {
   "gpu": "Intel Iris Xe (Mesa 26.3.3)",
-  "unit": "ms of the main pass on the card, middle of 7 rounds of 30 pictures",
+  "unit": "ms of the main pass on the card, middle of 7 rounds of 30 pictures; ratio to live, round by round",
   "builds": {
     "live": "e364926",
-    "now": "9f404d2"
+    "now": "458f96b"
   },
   "day": {
     "desktop": {
       "gate": {
         "live": {
-          "ms": 5.85,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 5.85
         },
         "now": {
-          "ms": 5.4,
-          "ratio": 0.93,
-          "from": 0.891,
-          "to": 0.944
+          "ms": 5.05,
+          "ratio": 0.863,
+          "from": 0.844,
+          "to": 0.867
         }
       },
       "street": {
         "live": {
-          "ms": 4.61,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 4.61
         },
         "now": {
-          "ms": 4.21,
-          "ratio": 0.917,
-          "from": 0.907,
-          "to": 0.919
+          "ms": 4.15,
+          "ratio": 0.904,
+          "from": 0.9,
+          "to": 0.906
         }
       },
       "aerial": {
         "live": {
-          "ms": 7.63,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 7.63
         },
         "now": {
-          "ms": 7,
-          "ratio": 0.918,
-          "from": 0.916,
-          "to": 0.919
+          "ms": 6.6,
+          "ratio": 0.862,
+          "from": 0.857,
+          "to": 0.873
+        }
+      },
+      "campus": {
+        "live": {
+          "ms": 6.55
+        },
+        "now": {
+          "ms": 5.64,
+          "ratio": 0.861,
+          "from": 0.855,
+          "to": 0.863
+        }
+      },
+      "avenue": {
+        "live": {
+          "ms": 6.46
+        },
+        "now": {
+          "ms": 5.8,
+          "ratio": 0.896,
+          "from": 0.894,
+          "to": 0.9
+        }
+      },
+      "sports": {
+        "live": {
+          "ms": 4.9
+        },
+        "now": {
+          "ms": 4.35,
+          "ratio": 0.893,
+          "from": 0.868,
+          "to": 0.894
         }
       }
     },
     "phone": {
       "gate": {
         "live": {
-          "ms": 2.12,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 2.19
         },
         "now": {
-          "ms": 1.97,
-          "ratio": 0.937,
-          "from": 0.876,
-          "to": 0.944
+          "ms": 2.04,
+          "ratio": 0.923,
+          "from": 0.857,
+          "to": 0.924
         }
       },
       "street": {
         "live": {
-          "ms": 2.08,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 2.02
         },
         "now": {
-          "ms": 1.92,
-          "ratio": 0.933,
-          "from": 0.905,
-          "to": 0.938
+          "ms": 1.89,
+          "ratio": 0.941,
+          "from": 0.916,
+          "to": 0.945
         }
       },
       "aerial": {
         "live": {
-          "ms": 2.4,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 2.78
         },
         "now": {
-          "ms": 2.14,
-          "ratio": 0.901,
-          "from": 0.869,
-          "to": 0.903
+          "ms": 2.65,
+          "ratio": 0.897,
+          "from": 0.881,
+          "to": 0.901
+        }
+      },
+      "campus": {
+        "live": {
+          "ms": 2.24
+        },
+        "now": {
+          "ms": 2.01,
+          "ratio": 0.903,
+          "from": 0.892,
+          "to": 0.906
+        }
+      },
+      "avenue": {
+        "live": {
+          "ms": 2.05
+        },
+        "now": {
+          "ms": 1.92,
+          "ratio": 0.933,
+          "from": 0.927,
+          "to": 0.934
+        }
+      },
+      "sports": {
+        "live": {
+          "ms": 2.15
+        },
+        "now": {
+          "ms": 1.92,
+          "ratio": 0.906,
+          "from": 0.9,
+          "to": 0.906
         }
       }
     }
@@ -99,88 +147,136 @@
     "desktop": {
       "gate": {
         "live": {
-          "ms": 6.48,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 6.41
         },
         "now": {
-          "ms": 6.09,
-          "ratio": 0.916,
-          "from": 0.91,
-          "to": 0.942
+          "ms": 5.69,
+          "ratio": 0.883,
+          "from": 0.861,
+          "to": 0.895
         }
       },
       "street": {
         "live": {
-          "ms": 4.79,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 4.8
         },
         "now": {
-          "ms": 4.48,
-          "ratio": 0.932,
-          "from": 0.93,
-          "to": 0.942
+          "ms": 4.41,
+          "ratio": 0.919,
+          "from": 0.917,
+          "to": 0.921
         }
       },
       "aerial": {
         "live": {
-          "ms": 7.82,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 7.81
         },
         "now": {
-          "ms": 7.2,
-          "ratio": 0.925,
-          "from": 0.924,
-          "to": 0.928
+          "ms": 6.8,
+          "ratio": 0.87,
+          "from": 0.866,
+          "to": 0.87
+        }
+      },
+      "campus": {
+        "live": {
+          "ms": 6.79
+        },
+        "now": {
+          "ms": 5.91,
+          "ratio": 0.867,
+          "from": 0.858,
+          "to": 0.873
+        }
+      },
+      "avenue": {
+        "live": {
+          "ms": 7.33
+        },
+        "now": {
+          "ms": 6.6,
+          "ratio": 0.896,
+          "from": 0.895,
+          "to": 0.899
+        }
+      },
+      "sports": {
+        "live": {
+          "ms": 4.94
+        },
+        "now": {
+          "ms": 4.46,
+          "ratio": 0.898,
+          "from": 0.889,
+          "to": 0.903
         }
       }
     },
     "phone": {
       "gate": {
         "live": {
-          "ms": 2.02,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 2.27
         },
         "now": {
-          "ms": 1.95,
-          "ratio": 0.939,
-          "from": 0.927,
-          "to": 0.947
+          "ms": 2.16,
+          "ratio": 0.937,
+          "from": 0.932,
+          "to": 0.938
         }
       },
       "street": {
         "live": {
-          "ms": 1.71,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 1.97
         },
         "now": {
-          "ms": 1.59,
-          "ratio": 0.932,
-          "from": 0.922,
-          "to": 0.958
+          "ms": 1.89,
+          "ratio": 0.971,
+          "from": 0.943,
+          "to": 0.973
         }
       },
       "aerial": {
         "live": {
-          "ms": 2.61,
-          "ratio": 1,
-          "from": 1,
-          "to": 1
+          "ms": 2.49
         },
         "now": {
-          "ms": 2.32,
-          "ratio": 0.873,
-          "from": 0.872,
-          "to": 0.906
+          "ms": 2.25,
+          "ratio": 0.905,
+          "from": 0.895,
+          "to": 0.907
+        }
+      },
+      "campus": {
+        "live": {
+          "ms": 2.2
+        },
+        "now": {
+          "ms": 2.01,
+          "ratio": 0.914,
+          "from": 0.893,
+          "to": 0.917
+        }
+      },
+      "avenue": {
+        "live": {
+          "ms": 2.07
+        },
+        "now": {
+          "ms": 1.99,
+          "ratio": 0.962,
+          "from": 0.94,
+          "to": 0.966
+        }
+      },
+      "sports": {
+        "live": {
+          "ms": 1.96
+        },
+        "now": {
+          "ms": 1.79,
+          "ratio": 0.918,
+          "from": 0.891,
+          "to": 0.919
         }
       }
     }

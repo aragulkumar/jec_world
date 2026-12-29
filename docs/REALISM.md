@@ -633,3 +633,61 @@ One picture of the browser tests had shown the ground in front of the walker as 
 
 - Pressed against the compound wall, only the hair of the walker shows above it.
 - Trees and portico roofs do not move the camera. Crowns make way instead.
+
+## Second round of optimisation
+
+Flame graphs once more, now also of what is held in memory and by whom. What changed in each step is in [`STATUS.md`](STATUS.md), how the parts work now in [`WORLD.md`](WORLD.md). Here are the sums: the live build (`e364926`) against this one in the same run. The laptop ran in its power-saving profile, so times are longer than in the tables above.
+
+| Held together, middle of five runs | Live | Now | Change | Of it the page |
+| --- | ---: | ---: | ---: | ---: |
+| Intel Iris Xe, desktop | 534 MB | 492 MB | −8 % | 87 → 70 MB |
+| Intel Iris Xe, desktop at 2x | 663 MB | 613 MB | −8 % | 85 → 70 MB |
+| Intel Iris Xe, phone profile | 346 MB | 312 MB | −10 % | 77 → 65 MB |
+| RTX 4060 Laptop, desktop | 433 MB | 411 MB | −5 % | 87 → 71 MB |
+| RTX 4060 Laptop, desktop at 2x | 513 MB | 488 MB | −5 % | 87 → 71 MB |
+| RTX 4060 Laptop, phone profile | 284 MB | 269 MB | −5 % | 77 → 66 MB |
+
+The browser alone, with an empty canvas as large, takes 145, 189 and 127 MB on the Intel card. So what is ours fell by 11, 11 and 16 %, and what the scripts hold by 35 % (35 → 23 MB, phone profile 31 → 22). After HD has been pressed twice the graphics process holds 133 MB instead of 222, in the phone profile 115 instead of 202.
+
+| Start and work | Desktop | Phone profile |
+| --- | ---: | ---: |
+| Opening: first picture | 3.9 → 3.5 s | 7.3 → 7.0 s |
+| Opening: buildings begin to rise | 7.7 → 5.9 s | 11.3 → 9.6 s |
+| Calls to the card for one picture, driving | 843 → 779 | 688 → 571 |
+| Processor work for one picture, driving | not measured | 8.8 → 7.1 ms |
+| New objects for one picture, walking | not measured | 823 → 285 KB |
+
+| Intel Iris Xe | Main pass on the card, desktop, day / night | The same, phone profile | Whole picture, desktop | The same, phone profile |
+| --- | ---: | ---: | ---: | ---: |
+| From the air | −14 / −13 % | −10 / −10 % | 20.1 → 17.8 ms | 15.6 → 13.3 ms |
+| Campus | −14 / −13 % | −10 / −9 % | 19.6 → 18.1 ms | 19.1 → 18.1 ms |
+| Street | −10 / −8 % | −6 / −3 % | 18.5 → 16.2 ms | 22.6 → 17.0 ms |
+| Avenue | −10 / −10 % | −7 / −4 % | 20.2 → 17.0 ms | 22.0 → 17.7 ms |
+| Gate | −14 / −12 % | −8 / −6 % | 20.8 → 18.4 ms | 21.9 → 20.4 ms |
+| Sports ground | −11 / −10 % | −9 / −8 % | 18.8 → 17.9 ms | 21.0 → 16.7 ms |
+
+A whole picture is processor and card one after the other, the better of two runs. On the RTX the changes stay within the noise of its clock.
+
+Without a graphics card one picture takes 1.15 s from the air instead of 1.19, and 1.26 on the street instead of 1.52. Five places look the same to the pixel there; nine more were compared with a card's picture (from the wheel, from medium height, at night, with high detail chosen), and nothing is missing.
+
+Numbers: [memory](../reports/performance/second-round-memory.json), [start](../reports/performance/second-round-load.json), [main pass](../reports/performance/second-round-card.json), [whole pictures](../reports/performance/second-round-frames.json), [without a card](../reports/performance/second-round-software.json). Flame graphs, before and after: driving ([before](../reports/performance/flame/second-round/drive-before.svg), [after](../reports/performance/flame/second-round/drive-after.svg)), new objects while walking ([before](../reports/performance/flame/second-round/walk-objects-before.svg), [after](../reports/performance/flame/second-round/walk-objects-after.svg)).
+
+**What is left on the card.** For the desktop profile the Intel driver lists 262 MB in its own books (`INTEL_DEBUG=buf`): 61 the browser with an empty canvas, 60 the picture with four samples a pixel and its depth, 28 the pictures of far plants, 28 the shadow maps, 33 surfaces, ground plan and leaves, 22 shapes, 30 sky, letters, light and interface. All of it is looked at in every picture, so less of it would show.
+
+**Measured and dropped**
+
+- A loop over the shadow maps: a smaller program, but the main pass took 7 to 8 % longer.
+- Shading 8 pixels at a time for more than plants: sky and last step take 14 to 38 % longer, everything built nearby gains from the air and loses at the gate and the sports ground. In the phone profile plants lose by it too.
+- Dropping the blur behind the cards of the interface: one scratch picture of 4 MB.
+- Rounded constants, reading the reflection table early, handing over the way from the viewer: no gain.
+
+**Weighed and not built**
+
+- Fewer samples or a coarser depth: visible. Drawing the picture in two bands: half the samples, but the scene is drawn twice.
+- Compressing painted textures on the card: their four channels have nothing to do with each other, so half the size at best, with visible blocks, and only on computers.
+- Uploads that wait for the graphics process: 4 to 6 MB less for a slower start.
+- Compiling programs for close-by things only when they are needed: the same peak, and a stutter when somebody comes near.
+
+**Still open**
+
+- No physical phone has been measured, and none has been driven on.
