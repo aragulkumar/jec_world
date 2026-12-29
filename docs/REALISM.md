@@ -636,7 +636,7 @@ One picture of the browser tests had shown the ground in front of the walker as 
 
 ## Second round of optimisation
 
-Flame graphs once more, now also of what is held in memory and by whom. What changed in each step is in [`STATUS.md`](STATUS.md), how the parts work now in [`WORLD.md`](WORLD.md). Here are the sums: the live build (`e364926`) against this one in the same run. The laptop ran in its power-saving profile, so times are longer than in the tables above.
+Flame graphs once more, now also of what is held in memory and by whom. What changed in each step is in [`STATUS.md`](STATUS.md), how the parts work now in [`WORLD.md`](WORLD.md). Here are the sums: the build that was live until then (`e364926`, "live" below) against this one in the same run. The laptop ran in its power-saving profile, so times are longer than in the tables above.
 
 | Held together, middle of five runs | Live | Now | Change | Of it the page |
 | --- | ---: | ---: | ---: | ---: |

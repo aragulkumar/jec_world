@@ -2,9 +2,9 @@
 
 Updated: 2026-12-29
 
-## Driving for everybody (local on `main`, not pushed)
+## Driving for everybody (on `main` since 2026-12-29)
 
-A visitor could not drive on the phone and went to a computer. Tried out on the live build with 14 emulated screens, the engine of iPhone and iPad, and drivers who steer at random:
+A visitor could not drive on the phone and went to a computer. Tried out on the build that was live then (`e364926`) with 14 emulated screens, the engine of iPhone and iPad, and drivers who steer at random:
 
 | What stopped people | Now |
 | --- | --- |
@@ -19,9 +19,9 @@ A visitor could not drive on the phone and went to a computer. Tried out on the 
 
 On 320 px phones "Night" was cut off as well; all five times of day fit now. The speed could not be read in front of a white wall; it has a fine dark edge now. The logic is in `src/sim/pilot.ts`, apart from the picture, and tested by drivers at random in `tests/pilot.test.mjs`. Not tried: a phone one can hold.
 
-## Less memory and less work, second round (local on `main`, not pushed)
+## Less memory and less work, second round (on `main` since 2026-12-29)
 
-Every step is found with a flame graph or a heap snapshot, measured against the live build in the same run, and compared with it in 23 pictures on an Intel Iris Xe and an RTX 4060.
+Every step is found with a flame graph or a heap snapshot, measured in the same run against the build that was live until then (`e364926`, "live" below), and compared with it in 23 pictures on an Intel Iris Xe and an RTX 4060.
 
 Found on the way, on the live site as well: **pressing HD took all sun shadows, the grass and the skyline in the windows away until the page was loaded again.** The new detail level was in use before the old one cleaned up, and the old one cleared what both share. `tests/e2e/same.spec.ts` compares the picture before and after, and does the same for a lost graphics context.
 
