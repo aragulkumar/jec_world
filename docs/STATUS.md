@@ -1,6 +1,40 @@
 # Status
 
-Updated: 2026-12-29
+Updated: 2026-12-31
+
+## The 3D view on Windows (2026-12-30, committed locally, not pushed)
+
+The owner opened the site in Edge on a Windows laptop: "The graphics context was lost", again after every reload, and later "3D view unavailable".
+
+**Cause.** Browsers on Windows hand shaders to Direct3D. Its compiler refuses to compare a shadow at a chosen level of detail in a vertex program (`error X4532: cannot map expression to vs_5_0 instruction set`), which is what the grass did to read its shade. Chrome and Edge call such a program linked all the same and crash when the first blade of grass is drawn, every time. Firefox leaves the grass out and goes on. After a second crash the browser keeps 3D from the page for two minutes, unless the visitor reloads it by hand, and after a third from every site until it is started anew; that is the second message. Played back with Chrome for Windows on the live build: the opening flight ends after 16 seconds, the first grass is drawn after 20, and after 21 the page says "The 3D view stopped".
+
+**Since when.** Since the realism programme went live on 2026-12-26 (`69a0cad`), in Chrome and Edge on Windows. The driving update of 2026-12-29 did not bring it: the builds before it crash in the same way. No test noticed, because all of them ran on Linux, where every compiler accepts the shader.
+
+| Step | What changed |
+| --- | --- |
+| 1 The cause | The grass asks for its shade in the way Direct3D allows in a vertex program. The answer is the same |
+| 2 One bad shader is not the end | Every program is looked at before it is drawn with, also for what Direct3D writes into its log. One that is refused draws nothing: with the old mistake put back in, only the grass is missing and the scene goes on |
+| 3 After a crash | The scene starts again by itself, in the same canvas. High detail that crashes within a minute comes back as low detail. A second crash within ten minutes ends it, before the browser gives up 3D altogether. What a phone or a sleeping laptop takes from a page nobody looks at does not count |
+| 4 What the visitor reads | "One moment…" while it starts again; if it does not, what to do, and "Open the map", the flat map that needs no 3D. The old "Reload" button is gone: after a second crash the browser gives 3D back only if the visitor reloads the page, not if the page does it. Names of buildings no longer lie over the message, and it can be read at night |
+| 5 Windows in the tests | `pnpm qa:windows` runs the tests and tools with Chrome for Windows and Microsoft's compiler ([`VISUAL-QA.md`](VISUAL-QA.md)) |
+| 6 Taps after a swipe | Found by those tests: after a quick swipe Chrome takes the page to be gliding on and spends the next tap on stopping it, so the button under the finger does nothing. On Windows this took every first tap, even seconds later, on Linux one that came within a few tenths of a second. The scene, the names, the joystick and the arrows now keep swipes to themselves, and every tap counts |
+
+**Checked:**
+
+| What | Result |
+| --- | --- |
+| All 90 browser tests in Chrome 159 for Windows, Direct3D 11, Microsoft's compiler | All pass at the first try, and the graphics never crash unasked |
+| The graphics process crashed for real, twice, on Windows and on Linux | Back by itself with low detail after the first time, the message after the second, back again when the visitor reloads the page |
+| The same 90 tests on Linux, on the Intel and on the Nvidia card | All pass |
+| Live build against this one on Linux, 23 views on both cards | No measurable difference, 0.00 % in every view |
+| This build on Linux against the same on Windows, 23 views | At most 0.10 % apart |
+| Direct3D 10.1, as laptops from about 2011 have it | Every shader is accepted, the picture is right |
+| Windows with four slow processor cores | First picture after 12 seconds (6 with all cores); no draw holds the graphics up for more than a quarter of a second |
+| Firefox 162 for Windows | Works, with the grass that was missing there |
+| Six places to swipe and then tap at once, with emulated fingers, on Windows and on Linux | No tap is lost. With the build before, all six were lost on Linux |
+| Data and logic, 188 tests | All pass |
+
+**Not checked:** a real Windows computer, with a graphics driver and a touch screen of its own, and Edge itself. If it still fails there, the text of `edge://gpu` tells why.
 
 ## Driving for everybody (on `main` since 2026-12-29)
 

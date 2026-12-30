@@ -1,11 +1,13 @@
 # Open points
 
-As of 2026-12-29, after driving was mended and the second round of optimisation. Start here when the work goes on.
+As of 2026-12-31, after the crash on Windows was mended. Start here when the work goes on.
 
 ## To try next
 
-1. **A phone one can hold.** Driving, speed and memory were checked with emulated screens and with the engine of iPhone and iPad on a computer, never on a real one. Worth asking the visitor who could not drive to try again.
-2. Memory on a computer: what is left on the graphics card is looked at in every picture ([`REALISM.md`](REALISM.md), "What is left on the card"). Less of it means a coarser picture, which is for the owner to decide.
+1. **A real Windows laptop, in Edge.** The crash is mended and tested with Chrome for Windows on Linux ([`STATUS.md`](STATUS.md)), not on a Windows computer. An Edge that has crashed on the old version may need all its windows closed, or the computer started anew, before 3D works again.
+2. **A phone one can hold.** Driving, speed and memory were checked with emulated screens and with the engine of iPhone and iPad on a computer, never on a real one. Worth asking the visitor who could not drive to try again.
+3. Memory on a computer: what is left on the graphics card is looked at in every picture ([`REALISM.md`](REALISM.md), "What is left on the card"). Less of it means a coarser picture, which is for the owner to decide.
+4. The start on Windows. Microsoft's compiler takes 3 seconds for each of the two largest shaders, of the ground and of the walls: the first picture comes after 5 to 6 seconds here, and after 12 with four slow processor cores. Smaller shaders would shorten that.
 
 ## Known flaws
 
