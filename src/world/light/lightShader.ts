@@ -142,7 +142,13 @@ float shadeRead(vec3 at) {
   vec2 base = floor(at.xy + 0.5);
   vec2 st = at.xy + 0.5 - base;
   base -= 0.5;
-  #define SHADE(i, j) textureLod(shadeMap, vec3((base + vec2(u[i], v[j])) * shadeTexel, at.z), 0.0)
+  // Direct3D compares a shadow at a chosen level of detail only in a pixel program. A vertex program asks without one,
+  // which there means the first level too. Chrome and Edge on Windows crash at the first draw with anything else.
+  #ifdef FROM_CORNERS
+    #define SHADE(i, j) texture(shadeMap, vec3((base + vec2(u[i], v[j])) * shadeTexel, at.z))
+  #else
+    #define SHADE(i, j) textureLod(shadeMap, vec3((base + vec2(u[i], v[j])) * shadeTexel, at.z), 0.0)
+  #endif
   #ifdef FINE_LIGHT
     vec3 uw = vec3(4.0 - 3.0 * st.x, 7.0, 1.0 + 3.0 * st.x);
     vec3 u = vec3((3.0 - 2.0 * st.x) / uw.x - 2.0, (3.0 + st.x) / uw.y, st.x / uw.z + 2.0);

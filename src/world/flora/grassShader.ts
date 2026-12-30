@@ -31,6 +31,7 @@ varying vec3 vLit;
 ${OVERHEAD_GLSL}
 ${WIND_PARS}
 ${SKY_PARS}
+#define FROM_CORNERS
 ${LIGHT_PARS}`
 
 /** `position` holds the foot in the piece, and as one number how far up the blade the point is and on which side. */
