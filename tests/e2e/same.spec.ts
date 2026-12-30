@@ -1,7 +1,7 @@
 /** What is drawn does not depend on what came before: a detail level changed there and back, a graphics card that had lost everything. */
 import { expect, test, type Page } from '@playwright/test'
 import type { HeldView } from '../../src/world/DebugBridge'
-import { collectProblems, frames, openCampus, PHONE, setDetail, snapshot, withContext } from './helpers'
+import { collectProblems, CRASH, frames, openCampus, PHONE, setDetail, snapshot, withContext } from './helpers'
 import { patience } from './renderer'
 
 /** Shadows on paving, blades of grass, and glass that mirrors the skyline. */
@@ -36,19 +36,20 @@ const changed = (page: Page, before: string, after: string) =>
     [before, after],
   )
 
+const LOST = 'the graphics card had lost everything'
 const CHANGES: Record<string, (page: Page) => Promise<void>> = {
   'the detail level went up and down again': async (page) => {
     await setDetail(page, 'high')
     await setDetail(page, 'low')
   },
-  'the graphics card had lost everything': async (page) => {
+  [LOST]: async (page) => {
     await page.evaluate(() => {
       const card = document.querySelector<HTMLCanvasElement>('.stage canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
       card.loseContext()
       window.setTimeout(() => card.restoreContext(), 1000)
     })
-    await expect(page.getByTestId('scene-error')).toBeVisible()
-    await expect(page.getByTestId('scene-error')).toHaveCount(0)
+    await expect(page.getByTestId('scene-loading')).toBeVisible()
+    await expect(page.getByTestId('scene-loading')).toHaveCount(0, { timeout: patience(60_000) })
   },
 }
 
@@ -68,7 +69,7 @@ for (const [name, change] of Object.entries(CHANGES)) {
       await change(page)
       await expect.poll(async () => changed(page, first, await picture(page)), { timeout: patience(60_000), intervals: [2000] }).toBeLessThan(0.05)
       expect((await snapshot(page)).programs, 'shader programs that nobody needs any more').toBeLessThanOrEqual(programs)
-      expect(problems).toEqual([])
+      expect(problems).toEqual(change === CHANGES[LOST] ? [CRASH] : [])
     })
   })
 }

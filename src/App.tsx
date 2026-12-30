@@ -13,6 +13,7 @@ import { Minimap } from './ui/map/Minimap'
 import { SceneMessage } from './ui/SceneMessage'
 import { displayName } from './ui/names'
 import { useQuality } from './ui/useQuality'
+import { crashedLately, useRecovery } from './ui/useRecovery'
 import { WalkControls } from './ui/WalkControls'
 import { WalkReadout } from './ui/WalkReadout'
 import { useMedia, useTouch } from './ui/useMedia'
@@ -39,14 +40,6 @@ const SceneView = lazy(() => scene)
 const CreditsDialog = lazy(() => import('./ui/CreditsDialog').then((module) => ({ default: module.CreditsDialog })))
 const FullMap = lazy(() => import('./ui/map/FullMap').then((module) => ({ default: module.FullMap })))
 const PhotoLightbox = lazy(() => import('./ui/PhotoLightbox').then((module) => ({ default: module.PhotoLightbox })))
-
-const NO_3D = (
-  <SceneMessage
-    error
-    title="3D view unavailable"
-    text="This browser could not start WebGL. You can still browse every building from the search button."
-  />
-)
 
 const PHONE_QUERY = '(max-width: 760px), (max-height: 500px)'
 
@@ -88,12 +81,15 @@ export function App() {
   /** Fingers, or too little room for the keyboard's hints: driving is shown with pedals to press. */
   const pads = touch || smallScreen
   const [drawer] = useState(findDrawer)
-  const [quality, toggleQuality] = useQuality(drawer === 'processor')
-  const [sceneReady, setSceneReady] = useState(false)
-  const [contextLost, setContextLost] = useState(false)
+  const [careful] = useState(crashedLately)
+  const [quality, toggleQuality, lighten] = useQuality(drawer === 'processor' || careful)
+  const { state, onPicture, onLost, onBack } = useRecovery(quality, lighten)
   const [sceneFailed, setSceneFailed] = useState(false)
+  /** There is no 3D view and none is coming. */
+  const without3D = drawer === null || sceneFailed || state === 'stop'
+  const pictures = !without3D && state === 'shown'
   // Walking needs a working 3D view.
-  const canWalk = drawer !== null && !contextLost && !sceneFailed
+  const canWalk = pictures || (!without3D && state === 'loading')
   const [photoIndex, setPhotoIndex] = useState<number | null>(null)
   const labelElements = useRef<Map<string, HTMLButtonElement>>(new Map())
   const walkInput = useRef<WalkInput>({ moveX: 0, moveY: 0, run: false, lookDX: 0, lookDY: 0 })
@@ -246,11 +242,37 @@ export function App() {
     return () => window.removeEventListener('click', release)
   }, [driving])
 
+  // No button to reload the page: after a crash Chrome and Edge give 3D back only if the visitor does it.
+  const flatMap = (
+    <button type="button" className="button card" onClick={() => setMapOpen(true)} data-testid="scene-map">
+      Open the map
+    </button>
+  )
+  const no3D = (
+    <SceneMessage
+      error
+      title="3D view unavailable"
+      text="This browser could not start its 3D graphics (WebGL). Reload the page. If that does not help, close all its windows or restart the computer, and check that graphics acceleration is on in its settings."
+    >
+      {flatMap}
+    </SceneMessage>
+  )
+
   return (
     <main className="app" data-lighting={lighting} data-mode={mode} data-flight={flight?.kind} data-details={detailsShown ? 'open' : undefined} data-directory={directoryOpen ? 'open' : undefined} data-touch={touch || undefined} data-pads={pads || undefined}>
-      <div className={sceneReady && !contextLost ? 'stage' : 'stage stage--empty'}>
-        {drawer ? (
-          <ErrorBoundary fallback={NO_3D} onFail={() => setSceneFailed(true)}>
+      <div className={pictures ? 'stage' : 'stage stage--empty'} data-lost={state === 'again' || state === 'lighter' || undefined}>
+        {drawer === null ? (
+          no3D
+        ) : state === 'stop' ? (
+          <SceneMessage
+            error
+            title="The 3D view stopped"
+            text="The graphics of this browser crashed. Reload the page to start them once more. The map and the list of buildings work without them."
+          >
+            {flatMap}
+          </SceneMessage>
+        ) : (
+          <ErrorBoundary fallback={no3D} onFail={() => setSceneFailed(true)}>
             <Suspense fallback={null}>
               <SceneView
                 campus={campus}
@@ -269,15 +291,16 @@ export function App() {
                 drive={drive}
                 flight={flight}
                 onFlightEnd={endFlight}
-                onReady={() => setSceneReady(true)}
-                onContextLost={setContextLost}
+                onPicture={onPicture}
+                onLost={onLost}
+                onBack={onBack}
               />
             </Suspense>
-            {!sceneReady && <SceneMessage title="Loading the campus…" text="Preparing the 3D model." />}
-            {contextLost && <SceneMessage error title="The 3D view stopped" text="The graphics context was lost." />}
+            {state === 'loading' && <SceneMessage title="Loading the campus…" text="Preparing the 3D model." />}
+            {(state === 'again' || state === 'lighter') && (
+              <SceneMessage title="One moment…" text={`The graphics stopped. The 3D view is starting again${state === 'lighter' ? ', with less detail' : ''}.`} />
+            )}
           </ErrorBoundary>
-        ) : (
-          NO_3D
         )}
       </div>
 
@@ -357,10 +380,10 @@ export function App() {
       </Hud>
 
       {/* After the HUD in the DOM so keyboard users reach the tools before the map labels. */}
-      <BuildingLabels hidden={touring} buildings={buildings} selectedId={selectedId} labelElements={labelElements} onSelect={select} />
+      <BuildingLabels hidden={touring || !pictures} buildings={buildings} selectedId={selectedId} labelElements={labelElements} onSelect={select} />
 
       <Suspense fallback={null}>
-        {moving && mapOpen && (
+        {(moving || without3D) && mapOpen && (
           <FullMap
             buildings={buildings}
             store={driving ? driveStore : walkStore}

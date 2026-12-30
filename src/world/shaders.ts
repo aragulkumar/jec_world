@@ -114,10 +114,36 @@ function kits(quality: Quality): Kits {
 
 /** The parts of three's programs that its types leave out. */
 interface Program {
+  name: string
   program: WebGLProgram
   isReady: () => boolean
   getUniforms: () => unknown
   getAttributes: () => unknown
+}
+
+/**
+ * Why the driver refuses a program, or null. Browsers on Windows call a program linked although Direct3D has refused
+ * a part of it, which only its log tells. Chrome and Edge then crash at the first draw with it.
+ */
+function refusal(gl: WebGL2RenderingContext, program: WebGLProgram): string | null {
+  // Nothing written there: it is fine, or the context is just being lost and says no to everything.
+  const log = gl.getProgramInfoLog(program)
+  return log && (/\berror X\d+/.test(log) || !gl.getProgramParameter(program, gl.LINK_STATUS)) ? log : null
+}
+
+/** Draws nothing and asks for nothing. */
+function emptyProgram(gl: WebGL2RenderingContext): Omit<Program, 'name' | 'isReady'> {
+  const program = gl.createProgram()
+  for (const [type, text] of [[gl.VERTEX_SHADER, 'gl_Position = vec4(2.0, 2.0, 2.0, 1.0);'], [gl.FRAGMENT_SHADER, '']] as const) {
+    const shader = gl.createShader(type)!
+    gl.shaderSource(shader, `#version 300 es\nvoid main() { ${text} }`)
+    gl.compileShader(shader)
+    gl.attachShader(program, shader)
+    gl.deleteShader(shader)
+  }
+  gl.linkProgram(program)
+  const uniforms = { seq: [], map: {}, setValue() {}, setOptional() {} }
+  return { program, getUniforms: () => uniforms, getAttributes: () => ({}) }
 }
 
 const camera = new THREE.PerspectiveCamera()
@@ -139,6 +165,7 @@ export class Shaders {
   private readonly waiting: (() => void)[] = []
   /** compiled, but not drawn with yet */
   private readonly fresh: { quality: Quality; kit: Kit }[] = []
+  private readonly approved = new WeakSet<Program>()
   private fence: WebGLSync | null = null
 
   constructor(
@@ -151,7 +178,8 @@ export class Shaders {
 
   /** Starts what the first picture needs: with `flat` only the plan, else the campus too. What is left waits for `next`. */
   start(quality: Quality, flat: boolean) {
-    if (this.brushes?.quality === quality) return
+    // Without a context there is nobody to compile; it all starts again when that is back.
+    if (this.brushes?.quality === quality || this.gl.getContext().isContextLost()) return
     // Once the card is compiling, questions like these are answered only when it is done, and the first canvas has to wait too.
     drawingSheet(1).fillRect(0, 0, 1, 1)
     this.gl.extensions.has('WEBGL_multi_draw')
@@ -207,23 +235,24 @@ export class Shaders {
 
   /** Looks after what has been started, without ever waiting for the card, and tells whether all of it can be drawn with. */
   settle(): boolean {
+    const context = this.gl.getContext() as WebGL2RenderingContext
+    // The page hears of a lost context a little later than the context itself.
+    if (!this.brushes || context.isContextLost()) return false
     const programs = (this.gl.info.programs ?? []) as unknown as Program[]
     if (!programs.every((program) => program.isReady())) return false
-    const context = this.gl.getContext() as WebGL2RenderingContext
     if (this.fresh.length) {
-      const shaders = programs.map(({ program }) => context.getAttachedShaders(program) ?? [])
+      const parts = programs.map(({ program }) => ({ program, shaders: context.getAttachedShaders(program) ?? [] }))
       // three holds on to its shaders for good, and each of them to its text, 2 MB in all. Only a report of errors reads it.
-      if (!this.gl.debug.checkShaderErrors) for (const shader of shaders.flat()) context.shaderSource(shader, '')
+      if (!this.gl.debug.checkShaderErrors) for (const { shaders } of parts) for (const shader of shaders) context.shaderSource(shader, '')
       // All questions first: each is answered only after everything before it is done.
       for (const program of programs) {
+        if (!this.approved.has(program)) this.approve(context, program)
         program.getUniforms()
         program.getAttributes()
       }
       // three deletes its compiled shaders but leaves them attached, and then the driver keeps them as long as
       // the program lives. Mesa keeps over a megabyte for each program that way, a third of the graphics process.
-      programs.forEach(({ program }, i) => {
-        for (const shader of shaders[i]) context.detachShader(program, shader)
-      })
+      for (const { program, shaders } of parts) for (const shader of shaders) context.detachShader(program, shader)
       for (const { quality, kit } of this.fresh.splice(0)) this.rehearse(quality, kit)
       this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
       context.flush()
@@ -234,6 +263,15 @@ export class Shaders {
     context.deleteSync(this.fence)
     this.fence = null
     return true
+  }
+
+  /** Has a program that the driver refuses draw nothing: then only what it is for is missing, and not the whole scene. */
+  private approve(context: WebGL2RenderingContext, program: Program) {
+    this.approved.add(program)
+    const why = refusal(context, program.program)
+    if (why === null) return
+    console.error(`The graphics driver refuses the shader ${program.name}. What it draws is left out.\n${why.slice(0, 2000)}`)
+    Object.assign(program, emptyProgram(context))
   }
 
   private compile(quality: Quality, kit: Kit) {

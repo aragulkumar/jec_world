@@ -38,11 +38,15 @@ export function reportDir(phase: number | string): string {
   return dir
 }
 
+/** What `collectProblems` finds when the graphics have crashed. The scene starts again by itself, so little else would tell. */
+export const CRASH = 'the graphics crashed'
+
 /** Collects console errors, page errors, failed requests and any request leaving the origin. */
 export function collectProblems(page: Page): string[] {
   const problems: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+    if (message.text().includes('Context Lost')) problems.push(CRASH)
+    else if (message.type() === 'error') problems.push(`console: ${message.text()}`)
   })
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
   page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))

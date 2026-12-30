@@ -240,6 +240,11 @@ for (const [name, options] of VIEWS) {
       await expect.soft(page.locator('[data-testid="building-label"]:visible'), 'unplaced badges').toHaveCount(0)
       // There is nothing to walk through without a 3D view.
       await expect.soft(page.getByTestId('mode-walk'), 'walk offered without 3D').toHaveCount(0)
+      expect(await overlaps(page, ['.stage__fallback > *', ...HUD])).toEqual([])
+      // The flat map needs no WebGL.
+      await message.getByTestId('scene-map').click()
+      await expect(page.getByTestId('map-name')).toHaveCount(NAMED.length)
+      await page.getByTestId('close-map').click()
       await page.getByTestId('open-directory').click()
       await expect(page.getByTestId('directory-item')).toHaveCount(18)
       await page.getByTestId('directory-item').first().click()
@@ -248,12 +253,3 @@ for (const [name, options] of VIEWS) {
     })
   })
 }
-
-test('a lost graphics context is reported', async ({ page }) => {
-  await openCampus(page)
-  await page.evaluate(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('.stage canvas')!
-    canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext()
-  })
-  await expect(page.getByTestId('scene-error')).toContainText('The 3D view stopped')
-})

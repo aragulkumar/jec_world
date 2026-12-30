@@ -133,7 +133,7 @@ export function Hud(props: HudProps) {
         </nav>
       </header>
 
-      {mode === 'orbit' && untouched && (
+      {mode === 'orbit' && untouched && props.canWalk && (
         <div className="intro" data-testid="intro">
           <p className="intro__title">Walk through JEC</p>
           <p className="intro__text">A student-made 3D campus. Drag to look around, or step in and explore.</p>

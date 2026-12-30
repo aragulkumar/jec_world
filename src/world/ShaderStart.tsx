@@ -17,8 +17,15 @@ interface ShaderStartProps {
   quality: Quality
   /** the detail level being drawn; null while nothing can be */
   shown: Quality | null
-  onShow: (quality: Quality | null) => void
-  onFirstPicture: () => void
+  onShow: (quality: Quality) => void
+  /** the first picture is there, also the first after the context was lost */
+  onPicture: () => void
+  /** the graphics context is gone */
+  onLost: () => void
+  /** it is there again, empty */
+  onBack: () => void
+  /** how often it has come back */
+  returns: number
   /** false while only the plan can be drawn, without what stands on it */
   standing: boolean
   onStanding: () => void
@@ -26,7 +33,7 @@ interface ShaderStartProps {
   calm: boolean
 }
 
-export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, onStanding, calm }: ShaderStartProps) {
+export function ShaderStart({ quality, shown, onShow, onPicture, onLost, onBack, returns, standing, onStanding, calm }: ShaderStartProps) {
   const gl = useThree((state) => state.gl)
   const scene = useThree((state) => state.scene)
   const frameloop = useThree((state) => state.frameloop)
@@ -50,7 +57,7 @@ export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, 
     }
     ask()
     return () => window.clearTimeout(timer)
-  }, [onShow, quality, shaders, shown, standing])
+  }, [onShow, quality, returns, shaders, shown, standing])
 
   // The campus first, then one piece after another of what is only seen from close by.
   useEffect(() => {
@@ -78,26 +85,36 @@ export function ShaderStart({ quality, shown, onShow, onFirstPicture, standing, 
     return () => window.clearTimeout(timer)
   }, [calm, invalidate, onStanding, quality, seen, shaders, shown, standing])
 
-  // A graphics context that comes back has lost all programs.
+  const told = useRef(false)
+  // A graphics context that is lost takes all programs with it.
   useEffect(() => {
-    const again = () => {
+    const canvas = gl.domElement
+    const gone = () => {
       shaders.forget()
-      onShow(null)
+      onLost()
     }
-    gl.domElement.addEventListener('webglcontextrestored', again)
-    return () => gl.domElement.removeEventListener('webglcontextrestored', again)
-  }, [gl, onShow, shaders])
+    const back = () => {
+      // Not before: a frame that was already on its way when the context went is no picture.
+      told.current = false
+      onBack()
+    }
+    canvas.addEventListener('webglcontextlost', gone)
+    canvas.addEventListener('webglcontextrestored', back)
+    return () => {
+      canvas.removeEventListener('webglcontextlost', gone)
+      canvas.removeEventListener('webglcontextrestored', back)
+    }
+  }, [gl, onBack, onLost, shaders])
 
   useEffect(() => {
     if (frameloop !== 'never') invalidate()
   }, [frameloop, invalidate])
 
-  const told = useRef(false)
   useFrame(() => {
     pictures.current += 1
     if (told.current) return
     told.current = true
-    onFirstPicture()
+    onPicture()
     requestAnimationFrame(() => requestAnimationFrame(() => setSeen(true)))
   })
   return null

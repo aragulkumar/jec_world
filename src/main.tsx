@@ -6,9 +6,17 @@ import { App } from './App'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { SceneMessage } from './ui/SceneMessage'
 
+const failed = (
+  <SceneMessage error title="Something went wrong" text="JEC World could not be shown.">
+    <button type="button" className="button card" onClick={() => window.location.reload()}>
+      Reload
+    </button>
+  </SceneMessage>
+)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ErrorBoundary fallback={<SceneMessage error title="Something went wrong" text="JEC World could not be shown." />}>
+    <ErrorBoundary fallback={failed}>
       <App />
     </ErrorBoundary>
   </StrictMode>,

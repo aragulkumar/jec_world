@@ -1,20 +1,20 @@
+import type { ReactNode } from 'react'
+
 interface SceneMessageProps {
   title: string
   text: string
-  /** errors offer a reload and interrupt screen readers */
+  /** errors interrupt screen readers */
   error?: boolean
+  /** a button for what can be done instead */
+  children?: ReactNode
 }
 
-export function SceneMessage({ title, text, error = false }: SceneMessageProps) {
+export function SceneMessage({ title, text, error = false, children }: SceneMessageProps) {
   return (
     <div className="stage__fallback" role={error ? 'alert' : 'status'} data-testid={error ? 'scene-error' : 'scene-loading'}>
       <strong>{title}</strong>
       <span>{text}</span>
-      {error && (
-        <button type="button" className="button card" onClick={() => window.location.reload()}>
-          Reload
-        </button>
-      )}
+      {children}
     </div>
   )
 }

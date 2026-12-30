@@ -70,6 +70,11 @@ a {
   cursor: grabbing;
 }
 
+/* The browser marks a canvas whose graphics have crashed with a sad face. */
+.stage[data-lost] canvas {
+  visibility: hidden;
+}
+
 .stage__fallback {
   position: absolute;
   inset: 0;
@@ -86,6 +91,31 @@ a {
 .stage__fallback strong {
   color: var(--ink);
   font-size: 18px;
+}
+
+.stage__fallback span {
+  max-width: 48ch;
+  text-wrap: balance;
+}
+
+.stage__fallback .button {
+  margin-top: 10px;
+}
+
+/* Small phones held sideways: between the badge and the bar. */
+@media (max-height: 360px) {
+  .stage__fallback {
+    padding: 0 24px 92px;
+    font-size: 12.5px;
+  }
+
+  .stage__fallback span {
+    max-width: 40ch;
+  }
+
+  .stage__fallback .button {
+    margin-top: 4px;
+  }
 }
 
 /* Building labels projected from world anchors into screen space. */
@@ -474,6 +504,12 @@ button.map-label {
 /* Badges would float over the flat plan until the buildings have risen. */
 .label-layer {
   transition: opacity 400ms;
+}
+
+/* Without a picture the names have nothing to stand on, and would cover the message about it. */
+.stage--empty ~ .label-layer {
+  opacity: 0;
+  transition: none;
 }
 
 .app[data-flight='opening'] .label-layer {
@@ -1239,6 +1275,10 @@ kbd {
 
 .app[data-lighting='night'] .stage {
   background: linear-gradient(#0b1626 0%, #17283b 58%, #101c29 100%);
+}
+
+.app[data-lighting='night'] :is(.stage__fallback, .stage__fallback strong) {
+  color: #eef3f3;
 }
 
 /* Walking */
