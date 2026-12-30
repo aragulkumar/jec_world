@@ -8,12 +8,17 @@ const localChromium = process.env.CHROMIUM_PATH ?? (existsSync('/usr/bin/chromiu
 const port = Number(process.env.E2E_PORT ?? 4173)
 const baseURL = `http://127.0.0.1:${port}`
 
+/** Where scripts/qa/windows.mjs starts Chrome for Windows. */
+const windows = process.env.WINDOWS_BROWSER
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: patience(90_000),
   expect: { timeout: patience(10_000) },
   fullyParallel: false,
-  workers: 1,
+  workers: Number(process.env.WINDOWS_LANES ?? 1),
+  // Wine now and then freezes a browser for good. The second try gets a new one, and the report calls the test flaky.
+  retries: windows ? 1 : 0,
   reporter: [['list']],
   outputDir: 'test-results',
   use: {
@@ -21,11 +26,16 @@ export default defineConfig({
     browserName: 'chromium',
     headless: true,
     viewport: { width: 1440, height: 900 },
-    launchOptions: {
-      ...(localChromium ? { executablePath: localChromium } : {}),
-      args: ['--no-sandbox', ...RENDERER_FLAGS, '--disable-dev-shm-usage'],
-    },
-    trace: 'retain-on-failure',
+    ...(windows
+      ? { connectOptions: { wsEndpoint: windows } }
+      : {
+          launchOptions: {
+            ...(localChromium ? { executablePath: localChromium } : {}),
+            args: ['--no-sandbox', ...RENDERER_FLAGS, '--disable-dev-shm-usage'],
+          },
+        }),
+    // A recording has to come out of Wine piece by piece, which takes minutes, and that of a test that passes is thrown away.
+    trace: windows ? 'on-first-retry' : 'retain-on-failure',
   },
   webServer: {
     // Vite refuses a second preview of one project unless told otherwise; --strictPort still guards the port.

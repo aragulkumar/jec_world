@@ -52,6 +52,7 @@ const GPU_FLAGS = {
 }
 
 export async function launch(gpu = 'gl', extra = []) {
+  if (gpu === 'd3d11' && process.env.WINDOWS_BROWSER) return chromium.connect(process.env.WINDOWS_BROWSER)
   if (!GPU_FLAGS[gpu]) throw new Error(`Unknown --gpu ${gpu}: use ${Object.keys(GPU_FLAGS).join(', ')}`)
   const system = process.env.CHROMIUM_PATH ?? (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
   return chromium.launch({

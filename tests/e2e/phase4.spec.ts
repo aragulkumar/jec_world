@@ -146,8 +146,11 @@ test('walk mode moves with the keys, runs with Shift, and exit restores the orbi
   expect(problems).toEqual([])
 })
 
-/** Turns to face a target, then runs at it for longer than it takes to arrive, sampling all the way. */
-async function runAt(page: Page, rings: Parameters<typeof straightTarget>[0]) {
+/**
+ * Turns to face the nearest of these walls and runs at it, sampling all the way and for some seconds more. `gap` tells how
+ * far a wall is: met at an angle, it lets the walker slide along instead of standing still, and in the end past it.
+ */
+async function runAt(page: Page, rings: Parameters<typeof straightTarget>[0], gap: (point: Point) => number) {
   // A passing vehicle or person must not be what stops the walker.
   await page.evaluate(() => window.__JEC_WORLD__!.quiet(true))
   const start = await walker(page)
@@ -162,16 +165,12 @@ async function runAt(page: Page, rings: Parameters<typeof straightTarget>[0]) {
   const samples: { position: Point; camera: [number, number, number] }[] = []
   await page.keyboard.down('Shift')
   await page.keyboard.down('w')
-  const origin = start.position
-  let still = 0
+  let there = 0
   const deadline = Date.now() + patience(120_000)
-  while (still < 6 && Date.now() < deadline) {
+  while (there < 20 && Date.now() < deadline) {
     await Promise.all([page.waitForTimeout(350), frames(page, 2)])
     const now = await walker(page)
-    const previous = samples.at(-1)
-    // Only count standing still once the walker has actually set off.
-    const started = distance(now.position, origin) > 2
-    still = started && previous && distance(now.position, previous.position) < 0.15 ? still + 1 : 0
+    there = gap(now.position) < 1.5 ? there + 1 : 0
     samples.push({ position: now.position, camera: now.camera.position })
   }
   await page.keyboard.up('w')
@@ -196,7 +195,7 @@ test('the walker cannot enter a building', async ({ page }) => {
   const problems = collectProblems(page)
   await openCampus(page)
   await enterWalk(page)
-  const { samples, target } = await runAt(page, openWallRings)
+  const { samples, target } = await runAt(page, openWallRings, distanceToBuildings)
   expectLegal(samples)
   const end = samples.at(-1)!.position
   expect(distanceToBuildings(end), `did not reach the wall ${target.distance.toFixed(0)} m away`).toBeLessThan(1.5)
@@ -246,9 +245,8 @@ test('the walker cannot leave the campus boundary', async ({ page }) => {
   await page.evaluate(() => window.__JEC_WORLD__!.view(null))
   await waitForRest(page)
   expect(distance((await walker(page)).position, [x, z]), 'started at the chosen spot').toBeLessThan(1)
-  const { samples, target } = await runAt(page, [campus.boundary])
+  const { samples, target } = await runAt(page, [campus.boundary], distanceToBoundary)
   expectLegal(samples)
-  // The boundary may be met at an angle, so the walker can slide along it after arriving.
   const closest = Math.min(...samples.map((sample) => distanceToBoundary(sample.position)))
   expect(closest, `did not reach the boundary ${target.distance.toFixed(0)} m away`).toBeLessThan(1.5)
   await page.screenshot({ path: `${REPORT_DIR}/walk-boundary.png` })

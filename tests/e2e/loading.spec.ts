@@ -37,7 +37,9 @@ function watch() {
   let going = false
   const names = new WeakMap<WebGLProgram, string>()
   const all: [WebGL2RenderingContext, WebGLProgram][] = []
-  window.__BROKEN__ = () => all.filter(([gl, program]) => gl.isProgram(program) && !gl.getProgramParameter(program, gl.LINK_STATUS)).map(([, program]) => names.get(program) ?? '?')
+  // On Windows a program counts as linked even if Direct3D has refused a part of it. Its log tells.
+  const works = (gl: WebGL2RenderingContext, program: WebGLProgram) => gl.getProgramParameter(program, gl.LINK_STATUS) && !/\berror X\d+/.test(gl.getProgramInfoLog(program) ?? '')
+  window.__BROKEN__ = () => all.filter(([gl, program]) => gl.isProgram(program) && !works(gl, program)).map(([, program]) => names.get(program) ?? '?')
   const { attachShader, linkProgram, drawElements, drawElementsInstanced } = WebGL2RenderingContext.prototype
   const sources = new WeakMap<WebGLShader, string>()
   const { shaderSource } = WebGL2RenderingContext.prototype

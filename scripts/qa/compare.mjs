@@ -8,7 +8,8 @@
  * same moment. With --max-change the run fails if any view differs by more than that many percent of full brightness,
  * with --max-specks if any has that many more pixels standing alone among four much darker or much brighter ones:
  * a shader gone wrong at an edge shows as such dots, often on one kind of graphics card only, and hardly moves the mean.
- * Options: --only name,name  --gpu gl|vulkan|swiftshader or several (gl)  --pages 3  --before-label, --after-label (caption text).
+ * With --before-gpu the first half comes from another kind of card, to see whether both draw the same.
+ * Options: --only name,name  --gpu gl|vulkan|swiftshader or several (gl)  --before-gpu vulkan  --pages 3  --before-label, --after-label (caption text).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,7 +17,7 @@ import { DESKTOP, frames, launch, openCampus, options, PHONE, serve, setLight } 
 import { COMPARE_SETS } from './compare-views.mjs'
 import { sideBySide } from './sheet.mjs'
 
-const { set, before, after = 'dist', out = 'test-results/compare', only, gpu: cards = 'gl', pages = 3, 'max-change': most, 'max-specks': mostSpecks, 'before-label': was = 'before', 'after-label': now = 'after' } = options()
+const { set, before, after = 'dist', out = 'test-results/compare', only, gpu: cards = 'gl', 'before-gpu': other, pages = 3, 'max-change': most, 'max-specks': mostSpecks, 'before-label': was = 'before', 'after-label': now = 'after' } = options()
 if (!COMPARE_SETS[set] || !before) throw new Error(`Usage: --before <dist> --set ${Object.keys(COMPARE_SETS).join('|')}`)
 const wanted = only ? String(only).split(',') : null
 const views = COMPARE_SETS[set].filter(({ name }) => !wanted || wanted.includes(name))
@@ -92,8 +93,8 @@ async function follow(page, { yaw, drive }) {
 const looks = new WeakMap()
 
 async function shoot(page, view, queue) {
-  const { position, target, at, fov = 50, light = 'day', sharp } = view
-  const pose = at ? { position: [at[0], 90, at[1] + 60], target: [at[0], 0, at[1]] } : { position, target, fov }
+  const { position, target, at, fov = 50, near, light = 'day', sharp } = view
+  const pose = at ? { position: [at[0], 90, at[1] + 60], target: [at[0], 0, at[1]] } : { position, target, fov, near }
   await setDetail(page, detailOf(view))
   await setLight(page, light)
   if (looks.get(page) !== orderOf(view)) {
@@ -120,14 +121,16 @@ const hands = Array.from({ length: Math.max(1, Number(pages) - 1) }, (_, hand) =
 async function run(gpu, folder) {
   mkdirSync(folder, { recursive: true })
   const browser = await launch(gpu)
+  const browsers = [other ? await launch(other) : browser, browser]
+  const openBoth = (kind) => Promise.all(servers.map(({ url }, index) => open(browsers[index], url, kind)))
   const queue = { last: Promise.resolve() }
   const rows = []
   async function work(list, kind) {
     if (!list.length) return
-    const both = await Promise.all(servers.map(({ url }) => open(browser, url, kind)))
+    const both = await openBoth(kind)
     for (const view of list) {
       // Whoever walks or drives begins on a page of their own.
-      const pages = view.at ? await Promise.all(servers.map(({ url }) => open(browser, url, kind))) : both
+      const pages = view.at ? await openBoth(kind) : both
       const shots = await Promise.all(pages.map((page) => shoot(page, view, queue)))
       if (view.at) await Promise.all(pages.map((page) => page.context().close()))
       const enlarged = view.crop && HALF[kind] / view.crop[2]
@@ -149,7 +152,7 @@ async function run(gpu, folder) {
   try {
     await Promise.all([...hands.map((list) => work(list, 'desktop')), ...['phone', 'sharp'].map((kind) => work(views.filter((view) => kindOf(view) === kind), kind))])
   } finally {
-    await browser.close()
+    await Promise.all(browsers.map((one) => one.close()))
   }
 
   const order = views.map(({ name }) => `${name}.jpg`)

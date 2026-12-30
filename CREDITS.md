@@ -35,6 +35,8 @@
 | Playwright | 1.66.0 | Apache-2.0 |
 | pnpm | 12.30.1 | MIT |
 
+`scripts/qa/windows.mjs` downloads Wine (LGPL-2.1-or-later), DXVK (zlib), Node.js (MIT), Chrome for Testing (Google's terms) and Microsoft's `d3dcompiler_47.dll` into a cache folder of whoever runs it. None of them is part of this repository or of the site.
+
 Dependency licence texts are available from their published packages. All other code, geometry, generated materials and documentation in this repository are original to JEC World unless stated above.
 
 ## College logo

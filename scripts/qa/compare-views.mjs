@@ -240,7 +240,8 @@ export const COMPARE_SETS = {
   ],
   /** Must look the same after work on speed alone. */
   regression: [
-    ...AUDIT_VIEWS.map(({ ui, ...one }) => one),
+    // From so high the near plane is where the overview has it. As close as on foot, the ground would lie in steps coarser than its layers.
+    ...AUDIT_VIEWS.map(({ ui, ...one }) => (one.name === '01-aerial' ? { ...one, near: 17 } : one)),
     ...BENCH_VIEWS.filter(({ name }) => ['avenue', 'gate', 'sports'].includes(name)).map((one, index) => ({ ...one, name: `${11 + index}-${one.name}` })),
     view('14-dusk', 'Low sun', [66, 9, -4], [-60, 18, 34], 60, dusk),
     view('15-lake', 'Water', [330, 1.9, -262], [230, 0.5, -300], 60),

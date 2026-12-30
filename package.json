@@ -30,6 +30,7 @@
     "qa:opening": "node scripts/qa/opening.mjs",
     "qa:processor": "node scripts/qa/processor.mjs",
     "qa:programs": "node scripts/qa/programs.mjs",
+    "qa:windows": "node scripts/qa/windows.mjs",
     "qa:phase1": "pnpm build && playwright test tests/e2e/phase1.spec.ts",
     "qa:phase2": "pnpm build && playwright test tests/e2e/phase2.spec.ts"
   },

@@ -63,6 +63,7 @@ pnpm test
 - `pnpm data:validate` validates `data/buildings.json`, photo metadata/files and the 18-building geometry join. See [`docs/BUILDINGS-DATA.md`](docs/BUILDINGS-DATA.md) and `data/buildings.schema.json`.
 - `pnpm test:data` runs the node data and validator tests covering source hashes, boundary clipping, 18-building inventory, exclusions, courtyard holes, layer counts, owner-data gaps and photo schema rules.
 - `pnpm test` runs data checks, validation, data tests, builds, then runs the Playwright suite and refreshes the QA captures.
+- `pnpm qa:windows pnpm exec playwright test` runs the Playwright suite with Chrome for Windows, on Linux; see [`docs/VISUAL-QA.md`](docs/VISUAL-QA.md).
 
 ## Data truth
 

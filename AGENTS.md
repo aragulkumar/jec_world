@@ -67,6 +67,11 @@ Owner update, 2026-12-28 (driving and optimisation):
 - Commit every update locally, straight on `main`, without other branches. **No push** until the owner has read the report and says so.
 - The owner read the report and said so on 2026-12-29: this work goes to `main`, which puts it on the live site. Anything later needs the owner's word again.
 
+Owner update, 2026-12-30 (Windows):
+
+- The 3D view crashed in Edge on a Windows laptop ("The graphics context was lost", later "3D view unavailable"). It is to work there.
+- Commit every update locally, straight on `main`. **No push** until the owner says so.
+
 ## Data truth
 
 - The supplied OSM extract is the only geographic source, except for features measured from the owner's video (`data/landmarks.json`). The campus boundary is `way/1067904862`; only geometry inside it is campus data. Geometry outside it is surroundings only.
@@ -85,6 +90,7 @@ Owner update, 2026-12-28 (driving and optimisation):
 - Keep scene code under `src/world/`, interface code under `src/ui/`, and data access under `src/data/`.
 - Package manager: pnpm. In this environment the binary may need `export PATH="$HOME/.local/share/pnpm/bin:$PATH"` first.
 - Always run `pnpm build`, `pnpm test:data`, data validation and the relevant Playwright QA; inspect captured screenshots with the image viewer before calling a phase done.
+- After a change of a shader run the browser tests for Windows too (`pnpm qa:windows pnpm exec playwright test`): Direct3D refuses things that every other driver accepts.
 
 ## Credits
 
