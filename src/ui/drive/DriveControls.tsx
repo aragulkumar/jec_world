@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject } from 'react'
 import type { DriveInput, DriveStatus } from '../../contracts'
+import { keepSwipes } from '../keepSwipes'
 import type { Store } from '../walkStore'
 
 interface PadButton {
@@ -56,8 +57,12 @@ function Pad({ className, buttons, onHold }: PadProps) {
       fingers.current.clear()
       tell()
     }
+    const letSwipesGo = keepSwipes(root.current)
     window.addEventListener('blur', drop)
-    return () => window.removeEventListener('blur', drop)
+    return () => {
+      letSwipesGo()
+      window.removeEventListener('blur', drop)
+    }
   }, [])
 
   return (

@@ -7,6 +7,7 @@ import { CampusScene } from '../world/CampusScene'
 import { drawer } from '../world/drawer'
 import { Pace } from '../world/Pace'
 import { ShaderStart } from '../world/ShaderStart'
+import { keepSwipes } from './keepSwipes'
 
 interface SceneViewProps extends CampusSceneProps {
   byProcessor: boolean
@@ -44,6 +45,7 @@ export default function SceneView({ byProcessor, onPicture, onLost, onBack, ...s
   const full = byProcessor && adapting ? processorRatio() : Math.min(Math.max(window.devicePixelRatio, 1), MOST[quality])
   return (
     <Canvas
+      ref={keepSwipes}
       frameloop={shown ? 'demand' : 'never'}
       shadows="percentage"
       dpr={resolution.ratio(full)}

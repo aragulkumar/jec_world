@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import type { WalkInput } from '../contracts'
+import { keepSwipes } from './keepSwipes'
 
 interface WalkControlsProps {
   input: RefObject<WalkInput>
@@ -53,6 +54,7 @@ export function WalkControls({ input, onExit }: WalkControlsProps) {
   return (
     <div className="walk">
       <div
+        ref={keepSwipes}
         className="joystick card"
         role="application"
         aria-label="Movement joystick"

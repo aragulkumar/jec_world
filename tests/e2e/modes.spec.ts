@@ -1,5 +1,5 @@
 /** Switching between looking, walking and driving, "Walk here", and the sound switch. Sound is checked by state only. */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { badge, collectProblems, distance, openCampus, PHONE, reportDir, snapshot, withContext } from './helpers'
 import { campus, inBuilding, inRing, type Point } from './geo'
 import { driven, expectDriving, startDrive } from './drive'
@@ -172,6 +172,42 @@ const trackAudio = (page: Page) =>
   })
 const audio = (page: Page) => page.evaluate(() => (window as unknown as { __audio: () => string[] }).__audio())
 const open = async (page: Page) => (await audio(page)).filter((state) => state !== 'closed').length
+
+test('a button works right after a quick swipe', async ({ browser }) => {
+  test.setTimeout(patience(120_000))
+  await withContext(browser, { ...PHONE, reducedMotion: 'reduce' }, async (page) => {
+    await openCampus(page)
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: { x: number; y: number }[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+    const middle = async (one: Locator) => {
+      const { x, y, width, height } = (await one.boundingBox())!
+      return { x: x + width / 2, y: y + height / 2 }
+    }
+    const search = page.getByTestId('open-directory')
+    const swipe = async (what: string, from: { x: number; y: number }) => {
+      const button = await middle(search)
+      await touch('touchStart', from)
+      for (let step = 1; step <= 8; step += 1) await touch('touchMove', { ...from, x: from.x + (from.x < 195 ? 12 : -12) * step })
+      await touch('touchEnd')
+      await Promise.all([touch('touchStart', button), touch('touchEnd')])
+      const list = page.getByTestId('building-directory')
+      await expect.soft(list, `the tap after a swipe over ${what}`).toBeVisible()
+      if (await list.isVisible()) await page.keyboard.press('Escape')
+      await expect(list).toBeHidden()
+    }
+    const view = { x: 330, y: 300 }
+    await swipe('the campus', view)
+    await swipe('a name', await middle(page.locator('[data-testid="building-label"]:visible').first()))
+    await enterWalk(page)
+    await swipe('the view on foot', view)
+    await swipe('the joystick', await middle(page.getByTestId('joystick')))
+    await page.getByTestId('walk-exit').tap()
+    await startDrive(page)
+    await swipe('the view from the car', view)
+    await swipe('the arrows', await middle(page.getByTestId('drive-left')))
+  })
+})
 
 test('sound is off until turned on, lasts through modes and reloads, and closes when off', async ({ page }) => {
   test.setTimeout(patience(150_000))

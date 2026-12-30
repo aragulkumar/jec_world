@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject, type WheelEvent as ReactWheelEvent } from 'react'
+import { keepSwipes } from './keepSwipes'
 
 /** Movement that turns a press on a badge into a camera drag. */
 const DRAG_PX = 6
@@ -47,11 +48,13 @@ export function useLabelGestures(layer: RefObject<HTMLDivElement | null>) {
       pending.delete(event.pointerId)
     }
 
+    const letSwipesGo = keepSwipes(layer.current, () => handedOver.current)
     window.addEventListener('pointerdown', onDown, true)
     window.addEventListener('pointermove', onMove, true)
     window.addEventListener('pointerup', onEnd, true)
     window.addEventListener('pointercancel', onEnd, true)
     return () => {
+      letSwipesGo()
       window.removeEventListener('pointerdown', onDown, true)
       window.removeEventListener('pointermove', onMove, true)
       window.removeEventListener('pointerup', onEnd, true)
