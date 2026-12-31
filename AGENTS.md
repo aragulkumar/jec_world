@@ -71,6 +71,7 @@ Owner update, 2026-12-30 (Windows):
 
 - The 3D view crashed in Edge on a Windows laptop ("The graphics context was lost", later "3D view unavailable"). It is to work there.
 - Commit every update locally, straight on `main`. **No push** until the owner says so.
+- The owner read the report and said so on 2026-12-31: this work goes to `main`, which puts it on the live site. Anything later needs the owner's word again.
 
 ## Data truth
 

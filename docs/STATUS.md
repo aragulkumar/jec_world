@@ -2,11 +2,11 @@
 
 Updated: 2026-12-31
 
-## The 3D view on Windows (2026-12-30, committed locally, not pushed)
+## The 3D view on Windows (on `main` since 2026-12-31)
 
 The owner opened the site in Edge on a Windows laptop: "The graphics context was lost", again after every reload, and later "3D view unavailable".
 
-**Cause.** Browsers on Windows hand shaders to Direct3D. Its compiler refuses to compare a shadow at a chosen level of detail in a vertex program (`error X4532: cannot map expression to vs_5_0 instruction set`), which is what the grass did to read its shade. Chrome and Edge call such a program linked all the same and crash when the first blade of grass is drawn, every time. Firefox leaves the grass out and goes on. After a second crash the browser keeps 3D from the page for two minutes, unless the visitor reloads it by hand, and after a third from every site until it is started anew; that is the second message. Played back with Chrome for Windows on the live build: the opening flight ends after 16 seconds, the first grass is drawn after 20, and after 21 the page says "The 3D view stopped".
+**Cause.** Browsers on Windows hand shaders to Direct3D. Its compiler refuses to compare a shadow at a chosen level of detail in a vertex program (`error X4532: cannot map expression to vs_5_0 instruction set`), which is what the grass did to read its shade. Chrome and Edge call such a program linked all the same and crash when the first blade of grass is drawn, every time. Firefox leaves the grass out and goes on. After a second crash the browser keeps 3D from the page for two minutes, unless the visitor reloads it by hand, and after a third from every site until it is started anew; that is the second message. Played back with Chrome for Windows on the build that was live then (`c939c65`): the opening flight ends after 16 seconds, the first grass is drawn after 20, and after 21 the page says "The 3D view stopped".
 
 **Since when.** Since the realism programme went live on 2026-12-26 (`69a0cad`), in Chrome and Edge on Windows. The driving update of 2026-12-29 did not bring it: the builds before it crash in the same way. No test noticed, because all of them ran on Linux, where every compiler accepts the shader.
 
@@ -26,7 +26,7 @@ The owner opened the site in Edge on a Windows laptop: "The graphics context was
 | All 90 browser tests in Chrome 159 for Windows, Direct3D 11, Microsoft's compiler | All pass at the first try, and the graphics never crash unasked |
 | The graphics process crashed for real, twice, on Windows and on Linux | Back by itself with low detail after the first time, the message after the second, back again when the visitor reloads the page |
 | The same 90 tests on Linux, on the Intel and on the Nvidia card | All pass |
-| Live build against this one on Linux, 23 views on both cards | No measurable difference, 0.00 % in every view |
+| The build that was live until then (`c939c65`) against this one on Linux, 23 views on both cards | No measurable difference, 0.00 % in every view |
 | This build on Linux against the same on Windows, 23 views | At most 0.10 % apart |
 | Direct3D 10.1, as laptops from about 2011 have it | Every shader is accepted, the picture is right |
 | Windows with four slow processor cores | First picture after 12 seconds (6 with all cores); no draw holds the graphics up for more than a quarter of a second |
